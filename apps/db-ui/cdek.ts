@@ -42,9 +42,7 @@ const METRIC_KEYS = [
 function validMetrics(value: unknown): value is CdekDeltaMetrics {
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
-  return METRIC_KEYS.every(
-    (key) => typeof record[key] === "number" && Number.isFinite(record[key]),
-  );
+  return METRIC_KEYS.every((key) => typeof record[key] === "number" && Number.isFinite(record[key]));
 }
 
 function validMonth(value: unknown): value is CdekDeltaMonth {
@@ -61,7 +59,8 @@ function validMonth(value: unknown): value is CdekDeltaMonth {
   );
 }
 
-export function validCdekDeltaResponse(value: unknown): value is CdekDeltaResponse {  if (!value || typeof value !== "object") return false;
+export function validCdekDeltaResponse(value: unknown): value is CdekDeltaResponse {
+  if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
   const { storedDelta, maxAddition, finalAddition, calculation } = record;
   if (storedDelta !== null && (typeof storedDelta !== "number" || !Number.isFinite(storedDelta))) {
@@ -106,7 +105,7 @@ function shiftMonth(year: number, month: number, offset: number): { year: number
   const zeroBased = year * 12 + (month - 1) + offset;
   return {
     year: Math.floor(zeroBased / 12),
-    month: ((zeroBased % 12) + 12) % 12 + 1,
+    month: (((zeroBased % 12) + 12) % 12) + 1,
   };
 }
 

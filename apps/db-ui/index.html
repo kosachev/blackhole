@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,226 +7,330 @@
     <!-- APP_STYLE -->
   </head>
   <body>
-    <main>
-      <section id="login-panel">
-        <p class="eyebrow">GERDA · Отчеты</p>
+    <section id="login-panel" class="auth-screen">
+      <div class="auth-card">
+        <p class="eyebrow">GERDA · Отчёты</p>
         <h1>Вход</h1>
-        <form id="login-form" class="filters">
-          <label
-            >Пароль<input
-              id="password"
-              type="password"
-              autocomplete="current-password"
-              required
-              maxlength="1024"
-          /></label>
-          <button id="login-button" type="submit">Войти</button>
+        <form id="login-form" class="auth-form">
+          <label class="field">
+            <span>Пароль</span>
+            <div class="input-wrap">
+              <input
+                id="password"
+                type="password"
+                autocomplete="current-password"
+                required
+                maxlength="1024"
+                autofocus
+              />
+              <button id="toggle-password" type="button" class="btn-inline" aria-label="Показать пароль">👁</button>
+            </div>
+          </label>
+          <button id="login-button" type="submit" class="btn-primary full">Войти</button>
         </form>
-        <p id="login-error" role="alert"></p>
-      </section>
-      <div id="workspace" hidden>
-        <header>
-          <div>
-            <p class="eyebrow">GERDA · Отчеты</p>
-            <h1>Отчёты</h1>
-            <p id="guest-info" class="muted" hidden></p>
+        <p id="login-error" class="alert alert-danger" role="alert" hidden></p>
+      </div>
+    </section>
+
+    <div id="workspace" hidden>
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="topbar-group">
+            <div class="brand"><span class="brand-dot"></span><b>GERDA</b></div>
+            <nav class="tabs" aria-label="Разделы отчётов">
+              <button id="tab-kpi-btn" type="button" class="tab-btn active">KPI менеджеров</button>
+              <button id="tab-cdek-btn" type="button" class="tab-btn">Стоимость СДЭК</button>
+            </nav>
+            <span id="guest-info" class="badge badge-accent" hidden></span>
           </div>
-          <button id="logout" class="secondary" type="button">Выйти</button>
-        </header>
-        <nav class="tabs" aria-label="Разделы отчётов">
-          <button id="tab-kpi-btn" type="button">KPI менеджеров</button>
-          <button id="tab-cdek-btn" type="button" class="secondary">Стоимость СДЭК</button>
-        </nav>
+          <div class="topbar-group">
+            <span id="sync-status" class="sync-status" role="status" aria-live="polite"></span>
+            <button id="reload" type="button" class="btn-secondary btn-sm">Обновить</button>
+            <button
+              id="open-settings"
+              type="button"
+              class="btn-secondary btn-sm"
+              aria-haspopup="dialog"
+              aria-controls="settings-drawer"
+            >
+              Настройки
+            </button>
+            <button
+              id="theme-toggle"
+              type="button"
+              class="btn-secondary btn-sm"
+              aria-label="Переключить тему"
+              title="Переключить тему"
+            >
+              <span class="theme-sun">☀</span><span class="theme-moon">☾</span>
+            </button>
+            <button id="logout" type="button" class="btn-ghost btn-sm">Выйти</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="container">
         <section id="tab-kpi" aria-label="KPI менеджеров">
-          <div class="actions">
-            <button id="reload" class="secondary" type="button">Обновить данные</button>
-          </div>
-          <p class="muted">
-            Даты по Москве. Период включает оба выбранных дня и определяется временем KPI,
-            сохраненным в базе.
-          </p>
-          <form id="filters" class="filters">
-            <label>С даты<input id="from" type="date" required /></label>
-            <label>По дату<input id="to" type="date" required /></label>
-            <label id="manager-filter"
-              >Менеджер<select id="manager"></select></label>
-            <button type="submit">Показать</button>
-          </form>
-          <p id="status" role="status" aria-live="polite">Загрузка данных…</p>
-          <p id="error" role="alert" hidden></p>
-          <details id="settings">
-            <summary>Настройки имен и ставок KPI</summary>
-            <p class="muted">
-              Сохраняются только в этом браузере. Ставки применяются ко всему выбранному периоду,
-              включая прошлые даты. Данные на сервере не изменяются.
-            </p>
-            <form id="settings-form">
-              <h2>Дедупликация</h2>
-              <label
-                >Режим<select id="dedupe">
-                  <option value="off">Выключено</option>
-                  <option value="highlight">Подсвечивать дубликаты</option>
-                  <option value="remove">Убирать дубликаты</option>
-                </select></label
-              >
-              <p class="muted">
-                Записи с одинаковым ID сделки считаются одной записью: в суммах участвует
-                только последнее значение KPI по сделке.
-              </p>
-              <h2>Менеджеры</h2>
-              <div class="table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>ID</th>
-                      <th>Обозначение в базе</th>
-                      <th>Имя</th>
-                      <th>Гостевая ссылка</th>
-                    </tr>
-                  </thead>
-                  <tbody id="manager-settings"></tbody>
-                </table>
-              </div>
-              <h2>Этапы и ставки</h2>
-              <div class="table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Код этапа</th>
-                      <th>Название</th>
-                      <th>За запись, ₽</th>
-                    </tr>
-                  </thead>
-                  <tbody id="stage-settings"></tbody>
-                </table>
-              </div>
-              <div class="actions">
-                <button type="submit">Сохранить настройки</button
-                ><button id="reset" type="button" class="secondary">Сбросить настройки</button>
-              </div>
-              <p id="settings-status" role="status"></p>
+          <section class="panel toolbar">
+            <form id="filters" class="filters">
+              <label class="field"><span>С даты (МСК)</span><input id="from" type="date" required /></label>
+              <label class="field"><span>По дату (МСК)</span><input id="to" type="date" required /></label>
+              <label id="manager-filter" class="field grow"
+                ><span>Менеджер</span
+                ><select id="manager"></select
+              ></label>
+              <button type="submit" class="btn-primary">Показать</button>
             </form>
-          </details>
-          <section id="report" hidden>
-            <div class="section-heading">
-              <div>
-                <h2>Начисления за период</h2>
-                <p id="report-period" class="muted"></p>
-              </div>
-              <div class="actions">
-                <button id="summary-csv" class="secondary" type="button">Сводка CSV</button
-                ><button id="detail-csv" class="secondary" type="button">Детализация CSV</button>
-              </div>
-            </div>
-            <p id="total" class="total"></p>
-            <p id="warning" class="muted"></p>
-            <div class="table-scroll">
-              <table>
-                <caption class="sr-only">
-                  Сводка KPI по менеджерам и этапам
-                </caption>
-                <thead>
-                  <tr>
-                    <th>Менеджер</th>
-                    <th>Этап</th>
-                    <th class="number">Количество</th>
-                    <th class="number">Сумма, ₽</th>
-                  </tr>
-                </thead>
-                <tbody id="summary-body"></tbody>
-              </table>
-            </div>
-            <h2>Сделки и начисления</h2>
-            <p id="detail-note" class="muted">
-              Каждая запись базы считается отдельным начислением. Повторные записи не объединяются.
-              «Время KPI» для новых записей — время обработки события сервером.
-            </p>
-            <div class="table-scroll">
-              <table>
-                <caption class="sr-only">
-                  Детализация начислений
-                </caption>
-                <thead>
-                  <tr>
-                    <th>ID записи</th>
-                    <th>ID сделки</th>
-                    <th>Ответственный</th>
-                    <th>Изменил статус</th>
-                    <th>Этап</th>
-                    <th class="number">Сумма сделки, ₽</th>
-                    <th class="number">KPI, ₽</th>
-                    <th>Создана (МСК)</th>
-                    <th>Время KPI (МСК)</th>
-                  </tr>
-                </thead>
-                <tbody id="detail-body"></tbody>
-              </table>
-            </div>
-            <div class="pagination">
-              <button id="previous" type="button" class="secondary">Назад</button
-              ><span id="page"></span
-              ><button id="next" type="button" class="secondary">Далее</button>
+            <div class="presets-row">
+              <div id="kpi-presets" class="chips"></div>
+              <span class="muted small">Период по Москве (00:00–24:00), по времени KPI в базе</span>
             </div>
           </section>
+
+          <p id="error" class="alert alert-danger" role="alert" hidden></p>
+
+          <section id="report" class="stack" hidden>
+            <div class="stats">
+              <article class="stat stat-accent stat-wide">
+                <div class="stat-label">Итого начислено</div>
+                <div id="total" class="stat-val"></div>
+                <div id="report-period" class="stat-meta"></div>
+              </article>
+              <article class="stat">
+                <div class="stat-label">Записей в расчёте</div>
+                <div id="kpi-counted" class="stat-val"></div>
+                <div id="kpi-counted-meta" class="stat-meta"></div>
+              </article>
+              <article class="stat">
+                <div class="stat-label">Средний KPI за запись</div>
+                <div id="kpi-avg" class="stat-val"></div>
+                <div id="kpi-avg-meta" class="stat-meta"></div>
+              </article>
+              <article class="stat stat-wide">
+                <div class="stat-label">По этапам (в расчёте)</div>
+                <div id="kpi-stages" class="chips"></div>
+              </article>
+            </div>
+
+            <div id="warnings" class="stack-sm" hidden></div>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Сводка по менеджерам</h2>
+                  <p class="muted small">Клик по строке фильтрует детализацию ниже</p>
+                </div>
+                <button id="summary-csv" class="btn-secondary btn-sm" type="button">Сводка CSV</button>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <caption class="sr-only">
+                    Сводка KPI по менеджерам и этапам
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th>Менеджер</th>
+                      <th>Этап</th>
+                      <th class="number">Количество</th>
+                      <th class="number">Сумма, ₽</th>
+                    </tr>
+                  </thead>
+                  <tbody id="summary-body"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Сделки и начисления</h2>
+                  <p id="detail-note" class="muted small"></p>
+                </div>
+                <button id="detail-csv" class="btn-secondary btn-sm" type="button">Детализация CSV</button>
+              </div>
+              <div class="table-tools">
+                <input
+                  id="detail-search"
+                  type="search"
+                  placeholder="Поиск по ID сделки, записи, менеджеру…"
+                  aria-label="Поиск"
+                />
+                <select id="detail-stage" aria-label="Этап">
+                  <option value="">Все этапы</option>
+                </select>
+                <label id="detail-dups-wrap" class="chip-check" hidden>
+                  <input id="detail-dups-only" type="checkbox" /><span id="detail-dups-label">Только дубли</span>
+                </label>
+                <button id="detail-reset" type="button" class="btn-ghost btn-sm" hidden>Сбросить фильтры</button>
+              </div>
+              <div class="table-scroll">
+                <table class="compact">
+                  <caption class="sr-only">
+                    Детализация начислений
+                  </caption>
+                  <thead id="detail-head">
+                    <tr>
+                      <th><button type="button" class="sort-btn" data-sort="id">ID</button></th>
+                      <th>
+                        <button type="button" class="sort-btn" data-sort="leadId">Сделка</button>
+                      </th>
+                      <th>
+                        <button type="button" class="sort-btn" data-sort="responsible">Ответственный</button>
+                      </th>
+                      <th>
+                        <button type="button" class="sort-btn" data-sort="statusUser">Изменил статус</button>
+                      </th>
+                      <th>
+                        <button type="button" class="sort-btn" data-sort="stage">Этап</button>
+                      </th>
+                      <th class="number">
+                        <button type="button" class="sort-btn num" data-sort="price">Сумма, ₽</button>
+                      </th>
+                      <th class="number">
+                        <button type="button" class="sort-btn num" data-sort="rate">KPI, ₽</button>
+                      </th>
+                      <th>
+                        <button type="button" class="sort-btn" data-sort="leadCreatedAt">Создана (МСК)</button>
+                      </th>
+                      <th>
+                        <button type="button" class="sort-btn" data-sort="kpiReachedAt">Время KPI (МСК)</button>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody id="detail-body"></tbody>
+                </table>
+              </div>
+              <div class="table-foot">
+                <label class="muted small"
+                  >Строк:
+                  <select id="page-size">
+                    <option value="25">25</option>
+                    <option value="50" selected>50</option>
+                    <option value="100">100</option>
+                  </select>
+                </label>
+                <span id="page" class="muted small"></span>
+                <div class="pager">
+                  <button id="previous" type="button" class="btn-secondary btn-sm">Назад</button>
+                  <button id="next" type="button" class="btn-secondary btn-sm">Далее</button>
+                </div>
+              </div>
+            </section>
+          </section>
         </section>
+
         <section id="tab-cdek" aria-label="Стоимость СДЭК" hidden>
-          <p id="cdek-status" role="status" aria-live="polite"></p>
-          <p id="cdek-error" role="alert" hidden></p>
-          <div id="cdek-report" hidden>
-            <h2>Текущая дельта</h2>
-            <div class="table-scroll">
-              <table class="equal">
-                <caption class="sr-only">
-                  Текущая дельта
-                </caption>
-                <thead>
-                  <tr>
-                    <th class="number">Расчёт</th>
-                    <th class="number">Лимит в конфиге</th>
-                    <th class="number">Итоговая надбавка</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td class="number"><span id="cdek-stored" class="total"></span></td>
-                    <td class="number"><span id="cdek-max" class="total"></span></td>
-                    <td class="number"><span id="cdek-final" class="total"></span></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+          <section class="panel toolbar">
             <form id="cdek-filters" class="filters">
-              <label>С даты<input id="cdek-from" type="date" required /></label>
-              <label>По дату<input id="cdek-to" type="date" required /></label>
-              <button type="submit">Рассчитать</button>
+              <label class="field"><span>С даты</span><input id="cdek-from" type="date" required /></label>
+              <label class="field"><span>По дату</span><input id="cdek-to" type="date" required /></label>
+              <button id="cdek-submit" type="submit" class="btn-primary">Рассчитать</button>
             </form>
-            <p id="cdek-period" class="muted"></p>
-            <h2>Средняя дельта за период</h2>
-            <p id="cdek-total" class="total"></p>
-            <div class="table-scroll">
-              <table>
-                <caption class="sr-only">
-                  Дельта СДЭК по месяцам
-                </caption>
-                <thead>
-                  <tr>
-                    <th>Период</th>
-                    <th class="number">Сделок</th>
-                    <th class="number">Клиент, ₽</th>
-                    <th class="number">Нам, ₽</th>
-                    <th class="number">Нам возврат, ₽</th>
-                    <th class="number">Расходы СДЭК, ₽</th>
-                    <th class="number">Дельта, ₽</th>
-                    <th class="number">Средняя, ₽</th>
-                  </tr>
-                </thead>
-                <tbody id="cdek-months-body"></tbody>
-              </table>
+            <div class="presets-row">
+              <div id="cdek-presets" class="chips"></div>
+              <span id="cdek-status" class="muted small" role="status" aria-live="polite"></span>
             </div>
+          </section>
+
+          <div id="cdek-error" class="alert alert-danger row-between" role="alert" hidden>
+            <span id="cdek-error-text"></span>
+            <button id="cdek-retry" type="button" class="btn-secondary btn-sm">Повторить</button>
+          </div>
+
+          <div id="cdek-report" class="stack" hidden>
+            <div class="stats">
+              <article class="stat">
+                <div class="stat-label">Текущая дельта</div>
+                <div id="cdek-stored" class="stat-val"></div>
+                <div class="stat-meta">Расчёт в БД</div>
+              </article>
+              <article class="stat">
+                <div class="stat-label">Лимит в конфиге</div>
+                <div id="cdek-max" class="stat-val"></div>
+                <div class="stat-meta">Макс. надбавка</div>
+              </article>
+              <article class="stat stat-accent">
+                <div class="stat-label">Итоговая надбавка</div>
+                <div id="cdek-final" class="stat-val"></div>
+                <div class="stat-meta">Текущее значение</div>
+              </article>
+              <article class="stat">
+                <div class="stat-label">Средняя за период</div>
+                <div id="cdek-total" class="stat-val"></div>
+                <div id="cdek-period" class="stat-meta"></div>
+              </article>
+            </div>
+            <section class="panel">
+              <div class="panel-head"><h2>Дельта СДЭК по месяцам</h2></div>
+              <div class="table-scroll">
+                <table class="compact">
+                  <caption class="sr-only">
+                    Дельта СДЭК по месяцам
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th>Период</th>
+                      <th class="number">Сделок</th>
+                      <th class="number">Клиент, ₽</th>
+                      <th class="number">Нам, ₽</th>
+                      <th class="number">Нам возврат, ₽</th>
+                      <th class="number">Расходы СДЭК, ₽</th>
+                      <th class="number">Дельта, ₽</th>
+                      <th class="number">Средняя, ₽</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cdek-months-body"></tbody>
+                </table>
+              </div>
+            </section>
           </div>
         </section>
+      </main>
+    </div>
+
+    <div id="settings-backdrop" class="backdrop" hidden></div>
+    <aside id="settings-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+      <div class="drawer-head">
+        <div>
+          <h2 id="settings-title">Настройки KPI</h2>
+          <p class="muted small">Сохраняются только в этом браузере. Ставки применяются ко всему периоду.</p>
+        </div>
+        <button id="settings-close" type="button" class="btn-ghost btn-sm" aria-label="Закрыть">✕</button>
       </div>
-    </main>
+      <form id="settings-form" class="drawer-form">
+        <div class="drawer-body">
+          <div class="stack-sm">
+            <h3>Дедупликация</h3>
+            <label class="field">
+              <span>Режим</span>
+              <select id="dedupe">
+                <option value="off">Выключено</option>
+                <option value="highlight">Подсвечивать дубликаты</option>
+                <option value="remove">Убирать дубликаты</option>
+              </select>
+            </label>
+            <p class="muted small">В суммах участвует только последнее значение KPI по сделке.</p>
+          </div>
+          <div class="stack-sm">
+            <h3>Менеджеры</h3>
+            <div id="manager-settings" class="settings-list"></div>
+          </div>
+          <div class="stack-sm">
+            <h3>Этапы и ставки</h3>
+            <div id="stage-settings" class="settings-list"></div>
+          </div>
+        </div>
+        <div class="drawer-foot">
+          <p id="settings-status" class="muted small" role="status"></p>
+          <div class="row-between">
+            <button id="reset" type="button" class="btn-secondary">Сбросить</button>
+            <button type="submit" class="btn-primary">Сохранить настройки</button>
+          </div>
+        </div>
+      </form>
+    </aside>
+
+    <div id="toast-root" class="toast-root" aria-live="polite"></div>
     <!-- APP_SCRIPT -->
   </body>
 </html>

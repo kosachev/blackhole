@@ -1,34 +1,91 @@
+import { type CdekDeltaResponse, defaultCdekRange, validCdekDeltaResponse } from "./cdek";
 import {
-  DEFAULT_SETTINGS, validSettings, managerId, managerName, stageName, rateKopecks,
-  filterRows, summarize, dateTime, detailCsv, summaryCsv, applyDedupe, dedupeMode,
-  type Settings, type KpiReportRow, type DedupeMode,
+  applyDedupe,
+  dateTime,
+  type DedupeMode,
+  dedupeMode,
+  DEFAULT_SETTINGS,
+  detailCsv,
+  filterRows,
+  type KpiReportRow,
+  managerId,
+  managerName,
+  rateKopecks,
+  type Settings,
+  stageName,
+  summarize,
+  summaryCsv,
+  type SummaryRow,
+  validSettings,
 } from "./kpi";
-import { validCdekDeltaResponse, defaultCdekRange, type CdekDeltaResponse } from "./cdek";
 
 const STORAGE_KEY = "gerda.db-ui.settings.v1";
 const TOKEN_KEY = "gerda.db-ui.token.v1";
+const THEME_KEY = "gerda.db-ui.theme.v1";
 const GUEST_PARAM = "g";
+
+const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const inp = (id: string) => el<HTMLInputElement>(id);
+const sel = (id: string) => el<HTMLSelectElement>(id);
+const btn = (id: string) => el<HTMLButtonElement>(id);
+const money = (v: number) => new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(v);
+
+type SortKey =
+  "id" | "leadId" | "responsible" | "statusUser" | "stage" | "price" | "rate" | "leadCreatedAt" | "kpiReachedAt";
+type Preset = { label: string; from: string; to: string };
+
 let token = "";
 let session = 0;
 let guestMode = false;
 let guestLabel = "";
-try { token = localStorage.getItem(TOKEN_KEY) ?? ""; } catch {}
+let settings: Settings = structuredClone(DEFAULT_SETTINGS);
+let rows: KpiReportRow[] = [];
+let periodRows: KpiReportRow[] = [];
+let counted: KpiReportRow[] = [];
+let duplicates = new Set<number>();
+let page = 0;
+let pageSize = 50;
+let loaded = false;
+let cdekLoaded = false;
+let cdekLoading = false;
+let activeTab: "kpi" | "cdek" = "kpi";
+let detailSearch = "";
+let detailStage = "";
+let detailManager = "";
+let detailDupsOnly = false;
+let sortKey: SortKey | "" = "";
+let sortDir: 1 | -1 = -1;
+let resetTimer: number | undefined;
 
-function decodeBase64Url(value: string): string {
-  const padded = value.replaceAll("-", "+").replaceAll("_", "/").padEnd(Math.ceil(value.length / 4) * 4, "=");
-  const binary = atob(padded);
-  return new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
+// Theme
+function setTheme(theme: "dark" | "light") {
+  document.documentElement.dataset.theme = theme;
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch {}
 }
+try {
+  const savedTheme = localStorage.getItem(THEME_KEY);
+  if (savedTheme === "light" || savedTheme === "dark") setTheme(savedTheme);
+} catch {}
+btn("theme-toggle").addEventListener("click", () => {
+  setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+});
 
+// Guest / Storage init
+function decodeBase64Url(value: string): string {
+  const padded = value
+    .replaceAll("-", "+")
+    .replaceAll("_", "/")
+    .padEnd(Math.ceil(value.length / 4) * 4, "=");
+  return new TextDecoder().decode(Uint8Array.from(atob(padded), (c) => c.charCodeAt(0)));
+}
 function guestPayload(value: string): { manager: string; settings: unknown } | null {
   const parts = value.split(".");
   if (parts.length !== 3 || parts[0] !== "g1") return null;
   try {
-    const parsed: unknown = JSON.parse(decodeBase64Url(parts[1]));
-    if (!parsed || typeof parsed !== "object") return null;
-    const { m, s } = parsed as { m?: unknown; s?: unknown };
-    if (typeof m !== "string" || m === "") return null;
-    return { manager: m, settings: s };
+    const parsed = JSON.parse(decodeBase64Url(parts[1])) as { m?: unknown; s?: unknown } | null;
+    return parsed && typeof parsed.m === "string" && parsed.m ? { manager: parsed.m, settings: parsed.s } : null;
   } catch {
     return null;
   }
@@ -39,83 +96,241 @@ const guestInfo = guestParam ? guestPayload(guestParam) : null;
 if (guestInfo) {
   guestMode = true;
   token = guestParam;
+  settings = validSettings(guestInfo.settings)
+    ? structuredClone(guestInfo.settings)
+    : structuredClone(DEFAULT_SETTINGS);
+  guestLabel = managerName(guestInfo.manager, settings);
+} else {
+  try {
+    token = localStorage.getItem(TOKEN_KEY) ?? "";
+  } catch {}
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const parsed: unknown = JSON.parse(saved);
+      if (!validSettings(parsed)) throw new Error();
+      settings = parsed;
+    }
+  } catch {
+    setSettingsStatus("Не удалось прочитать настройки браузера. Используются исходные.", "err");
+  }
 }
-const PAGE_SIZE = 50;
-const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const input = (id: string) => element<HTMLInputElement>(id);
-const money = (amount: number) => new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(amount);
-let settings: Settings = structuredClone(DEFAULT_SETTINGS);
-let rows: KpiReportRow[] = [];
-let filtered: KpiReportRow[] = [];
-let counted: KpiReportRow[] = [];
-let duplicates = new Set<number>();
-let shadowed = 0;
-let page = 0;
-let loaded = false;
-let filters = { from: "", to: "", manager: "" };
-let cdekLoaded = false;
-let cdekLoading = false;
 
-function error(message = "") {
-  element("error").textContent = message;
-  element("error").hidden = !message;
+// Date helpers (MSK calendar)
+const mskToday = () =>
+  new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Moscow",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+const shiftDay = (iso: string, d: number) => {
+  const [y, m, day] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, day + d)).toISOString().slice(0, 10);
+};
+const monthBound = (iso: string, offset: number, end: boolean) => {
+  const [y, m] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + offset + (end ? 1 : 0), end ? 0 : 1)).toISOString().slice(0, 10);
+};
+const today = mskToday();
+inp("from").value = today;
+inp("to").value = today;
+let filters = { from: today, to: today, manager: "" };
+
+function splitDt(ts: number | null) {
+  if (ts === null) return null;
+  const parts = new Intl.DateTimeFormat("ru-RU", {
+    timeZone: "Europe/Moscow",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(ts * 1000));
+  const p = (t: Intl.DateTimeFormatPartTypes) => parts.find((x) => x.type === t)?.value ?? "";
+  return {
+    date: `${p("day")}.${p("month")}.${p("year")}`,
+    time: `${p("hour")}:${p("minute")}:${p("second")}`,
+  };
 }
-function cdekError(message = "") {
-  element("cdek-error").textContent = message;
-  element("cdek-error").hidden = !message;
+
+function toast(text: string, tone: "ok" | "err" = "ok") {
+  const node = document.createElement("div");
+  node.className = `toast toast-${tone}`;
+  node.textContent = text;
+  el("toast-root").append(node);
+  setTimeout(() => node.remove(), 3000);
 }
+
+function renderPresets(hostId: string, presets: Preset[], fromId: string, toId: string, onSelect: () => void) {
+  const host = el(hostId);
+  const f = inp(fromId).value;
+  const t = inp(toId).value;
+  host.replaceChildren();
+  for (const p of presets) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = p.from === f && p.to === t ? "preset-btn active" : "preset-btn";
+    b.textContent = p.label;
+    b.addEventListener("click", () => {
+      inp(fromId).value = p.from;
+      inp(toId).value = p.to;
+      onSelect();
+    });
+    host.append(b);
+  }
+}
+
+function syncKpiPresets() {
+  const cur = mskToday();
+  const yest = shiftDay(cur, -1);
+  renderPresets(
+    "kpi-presets",
+    [
+      { label: "Сегодня", from: cur, to: cur },
+      { label: "Вчера", from: yest, to: yest },
+      { label: "7 дней", from: shiftDay(cur, -6), to: cur },
+      { label: "Этот месяц", from: monthBound(cur, 0, false), to: cur },
+      { label: "Прошлый месяц", from: monthBound(cur, -1, false), to: monthBound(cur, -1, true) },
+    ],
+    "from",
+    "to",
+    applyFilters,
+  );
+}
+
+function syncCdekPresets() {
+  const cur = mskToday();
+  const def = defaultCdekRange();
+  renderPresets(
+    "cdek-presets",
+    [
+      { label: "2 прошлых мес.", from: def.from, to: def.to },
+      { label: "Прошлый месяц", from: monthBound(cur, -1, false), to: monthBound(cur, -1, true) },
+      { label: "Этот месяц", from: monthBound(cur, 0, false), to: cur },
+      { label: "Этот год", from: `${cur.slice(0, 4)}-01-01`, to: cur },
+    ],
+    "cdek-from",
+    "cdek-to",
+    () => {
+      syncCdekPresets();
+      void loadCdek();
+    },
+  );
+}
+
+// Helpers
+function setError(id: string, msg = "") {
+  el(id).textContent = msg;
+  el(id).hidden = !msg;
+}
+function cdekError(msg = "") {
+  el("cdek-error-text").textContent = msg;
+  el("cdek-error").hidden = !msg;
+}
+function setSettingsStatus(msg = "", tone: "ok" | "err" | "" = "") {
+  const s = el("settings-status");
+  s.textContent = msg;
+  s.className = `muted small ${tone === "ok" ? "status-ok" : tone === "err" ? "status-err" : ""}`;
+}
+function cell(row: HTMLTableRowElement, value: string | number, numeric = false, cls = "") {
+  const td = row.insertCell();
+  td.textContent = String(value);
+  if (numeric || cls) td.className = [numeric ? "number" : "", cls].filter(Boolean).join(" ");
+  return td;
+}
+function emptyRow(body: HTMLTableSectionElement, cols: number, text = "За выбранный период записей нет.") {
+  const td = body.insertRow().insertCell();
+  td.colSpan = cols;
+  td.className = "empty";
+  td.textContent = text;
+}
+function badge(text: string, cls: string) {
+  const span = document.createElement("span");
+  span.className = `badge ${cls}`;
+  span.textContent = text;
+  return span;
+}
+function mgrShort(value: string) {
+  const m = settings.managers.find((x) => x.id === value || x.alias === value);
+  return m
+    ? { name: m.name, id: m.id, showId: m.name !== m.id }
+    : { name: value || "Не указан", id: value, showId: false };
+}
+function renderMgrCell(row: HTMLTableRowElement, value: string) {
+  const td = row.insertCell();
+  const m = mgrShort(value);
+  td.append(document.createTextNode(m.name));
+  if (m.showId) {
+    td.title = `${m.name} (${m.id})`;
+    const sub = document.createElement("span");
+    sub.className = "sub mono";
+    sub.textContent = m.id;
+    td.append(sub);
+  }
+}
+
+// Tabs & CDEK
 function showTab(name: "kpi" | "cdek") {
-  element("tab-kpi").hidden = name !== "kpi";
-  element("tab-cdek").hidden = name !== "cdek";
-  element<HTMLButtonElement>("tab-kpi-btn").className = name === "kpi" ? "" : "secondary";
-  element<HTMLButtonElement>("tab-cdek-btn").className = name === "cdek" ? "" : "secondary";
+  if (guestMode && name === "cdek") return;
+  activeTab = name;
+  el("tab-kpi").hidden = name !== "kpi";
+  el("tab-cdek").hidden = name !== "cdek";
+  btn("tab-kpi-btn").classList.toggle("active", name === "kpi");
+  btn("tab-cdek-btn").classList.toggle("active", name === "cdek");
   if (name === "cdek" && !cdekLoaded && !cdekLoading) {
     const range = defaultCdekRange();
-    input("cdek-from").value = range.from;
-    input("cdek-to").value = range.to;
+    inp("cdek-from").value = range.from;
+    inp("cdek-to").value = range.to;
+    syncCdekPresets();
     void loadCdek();
   }
 }
+
 function showCdek(data: CdekDeltaResponse) {
-  element("cdek-report").hidden = false;
-  element("cdek-stored").textContent = data.storedDelta === null ? "Не рассчитана" : `${money(data.storedDelta)} ₽`;
-  element("cdek-max").textContent = data.maxAddition === null ? "Не задан" : `${money(data.maxAddition)} ₽`;
-  element("cdek-final").textContent = `${money(data.finalAddition)} ₽`;
+  el("cdek-report").hidden = false;
+  el("cdek-stored").textContent = data.storedDelta === null ? "Не рассчитана" : `${money(data.storedDelta)} ₽`;
+  el("cdek-max").textContent = data.maxAddition === null ? "Не задан" : `${money(data.maxAddition)} ₽`;
+  el("cdek-final").textContent = `${money(data.finalAddition)} ₽`;
   const { calculation } = data;
-  element("cdek-period").textContent =
-    `${calculation.months.map((month) => month.label).join(" — ")} · Сделок: ${calculation.total.dealsCount}`;
-  element("cdek-total").textContent = `${money(calculation.total.averageDelta)} ₽`;
-  const body = element<HTMLTableSectionElement>("cdek-months-body");
+  el("cdek-total").textContent = `${money(calculation.total.averageDelta)} ₽`;
+  el("cdek-period").textContent =
+    `${calculation.months.map((m) => m.label).join(" — ") || "Нет данных"} · Сделок: ${calculation.total.dealsCount}`;
+  const body = el<HTMLTableSectionElement>("cdek-months-body");
   body.replaceChildren();
   if (!calculation.months.length) emptyRow(body, 8);
-  for (const month of calculation.months) {
+  const tone = (v: number) => (v > 0 ? "num-pos" : v < 0 ? "num-neg" : "");
+  for (const m of calculation.months) {
     const tr = body.insertRow();
-    cell(tr, month.label);
-    cell(tr, month.dealsCount, true);
-    cell(tr, money(month.clientDelivery), true);
-    cell(tr, money(month.companyDelivery), true);
-    cell(tr, money(month.companyReturn), true);
-    cell(tr, money(month.companyTotal), true);
-    cell(tr, money(month.delta), true);
-    cell(tr, money(month.averageDelta), true);
+    cell(tr, m.label);
+    cell(tr, m.dealsCount, true);
+    cell(tr, money(m.clientDelivery), true);
+    cell(tr, money(m.companyDelivery), true);
+    cell(tr, money(m.companyReturn), true);
+    cell(tr, money(m.companyTotal), true);
+    cell(tr, money(m.delta), true, tone(m.delta));
+    cell(tr, money(m.averageDelta), true, tone(m.averageDelta));
   }
-  const total = calculation.total;
-  const subtotal = body.insertRow();
-  subtotal.className = "subtotal";
-  cell(subtotal, "Итого");
-  cell(subtotal, total.dealsCount, true);
-  cell(subtotal, money(total.clientDelivery), true);
-  cell(subtotal, money(total.companyDelivery), true);
-  cell(subtotal, money(total.companyReturn), true);
-  cell(subtotal, money(total.companyTotal), true);
-  cell(subtotal, money(total.delta), true);
-  cell(subtotal, money(total.averageDelta), true);
+  const t = calculation.total;
+  const sub = body.insertRow();
+  sub.className = "subtotal";
+  cell(sub, "Итого");
+  cell(sub, t.dealsCount, true);
+  cell(sub, money(t.clientDelivery), true);
+  cell(sub, money(t.companyDelivery), true);
+  cell(sub, money(t.companyReturn), true);
+  cell(sub, money(t.companyTotal), true);
+  cell(sub, money(t.delta), true, tone(t.delta));
+  cell(sub, money(t.averageDelta), true, tone(t.averageDelta));
 }
+
 async function loadCdek() {
   if (!token || cdekLoading) return;
   const currentSession = session;
-  const from = input("cdek-from").value;
-  const to = input("cdek-to").value;
+  const from = inp("cdek-from").value;
+  const to = inp("cdek-to").value;
   if (!from || !to) {
     cdekError("Укажите обе даты.");
     return;
@@ -125,290 +340,521 @@ async function loadCdek() {
     return;
   }
   cdekLoading = true;
+  btn("cdek-submit").disabled = true;
   cdekError();
-  element("cdek-status").textContent = "Расчёт дельты…";
+  el("cdek-status").textContent = "Расчёт дельты…";
   try {
-    const response = await fetch(`/web/db_ui/cdek-delta?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { cache: "no-store", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) });
+    const res = await fetch(`/web/db_ui/cdek-delta?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(30000),
+    });
     if (currentSession !== session) return;
-    if (response.status === 401) { logout("Сессия недействительна. Войдите снова."); return; }
-    if (!response.ok) throw new Error(`Не удалось загрузить данные (HTTP ${response.status}).`);
-    const data: unknown = await response.json();
+    if (res.status === 401) {
+      logout("Сессия недействительна. Войдите снова.");
+      return;
+    }
+    if (!res.ok) throw new Error(`Не удалось загрузить данные (HTTP ${res.status}).`);
+    const data: unknown = await res.json();
     if (!validCdekDeltaResponse(data)) throw new Error("Сервер вернул данные в неожиданном формате.");
     if (currentSession !== session) return;
     cdekLoaded = true;
     showCdek(data);
-    element("cdek-status").textContent = `Рассчитано ${dateTime(Math.floor(Date.now() / 1000))} МСК`;
+    el("cdek-status").textContent = `Рассчитано ${dateTime(Math.floor(Date.now() / 1000))} МСК`;
   } catch (err) {
     if (currentSession !== session) return;
     cdekError(err instanceof Error ? err.message : "Ошибка загрузки данных.");
-    element("cdek-status").textContent = cdekLoaded ? "Не удалось обновить данные. Показан предыдущий расчёт." : "Данные не загружены. Повторите попытку.";
+    el("cdek-status").textContent = cdekLoaded
+      ? "Не удалось обновить. Показан прошлый расчёт."
+      : "Данные не загружены.";
   } finally {
     cdekLoading = false;
-  }
-}
-if (guestMode && guestInfo) {
-  const snapshot = guestInfo.settings;
-  settings = validSettings(snapshot) ? structuredClone(snapshot) : structuredClone(DEFAULT_SETTINGS);
-  guestLabel = managerName(guestInfo.manager, settings);
-} else {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed: unknown = JSON.parse(saved);
-      if (!validSettings(parsed)) throw new Error("Invalid settings");
-      settings = parsed;
-    }
-  } catch {
-    element("settings-status").textContent = "Не удалось прочитать настройки браузера. Используются исходные значения.";
+    btn("cdek-submit").disabled = false;
   }
 }
 
-const today = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit",
-}).format(new Date());
-input("from").value = today;
-input("to").value = today;
-filters = { from: today, to: today, manager: "" };
-
-function cell(row: HTMLTableRowElement, value: string | number, numeric = false) {
-  const td = row.insertCell();
-  td.textContent = String(value);
-  if (numeric) td.className = "number";
-  return td;
-}
-function emptyRow(body: HTMLTableSectionElement, columns: number) {
-  const td = body.insertRow().insertCell();
-  td.colSpan = columns;
-  td.textContent = "За выбранный период записей нет.";
-}
+// KPI Report
 function showReport() {
-  filtered = filterRows(rows, filters.from, filters.to, filters.manager, settings);
-  const dedupe = applyDedupe(filtered, dedupeMode(settings));
-  filtered = dedupe.rows;
+  const raw = filterRows(rows, filters.from, filters.to, filters.manager, settings);
+  const mode = dedupeMode(settings);
+  const dedupe = applyDedupe(raw, mode);
+  periodRows = dedupe.rows;
   counted = dedupe.counted;
   duplicates = dedupe.duplicates;
-  shadowed = dedupe.shadowed;
+
   const groups = summarize(counted, settings);
-  element("report").hidden = false;
-  element("report-period").textContent = `${filters.from} — ${filters.to} · ${filters.manager
-    ? managerName(filters.manager, settings)
-    : guestMode ? guestLabel : "Все менеджеры"}`;
-  element("total").textContent = `${money(groups.reduce((sum, g) => sum + g.amount, 0) / 100)} ₽`;
-  const missing = groups.reduce((sum, g) => sum + g.unrated, 0);
+  const totalKop = groups.reduce((s, g) => s + g.amount, 0);
+  const missing = groups.reduce((s, g) => s + g.unrated, 0);
   const undated = rows.filter((r) => r.kpiReachedAt === null).length;
-  const mode = dedupeMode(settings);
-  element("detail-note").textContent = mode === "remove"
-    ? "Дубликаты сделок убраны: в таблице и в расчётах остаётся только последнее значение KPI по сделке. «Время KPI» — время обработки события сервером."
-    : mode === "highlight"
-      ? "Дубликаты сделок подсвечены: в расчётах сумм участвует только последнее значение KPI по сделке. «Время KPI» — время обработки события сервером."
-      : "Каждая запись базы считается отдельным начислением. Повторные записи не объединяются. «Время KPI» для новых записей — время обработки события сервером.";
-  element("warning").textContent = [
-    missing ? `Без ставки: ${missing}. Эти записи не включены в сумму; задайте ставки в настройках.` : "",
-    undated ? `В базе есть записи без даты KPI: ${undated}. В отчет по периоду они не входят.` : "",
-    shadowed ? `Дубликаты сделок: ${shadowed}. В расчеты включено по одной последней записи на сделку.` : "",
-  ].filter(Boolean).join(" ");
-  const body = element<HTMLTableSectionElement>("summary-body");
-  body.replaceChildren();
-  if (!groups.length) emptyRow(body, 4);
-  for (let index = 0; index < groups.length; index++) {
-    const group = groups[index];
-    const tr = body.insertRow();
-    cell(tr, managerName(group.manager, settings));
-    cell(tr, stageName(group.stage, settings));
-    cell(tr, group.count, true);
-    cell(tr, group.unrated ? "Без ставки" : money(group.amount / 100), true);
-    if (groups[index + 1]?.manager !== group.manager) {
-      const total = groups.filter((g) => g.manager === group.manager).reduce((sum, g) => sum + g.amount, 0);
-      const subtotal = body.insertRow();
-      subtotal.className = "subtotal";
-      cell(subtotal, `${managerName(group.manager, settings)} — итого`).colSpan = 3;
-      cell(subtotal, money(total / 100), true);
+
+  el("report").hidden = false;
+  el("total").textContent = `${money(totalKop / 100)} ₽`;
+  el("report-period").textContent = `${filters.from} — ${filters.to} · ${
+    filters.manager ? managerName(filters.manager, settings) : guestMode ? guestLabel : "Все менеджеры"
+  }`;
+  el("kpi-counted").textContent = String(counted.length);
+  el("kpi-counted-meta").textContent = dedupe.shadowed
+    ? `Всего: ${raw.length} · Дублей: ${dedupe.shadowed}`
+    : `Всего записей за период: ${raw.length}`;
+  el("kpi-avg").textContent = counted.length ? `${money(totalKop / 100 / counted.length)} ₽` : "—";
+  el("kpi-avg-meta").textContent = counted.length
+    ? `Со ставкой: ${counted.length - missing} из ${counted.length}`
+    : "Нет записей";
+
+  const stageHost = el("kpi-stages");
+  stageHost.replaceChildren();
+  const stageMap = new Map<string, number>();
+  for (const g of groups) stageMap.set(g.stage, (stageMap.get(g.stage) ?? 0) + g.count);
+  if (!stageMap.size) {
+    const s = document.createElement("span");
+    s.className = "stat-meta";
+    s.textContent = "Нет начислений";
+    stageHost.append(s);
+  } else {
+    for (const [id, cnt] of stageMap) {
+      const chip = document.createElement("span");
+      chip.className = "stage-chip";
+      chip.append(`${stageName(id, settings)}: `);
+      const b = document.createElement("b");
+      b.textContent = String(cnt);
+      chip.append(b);
+      stageHost.append(chip);
     }
   }
+
+  const warnHost = el("warnings");
+  warnHost.replaceChildren();
+  if (missing) {
+    const box = document.createElement("div");
+    box.className = "alert alert-warn row-between";
+    box.append(document.createTextNode(`Без ставки: ${missing}. Эти записи не включены в сумму.`));
+    if (!guestMode) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn-secondary btn-sm";
+      b.textContent = "Задать ставки";
+      b.addEventListener("click", openSettings);
+      box.append(b);
+    }
+    warnHost.append(box);
+  }
+  if (undated) {
+    const box = document.createElement("div");
+    box.className = "alert alert-info";
+    box.textContent = `В базе без даты KPI: ${undated}. В отчёт по периоду они не входят.`;
+    warnHost.append(box);
+  }
+  if (dedupe.shadowed) {
+    const box = document.createElement("div");
+    box.className = "alert alert-info";
+    box.textContent = `Дубликаты сделок: ${dedupe.shadowed}. В расчёт включено по одной последней записи на сделку.`;
+    warnHost.append(box);
+  }
+  warnHost.hidden = !warnHost.childElementCount;
+
+  el("detail-note").textContent =
+    mode === "remove"
+      ? "Дубликаты убраны: остаётся только последнее значение KPI по сделке. «Время KPI» — время обработки сервером."
+      : mode === "highlight"
+        ? "Дубликаты подсвечены: в расчёте сумм участвует только последнее значение KPI по сделке."
+        : "Каждая запись базы считается отдельным начислением.";
+
+  const showDupsChip = mode === "highlight" && duplicates.size > 0;
+  el("detail-dups-wrap").hidden = !showDupsChip;
+  if (!showDupsChip) {
+    detailDupsOnly = false;
+    inp("detail-dups-only").checked = false;
+  } else el("detail-dups-label").textContent = `Только дубли (${duplicates.size})`;
+
+  renderSummary(groups);
   showDetails();
 }
-function showDetails() {
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  page = Math.min(Math.max(page, 0), pages - 1);
-  const body = element<HTMLTableSectionElement>("detail-body");
+
+function renderSummary(groups: SummaryRow[]) {
+  const body = el<HTMLTableSectionElement>("summary-body");
   body.replaceChildren();
-  if (!filtered.length) emptyRow(body, 9);
-  for (const r of filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)) {
+  if (!groups.length) emptyRow(body, 4);
+  for (let i = 0; i < groups.length; i++) {
+    const g = groups[i];
     const tr = body.insertRow();
-    if (duplicates.has(r.id)) tr.className = "duplicate";
-    cell(tr, r.id);
-    const lead = cell(tr, r.leadId || "—");
+    tr.className = detailManager === g.manager && detailStage === g.stage ? "interactive is-selected" : "interactive";
+    tr.addEventListener("click", () => {
+      const same = detailManager === g.manager && detailStage === g.stage;
+      detailManager = same ? "" : g.manager;
+      detailStage = same ? "" : g.stage;
+      sel("detail-stage").value = detailStage;
+      page = 0;
+      renderSummary(groups);
+      showDetails();
+    });
+    renderMgrCell(tr, g.manager);
+    tr.insertCell().append(badge(stageName(g.stage, settings), "badge-neutral"));
+    cell(tr, g.count, true);
+    const amt = tr.insertCell();
+    amt.className = "number";
+    amt.append(g.unrated ? badge("Без ставки", "badge-warn") : document.createTextNode(money(g.amount / 100)));
+
+    if (groups[i + 1]?.manager !== g.manager) {
+      const total = groups.filter((x) => x.manager === g.manager).reduce((s, x) => s + x.amount, 0);
+      const sub = body.insertRow();
+      sub.className =
+        detailManager === g.manager && !detailStage ? "subtotal interactive is-selected" : "subtotal interactive";
+      sub.addEventListener("click", () => {
+        detailManager = detailManager === g.manager && !detailStage ? "" : g.manager;
+        detailStage = "";
+        sel("detail-stage").value = "";
+        page = 0;
+        renderSummary(groups);
+        showDetails();
+      });
+      cell(sub, `${mgrShort(g.manager).name} — итого`).colSpan = 3;
+      cell(sub, money(total / 100), true);
+    }
+  }
+}
+
+function showDetails() {
+  const q = detailSearch.trim().toLowerCase();
+  let list = periodRows.filter((r) => {
+    if (detailManager && managerId(r.responsibleUser, settings) !== detailManager) return false;
+    if (detailStage && r.kpiType !== detailStage) return false;
+    if (detailDupsOnly && !duplicates.has(r.id)) return false;
+    if (!q) return true;
+    return [
+      r.id,
+      r.leadId,
+      managerName(r.responsibleUser, settings),
+      managerName(r.statusUser, settings),
+      stageName(r.kpiType, settings),
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(q);
+  });
+
+  if (sortKey) {
+    const key = sortKey;
+    list = [...list].sort((a, b) => {
+      switch (key) {
+        case "id":
+          return (a.id - b.id) * sortDir;
+        case "leadId":
+          return (
+            (/^\d+$/.test(a.leadId) && /^\d+$/.test(b.leadId)
+              ? Number(a.leadId) - Number(b.leadId)
+              : a.leadId.localeCompare(b.leadId, "ru")) * sortDir
+          );
+        case "responsible":
+          return mgrShort(a.responsibleUser).name.localeCompare(mgrShort(b.responsibleUser).name, "ru") * sortDir;
+        case "statusUser":
+          return mgrShort(a.statusUser).name.localeCompare(mgrShort(b.statusUser).name, "ru") * sortDir;
+        case "stage":
+          return stageName(a.kpiType, settings).localeCompare(stageName(b.kpiType, settings), "ru") * sortDir;
+        case "price":
+          return ((a.price ?? -1) - (b.price ?? -1)) * sortDir;
+        case "rate":
+          return ((rateKopecks(a.kpiType, settings) ?? -1) - (rateKopecks(b.kpiType, settings) ?? -1)) * sortDir;
+        case "leadCreatedAt":
+          return ((a.leadCreatedAt ?? -1) - (b.leadCreatedAt ?? -1)) * sortDir;
+        case "kpiReachedAt":
+          return ((a.kpiReachedAt ?? -1) - (b.kpiReachedAt ?? -1)) * sortDir;
+      }
+    });
+  }
+
+  for (const b of el("detail-head").querySelectorAll<HTMLButtonElement>(".sort-btn")) {
+    if (b.dataset.sort === sortKey) b.dataset.dir = sortDir === 1 ? "asc" : "desc";
+    else delete b.dataset.dir;
+  }
+
+  const hasSubFilter = Boolean(detailSearch || detailStage || detailManager || detailDupsOnly);
+  btn("detail-reset").hidden = !hasSubFilter;
+  if (hasSubFilter) btn("detail-reset").textContent = `Найдено: ${list.length} · Сбросить`;
+
+  const pages = Math.max(1, Math.ceil(list.length / pageSize));
+  page = Math.min(Math.max(page, 0), pages - 1);
+  const body = el<HTMLTableSectionElement>("detail-body");
+  body.replaceChildren();
+  if (!list.length)
+    emptyRow(body, 9, periodRows.length ? "По фильтру записей не найдено." : "За выбранный период записей нет.");
+
+  for (const r of list.slice(page * pageSize, (page + 1) * pageSize)) {
+    const tr = body.insertRow();
+    if (duplicates.has(r.id)) {
+      tr.className = "duplicate";
+      tr.title = "Дубликат сделки: в расчёте сумм не учитывается";
+    }
+
+    cell(tr, r.id, false, "mono muted");
+
+    const leadTd = tr.insertCell();
     if (/^\d+$/.test(r.leadId)) {
       const link = document.createElement("a");
+      link.className = "mono";
       link.href = `https://gerda.amocrm.ru/leads/detail/${r.leadId}`;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      link.textContent = r.leadId;
-      lead.replaceChildren(link);
-    }
-    cell(tr, managerName(r.responsibleUser, settings));
-    cell(tr, managerName(r.statusUser, settings));
-    cell(tr, stageName(r.kpiType, settings));
+      link.textContent = `${r.leadId} ↗`;
+      leadTd.append(link);
+    } else leadTd.textContent = r.leadId || "—";
+
+    renderMgrCell(tr, r.responsibleUser);
+    renderMgrCell(tr, r.statusUser);
+    tr.insertCell().append(badge(stageName(r.kpiType, settings), "badge-neutral"));
     cell(tr, r.price === null ? "—" : money(r.price), true);
+
     const rate = rateKopecks(r.kpiType, settings);
-    cell(tr, rate === null ? "Без ставки" : money(rate / 100), true);
-    cell(tr, dateTime(r.leadCreatedAt) || "—");
-    cell(tr, dateTime(r.kpiReachedAt) || "—");
-  }
-  element("page").textContent = `Страница ${page + 1} из ${pages} · Записей: ${filtered.length}${counted.length === filtered.length
-    ? ""
-    : ` · В расчёте: ${counted.length}`}`;
-  element<HTMLButtonElement>("previous").disabled = page === 0;
-  element<HTMLButtonElement>("next").disabled = page + 1 >= pages;
-}
-function editInput(tr: HTMLTableRowElement, value: string, label: string, type = "text") {
-  const field = document.createElement("input");
-  field.type = type;
-  field.value = value;
-  field.setAttribute("aria-label", label);
-  field.required = true;
-  tr.insertCell().append(field);
-  return field;
-}
-function showSettings() {
-  const managers = element<HTMLTableSectionElement>("manager-settings");
-  const stages = element<HTMLTableSectionElement>("stage-settings");
-  managers.replaceChildren();
-  stages.replaceChildren();
-  const knownManagers = settings.managers.map((m) => ({ ...m }));
-  for (const value of new Set(rows.flatMap((r) => [r.responsibleUser, r.statusUser]).filter(Boolean))) {
-    if (!knownManagers.some((m) => m.id === value || m.alias === value)) {
-      knownManagers.push({ id: value, alias: "", name: value });
+    const rateTd = tr.insertCell();
+    rateTd.className = "number";
+    rateTd.append(rate === null ? badge("Без ставки", "badge-warn") : document.createTextNode(money(rate / 100)));
+
+    for (const ts of [r.leadCreatedAt, r.kpiReachedAt]) {
+      const td = tr.insertCell();
+      const dt = splitDt(ts);
+      if (!dt) td.textContent = "—";
+      else {
+        td.append(document.createTextNode(dt.date));
+        const t = document.createElement("span");
+        t.className = "sub";
+        t.textContent = dt.time;
+        td.append(t);
+      }
     }
   }
-  for (const manager of knownManagers) {
-    const tr = managers.insertRow();
-    const id = editInput(tr, manager.id, "ID менеджера");
-    id.readOnly = true;
-    const alias = editInput(tr, manager.alias, "Обозначение в базе");
-    alias.readOnly = true;
-    alias.required = false;
-    editInput(tr, manager.name, `Имя менеджера ${manager.id}`);
-    const action = tr.insertCell();
-    const link = document.createElement("button");
-    link.type = "button";
-    link.className = "secondary";
-    link.textContent = "Скопировать";
-    link.addEventListener("click", () => void copyGuestLink(manager.id));
-    action.append(link);
-  }
-  const knownStages: { id: string; name: string; rate: number | null }[] = settings.stages.map((s) => ({ ...s }));
-  for (const value of new Set(rows.map((r) => r.kpiType).filter(Boolean))) {
-    if (!knownStages.some((s) => s.id === value)) knownStages.push({ id: value, name: value, rate: null });
-  }
-  for (const stage of knownStages) {
-    const tr = stages.insertRow();
-    editInput(tr, stage.id, "Код этапа").readOnly = true;
-    editInput(tr, stage.name, `Название этапа ${stage.id}`);
-    const rate = editInput(tr, stage.rate === null ? "" : String(stage.rate), `Ставка ${stage.id}`, "number");
-    rate.min = "0";
-    rate.step = "0.01";
-    rate.required = false;
-    rate.placeholder = "Без ставки";
-  }
-  const list = element<HTMLSelectElement>("manager");
-  const selected = filters.manager || list.value;
-  list.replaceChildren();
-  const all = document.createElement("option");
-  all.value = "";
-  all.textContent = "Все менеджеры";
-  list.append(all);
-  for (const m of knownManagers) {
-    const option = document.createElement("option");
-    option.value = m.id;
-    option.textContent = m.name === m.id ? m.id : `${m.name} (${m.id})`;
-    list.append(option);
-  }
-  list.value = selected;
-  element<HTMLSelectElement>("dedupe").value = dedupeMode(settings);
+
+  const fromIdx = list.length ? page * pageSize + 1 : 0;
+  const toIdx = Math.min((page + 1) * pageSize, list.length);
+  el("page").textContent =
+    `${fromIdx}–${toIdx} из ${list.length} · Стр. ${page + 1}/${pages}${counted.length === periodRows.length ? "" : ` · В расчёте: ${counted.length}`}`;
+  btn("previous").disabled = page === 0;
+  btn("next").disabled = page + 1 >= pages;
 }
-function saveSettings(next: Settings) {
+
+// Settings & Drawer
+function knownManagers() {
+  const list = settings.managers.map((m) => ({ ...m }));
+  for (const v of new Set(rows.flatMap((r) => [r.responsibleUser, r.statusUser]).filter(Boolean))) {
+    if (!list.some((m) => m.id === v || m.alias === v)) list.push({ id: v, alias: "", name: v });
+  }
+  return list;
+}
+function knownStages() {
+  const list: { id: string; name: string; rate: number | null }[] = settings.stages.map((s) => ({
+    ...s,
+  }));
+  for (const v of new Set(rows.map((r) => r.kpiType).filter(Boolean))) {
+    if (!list.some((s) => s.id === v)) list.push({ id: v, name: v, rate: null });
+  }
+  return list;
+}
+
+function showSettings() {
+  const managersHost = el("manager-settings");
+  const stagesHost = el("stage-settings");
+  managersHost.replaceChildren();
+  stagesHost.replaceChildren();
+
+  const managers = knownManagers();
+  for (const m of managers) {
+    const card = document.createElement("div");
+    card.className = "s-item";
+    card.dataset.id = m.id;
+    card.dataset.alias = m.alias;
+
+    const meta = document.createElement("div");
+    meta.className = "s-meta";
+    const idChip = document.createElement("span");
+    idChip.className = "code mono";
+    idChip.textContent = `ID: ${m.id}`;
+    meta.append(idChip);
+    if (m.alias) {
+      const alChip = document.createElement("span");
+      alChip.className = "code mono";
+      alChip.textContent = `База: ${m.alias}`;
+      meta.append(alChip);
+    }
+
+    const nameInp = document.createElement("input");
+    nameInp.type = "text";
+    nameInp.required = true;
+    nameInp.value = m.name;
+    nameInp.setAttribute("aria-label", `Имя ${m.id}`);
+
+    const linkBtn = document.createElement("button");
+    linkBtn.type = "button";
+    linkBtn.className = "btn-secondary btn-sm";
+    linkBtn.textContent = "Ссылка";
+    linkBtn.addEventListener("click", () => void copyGuestLink(m.id, linkBtn));
+
+    card.append(meta, nameInp, linkBtn);
+    managersHost.append(card);
+  }
+
+  const stages = knownStages();
+  for (const s of stages) {
+    const card = document.createElement("div");
+    card.className = "s-item s-item-stage";
+    card.dataset.id = s.id;
+
+    const meta = document.createElement("div");
+    meta.className = "s-meta";
+    const code = document.createElement("span");
+    code.className = "code mono";
+    code.textContent = `Код: ${s.id}`;
+    meta.append(code);
+
+    const nameInp = document.createElement("input");
+    nameInp.type = "text";
+    nameInp.required = true;
+    nameInp.value = s.name;
+    nameInp.setAttribute("aria-label", `Этап ${s.id}`);
+
+    const rateInp = document.createElement("input");
+    rateInp.type = "number";
+    rateInp.min = "0";
+    rateInp.step = "0.01";
+    rateInp.placeholder = "Без ставки";
+    rateInp.value = s.rate === null ? "" : String(s.rate);
+    rateInp.setAttribute("aria-label", `Ставка ${s.id}`);
+
+    card.append(meta, nameInp, rateInp);
+    stagesHost.append(card);
+  }
+
+  const mgrSel = sel("manager");
+  const prevMgr = filters.manager || mgrSel.value;
+  mgrSel.replaceChildren(new Option("Все менеджеры", ""));
+  for (const m of managers) mgrSel.append(new Option(m.name === m.id ? m.id : `${m.name} (${m.id})`, m.id));
+  mgrSel.value = managers.some((m) => m.id === prevMgr) ? prevMgr : "";
+
+  const stgSel = sel("detail-stage");
+  stgSel.replaceChildren(new Option("Все этапы", ""));
+  for (const s of stages) stgSel.append(new Option(s.name, s.id));
+  if (!stages.some((s) => s.id === detailStage)) detailStage = "";
+  stgSel.value = detailStage;
+
+  sel("dedupe").value = dedupeMode(settings);
+  syncKpiPresets();
+}
+
+function clearResetConfirm() {
+  window.clearTimeout(resetTimer);
+  btn("reset").classList.remove("btn-danger-confirm");
+  btn("reset").textContent = "Сбросить";
+}
+function openSettings() {
+  if (guestMode) return;
+  clearResetConfirm();
+  showSettings();
+  el("settings-backdrop").hidden = false;
+  el("settings-drawer").hidden = false;
+  document.body.classList.add("drawer-open");
+  btn("settings-close").focus();
+}
+function closeSettings() {
+  if (el("settings-drawer").hidden) return;
+  clearResetConfirm();
+  el("settings-drawer").hidden = true;
+  el("settings-backdrop").hidden = true;
+  document.body.classList.remove("drawer-open");
+}
+
+function saveSettings(next: Settings, toastMsg = "Настройки сохранены") {
   if (!validSettings(next)) {
-    element("settings-status").textContent = "Проверьте имена и ставки: сумма должна быть неотрицательной, с точностью до копеек.";
+    setSettingsStatus("Проверьте имена и ставки: сумма неотрицательная, до копеек.", "err");
     return;
   }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
-    element("settings-status").textContent = "Браузер не разрешил сохранить настройки. Изменения не применены.";
+    setSettingsStatus("Браузер запретил сохранение настроек.", "err");
     return;
   }
   settings = next;
-  element("settings-status").textContent = "Настройки сохранены в этом браузере. Отчет пересчитан.";
+  setSettingsStatus("Сохранено. Отчёт пересчитан.", "ok");
+  toast(toastMsg);
   showSettings();
   if (loaded) showReport();
 }
-async function copyGuestLink(targetId: string) {
-  const manager = settings.managers.find((m) => m.id === targetId) ?? { id: targetId, alias: "", name: targetId };
-  const users = [...new Set([
-    manager.id,
-    manager.alias,
-    ...rows.filter((r) => managerId(r.responsibleUser, settings) === manager.id).map((r) => r.responsibleUser),
-  ].filter((value) => value !== ""))];
+
+async function copyGuestLink(targetId: string, button: HTMLButtonElement) {
+  const manager = settings.managers.find((m) => m.id === targetId) ?? {
+    id: targetId,
+    alias: "",
+    name: targetId,
+  };
+  const users = [
+    ...new Set(
+      [
+        manager.id,
+        manager.alias,
+        ...rows.filter((r) => managerId(r.responsibleUser, settings) === manager.id).map((r) => r.responsibleUser),
+      ].filter(Boolean),
+    ),
+  ];
+  button.disabled = true;
   try {
-    const response = await fetch("/web/db_ui/guest", {
+    const res = await fetch("/web/db_ui/guest", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
       body: JSON.stringify({ manager: manager.id, users, settings }),
       cache: "no-store",
       signal: AbortSignal.timeout(30000),
     });
-    if (response.status === 401) { logout("Сессия недействительна. Войдите снова."); return; }
-    if (!response.ok) throw new Error(`Не удалось создать ссылку (HTTP ${response.status}).`);
-    const data: unknown = await response.json();
-    const issued = (data as { token?: unknown } | null)?.token;
+    if (res.status === 401) {
+      closeSettings();
+      logout("Сессия недействительна. Войдите снова.");
+      return;
+    }
+    if (!res.ok) throw new Error(`Ошибка создания ссылки (HTTP ${res.status}).`);
+    const issued = ((await res.json()) as { token?: unknown } | null)?.token;
     if (typeof issued !== "string" || !issued) throw new Error("Некорректный ответ сервера.");
     const url = `${location.origin}${location.pathname}?${GUEST_PARAM}=${encodeURIComponent(issued)}`;
     if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
     else window.prompt("Скопируйте ссылку:", url);
-    element("settings-status").textContent = `Ссылка для ${manager.name} скопирована.`;
+    setSettingsStatus(`Ссылка для ${manager.name} скопирована.`, "ok");
+    toast(`Ссылка для ${manager.name} скопирована`);
+    button.textContent = "Готово ✓";
+    setTimeout(() => {
+      button.textContent = "Ссылка";
+    }, 2000);
   } catch (err) {
-    element("settings-status").textContent = err instanceof Error ? err.message : "Не удалось создать ссылку.";
+    const msg = err instanceof Error ? err.message : "Не удалось создать ссылку.";
+    setSettingsStatus(msg, "err");
+    toast(msg, "err");
+  } finally {
+    button.disabled = false;
   }
 }
+
 function readDedupe(): DedupeMode {
-  const value = element<HTMLSelectElement>("dedupe").value;
-  return value === "highlight" || value === "remove" ? value : "off";
+  const v = sel("dedupe").value;
+  return v === "highlight" || v === "remove" ? v : "off";
 }
-element("dedupe").addEventListener("change", () => {
-  settings = { ...settings, dedupe: readDedupe() };
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch {}
-  element("settings-status").textContent = "Режим дедупликации применен.";
-  if (loaded) showReport();
-});
-element("settings-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const managers = [...element<HTMLTableSectionElement>("manager-settings").rows].map((tr) => {
-    const fields = tr.querySelectorAll("input");
-    return { id: fields[0].value, alias: fields[1].value, name: fields[2].value.trim() };
-  });
-  const stages = [...element<HTMLTableSectionElement>("stage-settings").rows].map((tr) => {
-    const fields = tr.querySelectorAll("input");
-    return { id: fields[0].value, name: fields[1].value.trim(), rate: fields[2].value === "" ? null : Number(fields[2].value) };
-  });
-  const dedupe = readDedupe();
-  saveSettings({ managers, stages, dedupe });
-});
-element("reset").addEventListener("click", () => saveSettings(structuredClone(DEFAULT_SETTINGS)));
-element("filters").addEventListener("submit", (event) => {
-  event.preventDefault();
-  if (!loaded) return;
-  const next = { from: input("from").value, to: input("to").value, manager: element<HTMLSelectElement>("manager").value };
+
+function applyFilters() {
+  if (!loaded) {
+    syncKpiPresets();
+    return;
+  }
+  const next = {
+    from: inp("from").value,
+    to: inp("to").value,
+    manager: guestMode ? "" : sel("manager").value,
+  };
   try {
     filterRows([], next.from, next.to, next.manager, settings);
     filters = next;
     page = 0;
-    error();
+    detailManager = "";
+    setError("error");
+    syncKpiPresets();
     showReport();
-  } catch (err) { error((err as Error).message); }
-});
-element("previous").addEventListener("click", () => { page--; showDetails(); });
-element("next").addEventListener("click", () => { page++; showDetails(); });
+  } catch (err) {
+    setError("error", (err as Error).message);
+  }
+}
+
 function download(content: string, kind: string) {
   const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
@@ -420,96 +866,91 @@ function download(content: string, kind: string) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-element("summary-csv").addEventListener("click", () => download(summaryCsv(counted, settings), "summary"));
-element("detail-csv").addEventListener("click", () => download(detailCsv(counted, settings), "details"));
+
+// Auth & Load
+function applyGuestUi(on: boolean) {
+  btn("tab-cdek-btn").hidden = on;
+  el("tab-cdek").hidden = on || activeTab !== "cdek";
+  btn("open-settings").hidden = on;
+  el("manager-filter").hidden = on;
+  el("guest-info").hidden = !on;
+  el("guest-info").textContent = on ? `Гостевой доступ: ${guestLabel}` : "";
+}
+
 function logout(message = "", clearStorage = true) {
   session++;
   token = "";
   if (clearStorage && !guestMode) {
-    try { localStorage.removeItem(TOKEN_KEY); } catch {}
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+    } catch {}
+  }
+  if (guestMode) {
+    guestMode = false;
+    guestLabel = "";
+    applyGuestUi(false);
+    if (location.search) history.replaceState(null, "", location.pathname);
   }
   rows = [];
-  filtered = [];
+  periodRows = [];
+  counted = [];
   loaded = false;
   cdekLoaded = false;
-  element("summary-body").replaceChildren();
-  element("detail-body").replaceChildren();
-  element("cdek-months-body").replaceChildren();
-  element("report").hidden = true;
-  element("cdek-report").hidden = true;
-  element("cdek-status").textContent = "";
-  element("cdek-stored").textContent = "";
-  element("cdek-max").textContent = "";
-  element("cdek-final").textContent = "";
+  closeSettings();
+  el("summary-body").replaceChildren();
+  el("detail-body").replaceChildren();
+  el("cdek-months-body").replaceChildren();
+  el("report").hidden = true;
+  el("cdek-report").hidden = true;
+  el("sync-status").textContent = "";
+  el("cdek-status").textContent = "";
   cdekError();
+  setError("error");
   showTab("kpi");
-  element("workspace").hidden = true;
-  element("login-panel").hidden = false;
-  element("login-error").textContent = message;
-  input("password").value = "";
+  el("workspace").hidden = true;
+  el("login-panel").hidden = false;
+  setError("login-error", message);
+  inp("password").value = "";
+  inp("password").type = "password";
   showSettings();
 }
-element("logout").addEventListener("click", () => {
-  if (guestMode) { location.href = location.pathname; return; }
-  logout();
-});
-element("login-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const button = element<HTMLButtonElement>("login-button");
-  button.disabled = true;
-  element("login-error").textContent = "";
-  try {
-    const response = await fetch("/web/db_ui/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: input("password").value }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(30000),
-    });
-    if (!response.ok) {
-      throw new Error(response.status === 401 ? "Неверный пароль." :
-        response.status === 429 ? "Слишком много попыток. Повторите через минуту." :
-        response.status === 503 ? "Авторизация на сервере не настроена." : "Не удалось войти. Повторите попытку.");
-    }
-    const data = await response.json();
-    if (typeof data.token !== "string" || !data.token) throw new Error("Некорректный ответ сервера.");
-    try { localStorage.setItem(TOKEN_KEY, data.token); } catch {
-      throw new Error("Браузер не разрешил сохранить токен. Разрешите локальное хранилище.");
-    }
-    token = data.token;
-    session++;
-    input("password").value = "";
-    await load();
-  } catch (err) {
-    element("login-error").textContent = err instanceof Error ? err.message : "Ошибка входа.";
-  } finally { button.disabled = false; }
-});
-window.addEventListener("storage", (event) => {
-  if (guestMode) return;
-  if (event.key === TOKEN_KEY || event.key === null) logout("Войдите снова.", false);
-});
+
 async function load() {
   if (!token) return;
   const currentSession = session;
-  element("login-panel").hidden = true;
-  element("workspace").hidden = false;
-  const button = element<HTMLButtonElement>("reload");
-  button.disabled = true;
-  error();
-  element("status").textContent = "Загрузка данных…";
+  el("login-panel").hidden = true;
+  el("workspace").hidden = false;
+  const reload = btn("reload");
+  reload.disabled = true;
+  setError("error");
+  el("sync-status").textContent = "Загрузка…";
   try {
-    const response = await fetch("/web/db_ui/kpi", { cache: "no-store", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) });
+    const res = await fetch("/web/db_ui/kpi", {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(30000),
+    });
     if (currentSession !== session) return;
-    if (response.status === 401) {
+    if (res.status === 401) {
       logout(guestMode ? "Ссылка доступа недействительна." : "Сессия недействительна. Войдите снова.");
       return;
     }
-    if (!response.ok) throw new Error(`Не удалось загрузить данные (HTTP ${response.status}).`);
-    const data: unknown = await response.json();
-    if (!Array.isArray(data) || !data.every((r) => r && Number.isInteger(r.id) &&
-      [r.leadId, r.responsibleUser, r.statusUser, r.kpiType].every((v) => typeof v === "string") &&
-      typeof r.latest === "boolean" && typeof r.duplicate === "boolean" &&
-      [r.kpiReachedAt, r.leadCreatedAt, r.price].every((v) => v === null || typeof v === "number" && Number.isFinite(v)))) {
+    if (!res.ok) throw new Error(`Не удалось загрузить данные (HTTP ${res.status}).`);
+    const data: unknown = await res.json();
+    if (
+      !Array.isArray(data) ||
+      !data.every(
+        (r) =>
+          r &&
+          Number.isInteger(r.id) &&
+          [r.leadId, r.responsibleUser, r.statusUser, r.kpiType].every((v) => typeof v === "string") &&
+          typeof r.latest === "boolean" &&
+          typeof r.duplicate === "boolean" &&
+          [r.kpiReachedAt, r.leadCreatedAt, r.price].every(
+            (v) => v === null || (typeof v === "number" && Number.isFinite(v)),
+          ),
+      )
+    ) {
       throw new Error("Сервер вернул данные в неожиданном формате.");
     }
     if (currentSession !== session) return;
@@ -518,28 +959,196 @@ async function load() {
     page = 0;
     showSettings();
     showReport();
-    element("status").textContent = `Загружено записей: ${rows.length} · Обновлено ${dateTime(Math.floor(Date.now() / 1000))} МСК`;
+    el("sync-status").textContent = `Записей: ${rows.length} · ${dateTime(Math.floor(Date.now() / 1000))} МСК`;
   } catch (err) {
     if (currentSession !== session) return;
-    error(err instanceof Error ? err.message : "Ошибка загрузки данных.");
-    element("status").textContent = loaded ? "Не удалось обновить данные. Показан предыдущий снимок." : "Данные не загружены. Повторите попытку.";
-  } finally { button.disabled = false; }
+    setError("error", err instanceof Error ? err.message : "Ошибка загрузки данных.");
+    el("sync-status").textContent = loaded ? "Ошибка обновления" : "Не загружено";
+  } finally {
+    reload.disabled = false;
+  }
 }
-element("reload").addEventListener("click", load);
-element("tab-kpi-btn").addEventListener("click", () => showTab("kpi"));
-element("tab-cdek-btn").addEventListener("click", () => showTab("cdek"));
-element("cdek-filters").addEventListener("submit", (event) => {
-  event.preventDefault();
+
+// Events
+btn("toggle-password").addEventListener("click", () => {
+  const pwd = inp("password");
+  pwd.type = pwd.type === "password" ? "text" : "password";
+});
+btn("open-settings").addEventListener("click", openSettings);
+btn("settings-close").addEventListener("click", closeSettings);
+el("settings-backdrop").addEventListener("click", closeSettings);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeSettings();
+});
+
+sel("dedupe").addEventListener("change", () => {
+  settings = { ...settings, dedupe: readDedupe() };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch {}
+  setSettingsStatus("Режим дедупликации применён.", "ok");
+  toast("Режим дедупликации применён");
+  if (loaded) showReport();
+});
+el("settings-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const managers = [...el("manager-settings").children].map((n) => {
+    const card = n as HTMLElement;
+    return {
+      id: card.dataset.id ?? "",
+      alias: card.dataset.alias ?? "",
+      name: (card.querySelector("input") as HTMLInputElement).value.trim(),
+    };
+  });
+  const stages = [...el("stage-settings").children].map((n) => {
+    const card = n as HTMLElement;
+    const inputs = card.querySelectorAll("input");
+    const rate = inputs[1].value.trim();
+    return {
+      id: card.dataset.id ?? "",
+      name: inputs[0].value.trim(),
+      rate: rate === "" ? null : Number(rate),
+    };
+  });
+  saveSettings({ managers, stages, dedupe: readDedupe() });
+});
+btn("reset").addEventListener("click", () => {
+  const b = btn("reset");
+  if (!b.classList.contains("btn-danger-confirm")) {
+    b.classList.add("btn-danger-confirm");
+    b.textContent = "Точно сбросить?";
+    resetTimer = window.setTimeout(clearResetConfirm, 4000);
+    return;
+  }
+  clearResetConfirm();
+  saveSettings(structuredClone(DEFAULT_SETTINGS), "Настройки сброшены");
+});
+
+el("filters").addEventListener("submit", (e) => {
+  e.preventDefault();
+  applyFilters();
+});
+sel("manager").addEventListener("change", applyFilters);
+inp("from").addEventListener("change", syncKpiPresets);
+inp("to").addEventListener("change", syncKpiPresets);
+
+inp("detail-search").addEventListener("input", () => {
+  detailSearch = inp("detail-search").value;
+  page = 0;
+  showDetails();
+});
+sel("detail-stage").addEventListener("change", () => {
+  detailStage = sel("detail-stage").value;
+  page = 0;
+  showReport();
+});
+inp("detail-dups-only").addEventListener("change", () => {
+  detailDupsOnly = inp("detail-dups-only").checked;
+  page = 0;
+  showDetails();
+});
+btn("detail-reset").addEventListener("click", () => {
+  detailSearch = "";
+  detailStage = "";
+  detailManager = "";
+  detailDupsOnly = false;
+  inp("detail-search").value = "";
+  sel("detail-stage").value = "";
+  inp("detail-dups-only").checked = false;
+  page = 0;
+  showReport();
+});
+el("detail-head").addEventListener("click", (e) => {
+  const key = (e.target as HTMLElement).closest<HTMLButtonElement>(".sort-btn")?.dataset.sort as SortKey | undefined;
+  if (!key) return;
+  if (sortKey !== key) {
+    sortKey = key;
+    sortDir = ["responsible", "statusUser", "stage"].includes(key) ? 1 : -1;
+  } else if (sortDir === -1) sortDir = 1;
+  else sortKey = "";
+  page = 0;
+  showDetails();
+});
+sel("page-size").addEventListener("change", () => {
+  pageSize = Number(sel("page-size").value) || 50;
+  page = 0;
+  showDetails();
+});
+btn("previous").addEventListener("click", () => {
+  page--;
+  showDetails();
+});
+btn("next").addEventListener("click", () => {
+  page++;
+  showDetails();
+});
+btn("summary-csv").addEventListener("click", () => download(summaryCsv(counted, settings), "summary"));
+btn("detail-csv").addEventListener("click", () => download(detailCsv(counted, settings), "details"));
+
+btn("reload").addEventListener("click", () => void load());
+btn("tab-kpi-btn").addEventListener("click", () => showTab("kpi"));
+btn("tab-cdek-btn").addEventListener("click", () => showTab("cdek"));
+el("cdek-filters").addEventListener("submit", (e) => {
+  e.preventDefault();
+  syncCdekPresets();
   void loadCdek();
 });
-if (guestMode) {
-  element("login-panel").hidden = true;
-  element("tab-cdek-btn").hidden = true;
-  element("tab-cdek").hidden = true;
-  element("settings").hidden = true;
-  element("manager-filter").hidden = true;
-  element("guest-info").hidden = false;
-  element("guest-info").textContent = `Гостевой доступ: ${guestLabel}`;
-}
+inp("cdek-from").addEventListener("change", syncCdekPresets);
+inp("cdek-to").addEventListener("change", syncCdekPresets);
+btn("cdek-retry").addEventListener("click", () => void loadCdek());
+
+btn("logout").addEventListener("click", () => {
+  if (guestMode) {
+    location.href = location.pathname;
+    return;
+  }
+  logout();
+});
+el("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const b = btn("login-button");
+  b.disabled = true;
+  setError("login-error");
+  try {
+    const res = await fetch("/web/db_ui/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: inp("password").value }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!res.ok) {
+      throw new Error(
+        res.status === 401
+          ? "Неверный пароль."
+          : res.status === 429
+            ? "Слишком много попыток. Повторите через минуту."
+            : res.status === 503
+              ? "Авторизация на сервере не настроена."
+              : "Не удалось войти.",
+      );
+    }
+    const data = (await res.json()) as { token?: unknown };
+    if (typeof data.token !== "string" || !data.token) throw new Error("Некорректный ответ сервера.");
+    try {
+      localStorage.setItem(TOKEN_KEY, data.token);
+    } catch {
+      throw new Error("Браузер не разрешил сохранить токен.");
+    }
+    token = data.token;
+    session++;
+    inp("password").value = "";
+    await load();
+  } catch (err) {
+    setError("login-error", err instanceof Error ? err.message : "Ошибка входа.");
+  } finally {
+    b.disabled = false;
+  }
+});
+window.addEventListener("storage", (e) => {
+  if (!guestMode && (e.key === TOKEN_KEY || e.key === null)) logout("Войдите снова.", false);
+});
+
+if (guestMode) applyGuestUi(true);
 showSettings();
 void load();
