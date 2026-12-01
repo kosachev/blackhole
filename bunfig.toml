@@ -4,3 +4,13 @@ depth = 10
 [test]
 root = "./test"
 timeout = 30000
+
+[fmt]
+printWidth = 120
+endOfLine = "lf"
+quoteProps = "consistent"
+trailingComma = "all"
+semi = true
+singleQuote = false
+sortImports = true
+sortPackageJson = true

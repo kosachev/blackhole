@@ -29,15 +29,36 @@ export function validSettings(value: unknown): value is Settings {
   const { managers, stages, dedupe } = value as Settings;
   if (!Array.isArray(managers) || !Array.isArray(stages)) return false;
   if (dedupe !== undefined && dedupe !== "off" && dedupe !== "highlight" && dedupe !== "remove") return false;
-  if (!managers.every((m) => m && typeof m.id === "string" && m.id.trim() !== "" &&
-    typeof m.alias === "string" && typeof m.name === "string" && m.name.trim() !== "")) return false;
-  const keys = managers.flatMap((m) => m.alias && m.alias !== m.id ? [m.id, m.alias] : [m.id]);
-  return new Set(keys).size === keys.length &&
-    stages.every((s) => s && typeof s.id === "string" && s.id.trim() !== "" &&
-      typeof s.name === "string" && s.name.trim() !== "" && (s.rate === null || (Number.isFinite(s.rate) &&
-      s.rate >= 0 && Number.isSafeInteger(Math.round(s.rate * 100)) &&
-      Math.abs(s.rate * 100 - Math.round(s.rate * 100)) < 0.000001))) &&
-    new Set(stages.map((s) => s.id)).size === stages.length;
+  if (
+    !managers.every(
+      (m) =>
+        m &&
+        typeof m.id === "string" &&
+        m.id.trim() !== "" &&
+        typeof m.alias === "string" &&
+        typeof m.name === "string" &&
+        m.name.trim() !== "",
+    )
+  )
+    return false;
+  const keys = managers.flatMap((m) => (m.alias && m.alias !== m.id ? [m.id, m.alias] : [m.id]));
+  return (
+    new Set(keys).size === keys.length &&
+    stages.every(
+      (s) =>
+        s &&
+        typeof s.id === "string" &&
+        s.id.trim() !== "" &&
+        typeof s.name === "string" &&
+        s.name.trim() !== "" &&
+        (s.rate === null ||
+          (Number.isFinite(s.rate) &&
+            s.rate >= 0 &&
+            Number.isSafeInteger(Math.round(s.rate * 100)) &&
+            Math.abs(s.rate * 100 - Math.round(s.rate * 100)) < 0.000001)),
+    ) &&
+    new Set(stages.map((s) => s.id)).size === stages.length
+  );
 }
 
 export function dedupeMode(settings: Settings): DedupeMode {
@@ -73,10 +94,21 @@ export function dateRange(from: string, to: string) {
   if (start >= end) throw new Error("Дата начала должна быть не позже даты окончания.");
   return { start, end };
 }
-export function filterRows<T extends KpiRow>(rows: T[], from: string, to: string, manager: string, settings: Settings): T[] {
+export function filterRows<T extends KpiRow>(
+  rows: T[],
+  from: string,
+  to: string,
+  manager: string,
+  settings: Settings,
+): T[] {
   const { start, end } = dateRange(from, to);
-  return rows.filter((r) => r.kpiReachedAt !== null && r.kpiReachedAt >= start &&
-    r.kpiReachedAt < end && (!manager || managerId(r.responsibleUser, settings) === managerId(manager, settings)));
+  return rows.filter(
+    (r) =>
+      r.kpiReachedAt !== null &&
+      r.kpiReachedAt >= start &&
+      r.kpiReachedAt < end &&
+      (!manager || managerId(r.responsibleUser, settings) === managerId(manager, settings)),
+  );
 }
 export type DedupeResult = { rows: KpiReportRow[]; counted: KpiReportRow[]; duplicates: Set<number>; shadowed: number };
 
@@ -104,30 +136,73 @@ export function summarize(rows: KpiRow[], settings: Settings): SummaryRow[] {
     if (amount === null) group.unrated++;
     groups.set(key, group);
   }
-  return [...groups.values()].sort((a, b) => managerName(a.manager, settings).localeCompare(managerName(b.manager, settings), "ru") || a.stage.localeCompare(b.stage));
+  return [...groups.values()].sort(
+    (a, b) =>
+      managerName(a.manager, settings).localeCompare(managerName(b.manager, settings), "ru") ||
+      a.stage.localeCompare(b.stage),
+  );
 }
 export function dateTime(timestamp: number | null): string {
-  return timestamp === null ? "" : new Intl.DateTimeFormat("ru-RU", {
-    timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
-  }).format(new Date(timestamp * 1000));
+  return timestamp === null
+    ? ""
+    : new Intl.DateTimeFormat("ru-RU", {
+        timeZone: "Europe/Moscow",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date(timestamp * 1000));
 }
 export function csv(rows: (string | number | null)[][]): string {
-  return "\uFEFF" + rows.map((row) => row.map((cell) => {
-    let value = cell === null ? "" : typeof cell === "number" ? String(cell).replace(".", ",") : cell;
-    // Prevent spreadsheet formulas when opening text received from the database/settings.
-    if (typeof cell === "string" && /^[\s]*[=+\-@]/.test(value)) value = "'" + value;
-    return `"${value.replaceAll('"', '""')}"`;
-  }).join(";")).join("\r\n");
+  return (
+    "\uFEFF" +
+    rows
+      .map((row) =>
+        row
+          .map((cell) => {
+            let value = cell === null ? "" : typeof cell === "number" ? String(cell).replace(".", ",") : cell;
+            // Prevent spreadsheet formulas when opening text received from the database/settings.
+            if (typeof cell === "string" && /^[\s]*[=+\-@]/.test(value)) value = "'" + value;
+            return `"${value.replaceAll('"', '""')}"`;
+          })
+          .join(";"),
+      )
+      .join("\r\n")
+  );
 }
 export function detailCsv(rows: KpiRow[], settings: Settings): string {
   return csv([
-    ["ID записи", "ID сделки", "ID ответственного", "Ответственный", "Изменил статус", "Код этапа", "Этап", "Сумма сделки, ₽", "KPI, ₽", "Создана (МСК)", "Время KPI (МСК)"],
+    [
+      "ID записи",
+      "ID сделки",
+      "ID ответственного",
+      "Ответственный",
+      "Изменил статус",
+      "Код этапа",
+      "Этап",
+      "Сумма сделки, ₽",
+      "KPI, ₽",
+      "Создана (МСК)",
+      "Время KPI (МСК)",
+    ],
     ...rows.map((r) => {
       const amount = rateKopecks(r.kpiType, settings);
-      return [r.id, r.leadId, managerId(r.responsibleUser, settings), managerName(r.responsibleUser, settings),
-        managerName(r.statusUser, settings), r.kpiType, stageName(r.kpiType, settings),
-        r.price, amount === null ? null : amount / 100, dateTime(r.leadCreatedAt), dateTime(r.kpiReachedAt)];
+      return [
+        r.id,
+        r.leadId,
+        managerId(r.responsibleUser, settings),
+        managerName(r.responsibleUser, settings),
+        managerName(r.statusUser, settings),
+        r.kpiType,
+        stageName(r.kpiType, settings),
+        r.price,
+        amount === null ? null : amount / 100,
+        dateTime(r.leadCreatedAt),
+        dateTime(r.kpiReachedAt),
+      ];
     }),
   ]);
 }
@@ -135,7 +210,23 @@ export function summaryCsv(rows: KpiRow[], settings: Settings): string {
   const summary = summarize(rows, settings);
   return csv([
     ["ID менеджера", "Менеджер", "Код этапа", "Этап", "Количество", "Сумма, ₽", "Без ставки"],
-    ...summary.map((r) => [r.manager, managerName(r.manager, settings), r.stage, stageName(r.stage, settings), r.count, r.amount / 100, r.unrated]),
-    ["", "Итого", "", "", rows.length, summary.reduce((sum, r) => sum + r.amount, 0) / 100, summary.reduce((sum, r) => sum + r.unrated, 0)],
+    ...summary.map((r) => [
+      r.manager,
+      managerName(r.manager, settings),
+      r.stage,
+      stageName(r.stage, settings),
+      r.count,
+      r.amount / 100,
+      r.unrated,
+    ]),
+    [
+      "",
+      "Итого",
+      "",
+      "",
+      rows.length,
+      summary.reduce((sum, r) => sum + r.amount, 0) / 100,
+      summary.reduce((sum, r) => sum + r.unrated, 0),
+    ],
   ]);
 }
