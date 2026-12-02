@@ -1,5 +1,5 @@
 import { Controller, Query, Sse, type MessageEvent, Req } from "@nestjs/common";
-import type { Request } from "express";
+import type { NodeRequest } from "@nestjs/platform-node";
 import type { Observable } from "rxjs";
 
 import { LogViewerService } from "./log-viewer.service";
@@ -10,7 +10,7 @@ export class LogViewerController {
 
   @Sse("tail")
   sse(
-    @Req() req: Request,
+    @Req() req: NodeRequest,
     @Query("file") file: string | undefined,
     @Query("preload") preload: boolean | undefined,
   ): Observable<MessageEvent> {

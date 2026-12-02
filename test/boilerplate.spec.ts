@@ -2,6 +2,7 @@ import { describe, test, beforeAll, afterAll } from "bun:test";
 
 import { type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
+import { NodeAdapter } from "@nestjs/platform-node";
 import { AppModule } from "../src/app.module";
 import { AmoService } from "../src/amo/amo.service";
 
@@ -14,7 +15,7 @@ describe("Boilerplate", () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication(new NodeAdapter());
     service = moduleRef.get<AmoService>(AmoService);
 
     await app.init();

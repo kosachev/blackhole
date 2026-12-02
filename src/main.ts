@@ -5,6 +5,7 @@ import winston from "winston";
 import "winston-daily-rotate-file";
 import { WinstonModule } from "nest-winston";
 import { NestFactory } from "@nestjs/core";
+import { type NestNodeApplication, NodeAdapter } from "@nestjs/platform-node";
 import { GlobalExceptionFilter } from "./utils/global-exception.filter";
 
 const local = process.argv.includes("--local");
@@ -17,7 +18,7 @@ console.log(`[Init] Mode: ${local ? "local HTTP (database UI only)" : process.en
 
 const timestamp_tz = () => new Date().toLocaleString("ru-RU", { timeZone: "Europe/Moscow" });
 
-const app = await NestFactory.create(rootModule, {
+const app = await NestFactory.create<NestNodeApplication>(rootModule, new NodeAdapter(), {
   httpsOptions:
     !local && process.env["NODE_ENV"] === "production"
       ? {

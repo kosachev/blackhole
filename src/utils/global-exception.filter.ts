@@ -1,4 +1,4 @@
-import type { Response, Request } from "express";
+import type { NodeRequest, NodeResponse } from "@nestjs/platform-node";
 
 import {
   type ExceptionFilter,
@@ -28,8 +28,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     }
     const ctx = host.switchToHttp();
     const status = exception.getStatus();
-    const req = ctx.getRequest<Request>();
-    const res = ctx.getResponse<Response>();
+    const req = ctx.getRequest<NodeRequest>();
+    const res = ctx.getResponse<NodeResponse>();
 
     if (status === HttpStatus.NOT_IMPLEMENTED) {
       this.logger.error(`${req.url} - not implemented call`);
