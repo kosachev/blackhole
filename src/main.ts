@@ -1,11 +1,9 @@
 import "reflect-metadata";
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
-import winston from "winston";
-import "winston-daily-rotate-file";
-import { WinstonModule } from "nest-winston";
 import { NestFactory } from "@nestjs/core";
 import { type NestNodeApplication, NodeAdapter } from "@nestjs/platform-node";
+import { AppLogger } from "./utils/app-logger.service";
 import { GlobalExceptionFilter } from "./utils/global-exception.filter";
 
 const local = process.argv.includes("--local");
@@ -26,33 +24,9 @@ const app = await NestFactory.create<NestNodeApplication>(rootModule, new NodeAd
           cert: readFileSync(resolve(process.cwd(), process.env["SSL_CERT_PATH"])),
         }
       : undefined,
-  logger: WinstonModule.createLogger({
+  logger: new AppLogger({
     level: process.env["LOG_LEVEL"] ?? "debug",
-    transports: [
-      new winston.transports.Console({
-        format: winston.format.combine(
-          winston.format.colorize({ all: true }),
-          winston.format.timestamp({ format: timestamp_tz }),
-          winston.format.printf(
-            (item) =>
-              `${item.timestamp} ${item.level} ${item.context ? "[" + item.context + "]" : ""}: ${
-                item.message ?? ""
-              }${item.data ? "\n" + JSON.stringify(item.data, null, 2) : ""}${
-                item.stack ? "\n" + JSON.stringify(item.stack, null, 2) : ""
-              }`,
-          ),
-        ),
-      }),
-      new winston.transports.DailyRotateFile({
-        filename: "%DATE%.log",
-        dirname: "logs",
-        level: "debug",
-        format: winston.format.combine(
-          winston.format.timestamp({ format: timestamp_tz }),
-          winston.format.json(),
-        ),
-      }),
-    ],
+    dirname: "logs",
   }),
 });
 

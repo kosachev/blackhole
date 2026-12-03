@@ -3,6 +3,7 @@ import { Injectable } from "@nestjs/common";
 import { ImapFlow } from "imapflow";
 import Handlebars from "handlebars";
 import nodemailer from "nodemailer";
+import MailComposer from "nodemailer/lib/mail-composer";
 
 import invoiceCdekV2 from "../../templates/invoice-cdek-v2.hbs" with { type: "text" };
 import invoicePostV2 from "../../templates/invoice-post-v2.hbs" with { type: "text" };
@@ -70,6 +71,8 @@ export class MailService {
   }
 
   async imap(params: { from: string; to: string; subject: string; html: string }): Promise<void> {
+    // IMAP APPEND needs a complete MIME message, including encoded Unicode headers.
+    const messageSource = await new MailComposer(params).compile().build();
     const client = new ImapFlow({
       host: this.config.get("MAIL_IMAP_HOST"),
       port: this.config.get("MAIL_IMAP_PORT"),
@@ -85,15 +88,6 @@ export class MailService {
     try {
       await client.connect();
 
-      const messageSource = [
-        "MIME-Version: 1.0",
-        "Content-Type: text/html; charset=UTF-8",
-        `From: "${this.config.get("OWNER_SELLER_NAME")}" <${this.config.get("MAIL_FROM")}>`,
-        `To: <${params.to}>`,
-        `Subject: ${params.subject}`,
-        "",
-        params.html,
-      ].join("\r\n");
       const folderPath = this.config.get("MAIL_IMAP_PATH");
 
       await client.append(folderPath, messageSource);
