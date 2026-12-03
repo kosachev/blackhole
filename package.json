@@ -41,14 +41,11 @@
     "handlebars": "^4.7.9",
     "imapflow": "^1.7.6",
     "lru-cache": "^11.5.2",
-    "nest-winston": "^1.10.2",
     "nodemailer": "^9.0.6",
     "number-to-words-ru": "^2.4.1",
     "pdf-lib": "^1.17.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2",
-    "winston": "^3.18.3",
-    "winston-daily-rotate-file": "^5.0.0"
+    "rxjs": "^7.8.2"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.0",
