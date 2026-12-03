@@ -14,8 +14,6 @@ const rootModule = local
 console.log(`[Init] Version: ${typeof VERSION === "undefined" ? "development" : VERSION}`);
 console.log(`[Init] Mode: ${local ? "local HTTP (database UI only)" : process.env["NODE_ENV"]}`);
 
-const timestamp_tz = () => new Date().toLocaleString("ru-RU", { timeZone: "Europe/Moscow" });
-
 const app = await NestFactory.create<NestNodeApplication>(rootModule, new NodeAdapter(), {
   httpsOptions:
     !local && process.env["NODE_ENV"] === "production"
