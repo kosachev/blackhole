@@ -9,11 +9,11 @@ import {
 } from "node:fs";
 import { resolve } from "node:path";
 import { Observable } from "rxjs";
-import type { Request } from "express";
+import type { NodeRequest } from "@nestjs/platform-node";
 
 @Injectable()
 export class LogViewerService {
-  tail(req: Request, file?: string, preload: boolean = true): Observable<MessageEvent> {
+  tail(req: NodeRequest, file?: string, preload: boolean = true): Observable<MessageEvent> {
     if (!file) {
       const d = new Date();
       file = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.log`;

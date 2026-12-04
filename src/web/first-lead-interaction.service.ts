@@ -54,7 +54,8 @@ export class FirstLeadInteractionService {
       throw new BadRequestException("Invalid contactId");
     }
 
-    const isManager = [AMO.USER.MANAGER1, AMO.USER.MANAGER2, AMO.USER.MANAGER3].includes(data.userId);
+    const managers: readonly number[] = [AMO.USER.MANAGER1, AMO.USER.MANAGER2, AMO.USER.MANAGER3];
+    const isManager = managers.includes(data.userId);
 
     const now = timestampToDateTimeString(Date.now());
     const tti = humanizeDuration(Date.now() - data.dateCreate);

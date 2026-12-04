@@ -29,8 +29,8 @@ export class StaticController {
       this.config.getOrThrow<string>("YANDEX_TILES_API_KEY"),
     );
     const dadataApiKey = encodeURIComponent(this.config.getOrThrow<string>("DADATA_API_KEY"));
-    // @ts-expect-error pvz is a string because of with
-    return pvz
+    const html = pvz as unknown as string;
+    return html
       .replace("__YANDEX_TILES_API_KEY__", yandexTilesApiKey)
       .replace("__DADATA_API_KEY__", dadataApiKey);
   }

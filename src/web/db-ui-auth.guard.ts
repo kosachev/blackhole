@@ -1,8 +1,8 @@
 import { Injectable, UnauthorizedException, type CanActivate, type ExecutionContext } from "@nestjs/common";
-import type { Request } from "express";
+import type { NodeRequest } from "@nestjs/platform-node";
 import { DbUiAuthService, type DbUiScope } from "./db-ui-auth.service";
 
-export type DbUiRequest = Request & { dbUiScope?: DbUiScope };
+export type DbUiRequest = NodeRequest & { dbUiScope?: DbUiScope };
 
 export function dbUiScope(request: DbUiRequest): DbUiScope {
   const scope = request.dbUiScope;

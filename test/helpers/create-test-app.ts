@@ -1,5 +1,5 @@
-import { type INestApplication } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
+import { type NestNodeApplication, NodeAdapter } from "@nestjs/platform-node";
 import { AppModule } from "../../src/app.module";
 import { AmoService } from "../../src/amo/amo.service";
 import { CdekService } from "../../src/cdek/cdek.service";
@@ -22,9 +22,10 @@ export async function createTestApp(
   overrides: {
     db?: DbService;
     googleSheets?: GoogleSheetsService;
+    enableCors?: boolean;
   } = {},
 ): Promise<{
-  app: INestApplication;
+  app: NestNodeApplication;
   moduleRef: TestingModule;
 }> {
   const moduleRefBuilder = await Test.createTestingModule({
@@ -55,7 +56,10 @@ export async function createTestApp(
 
   const moduleRef = await moduleRefBuilder.compile();
 
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication<NestNodeApplication>(new NodeAdapter());
+  if (overrides.enableCors) {
+    app.enableCors();
+  }
   await app.init();
 
   return { app, moduleRef };
