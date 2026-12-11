@@ -1,4 +1,4 @@
-import type { Response } from "express";
+import type { NodeResponse } from "@nestjs/platform-node";
 import { Readable } from "node:stream";
 import { Body, Controller, Post, Get, Query, Res, UseFilters } from "@nestjs/common";
 import { type RequestPartialReturn, PartialReturnService } from "./partial-return.service";
@@ -49,7 +49,7 @@ export class WebController {
   }
 
   @Get("print_pdf")
-  async printPdf(@Query("url") url: string, @Res() response: Response) {
+  async printPdf(@Query("url") url: string, @Res() response: NodeResponse) {
     const stream = await this.print_pdf.handler(url);
     // @ts-ignore stream is iterator for sure
     const readable = Readable.from(stream);

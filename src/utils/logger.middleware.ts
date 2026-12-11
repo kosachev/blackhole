@@ -1,11 +1,11 @@
 import { Injectable, Logger, type NestMiddleware } from "@nestjs/common";
-import type { NextFunction, Request, Response } from "express";
+import type { NodeRequest, NodeResponse } from "@nestjs/platform-node";
 
 @Injectable()
 export class LoggerMiddleware implements NestMiddleware {
   private logger = new Logger("HTTP");
 
-  use(req: Request, res: Response, next: NextFunction): void {
+  use(req: NodeRequest, res: NodeResponse, next: () => void): void {
     // skip HEAD method cause it userscipt check for updates
     // skip logging online checker
     if (

@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import { NestFactory } from "@nestjs/core";
+import { type NestNodeApplication, NodeAdapter } from "@nestjs/platform-node";
 import { AppLogger } from "./utils/app-logger.service";
 import { GlobalExceptionFilter } from "./utils/global-exception.filter";
 
@@ -13,7 +14,7 @@ const rootModule = local
 console.log(`[Init] Version: ${typeof VERSION === "undefined" ? "development" : VERSION}`);
 console.log(`[Init] Mode: ${local ? "local HTTP (database UI only)" : process.env["NODE_ENV"]}`);
 
-const app = await NestFactory.create(rootModule, {
+const app = await NestFactory.create<NestNodeApplication>(rootModule, new NodeAdapter(), {
   httpsOptions:
     !local && process.env["NODE_ENV"] === "production"
       ? {
