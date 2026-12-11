@@ -8,6 +8,7 @@ import { LeadChangeWebhook } from "./webhooks/lead-change.webhook";
 import { VisitReminderService } from "./visit-reminder.service";
 import { LeadCreateService } from "./lead-create.service";
 import { CallRequestService } from "./call-request.service";
+import { ChatController } from "./chat/chat.controller";
 
 @Global()
 @Module({
@@ -21,7 +22,7 @@ import { CallRequestService } from "./call-request.service";
     LeadCreateService,
     CallRequestService,
   ],
-  controllers: [AmoController],
+  controllers: [AmoController, ChatController],
   exports: [AmoService, LeadCreateService, CallRequestService],
 })
 export class AmoModule {}
