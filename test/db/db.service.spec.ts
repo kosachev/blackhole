@@ -23,6 +23,7 @@ describe("DbService", () => {
     ).toEqual([
       { name: "cdek_price" },
       { name: "kpi" },
+      { name: "kv" },
       { name: "sales" },
       { name: "spendings" },
     ]);
@@ -56,6 +57,7 @@ describe("DbService", () => {
     expect(service.spendings).toBeDefined();
     expect(service.kpi).toBeDefined();
     expect(service.cdekPrice).toBeDefined();
+    expect(service.kv).toBeDefined();
     service.onModuleDestroy();
 
     const database = new Database(path);

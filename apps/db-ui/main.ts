@@ -1,5 +1,21 @@
 import { type CdekDeltaResponse, defaultCdekRange, validCdekDeltaResponse } from "./cdek";
 import {
+  AMO_STATUS_PRESETS,
+  amoStatusLabel,
+  type CdekHangsCheckResponse,
+  type CdekHangsSettingsResponse,
+  cdekStatusLabel,
+  DEFAULT_HANGS_UI_SETTINGS,
+  filterHangsLeads,
+  type HangsUiSettings,
+  parseAmoStatusIds,
+  parseCdekCodeList,
+  parseTelegramChatIds,
+  validHangsCheckResponse,
+  validHangsSettingsResponse,
+  validHangsUiSettings,
+} from "./hangs";
+import {
   applyDedupe,
   dateTime,
   type DedupeMode,
@@ -20,6 +36,7 @@ import {
 } from "./kpi";
 
 const STORAGE_KEY = "gerda.db-ui.settings.v1";
+const HANGS_STORAGE_KEY = "gerda.db-ui.cdek-hangs.v1";
 const TOKEN_KEY = "gerda.db-ui.token.v1";
 const THEME_KEY = "gerda.db-ui.theme.v1";
 const GUEST_PARAM = "g";
@@ -32,6 +49,7 @@ const money = (v: number) => new Intl.NumberFormat("ru-RU", { maximumFractionDig
 
 type SortKey =
   "id" | "leadId" | "responsible" | "statusUser" | "stage" | "price" | "rate" | "leadCreatedAt" | "kpiReachedAt";
+type HangsSortKey = "leadId" | "statusId" | "trackcode" | "cdekStatus" | "statusDate" | "duration";
 type Preset = { label: string; from: string; to: string };
 
 let token = "";
@@ -48,7 +66,15 @@ let pageSize = 50;
 let loaded = false;
 let cdekLoaded = false;
 let cdekLoading = false;
-let activeTab: "kpi" | "cdek" = "kpi";
+let hangsCheckResult: CdekHangsCheckResponse | null = null;
+let hangsLoading = false;
+let hangsSettingsLoaded = false;
+let hangsSettingsSaving = false;
+let hangsUiSettings: HangsUiSettings = structuredClone(DEFAULT_HANGS_UI_SETTINGS);
+let hangsSearch = "";
+let hangsSortKey: HangsSortKey = "duration";
+let hangsSortDir: 1 | -1 = -1;
+let activeTab: "kpi" | "cdek" | "hangs" = "kpi";
 let detailSearch = "";
 let detailStage = "";
 let detailManager = "";
@@ -114,6 +140,13 @@ if (guestInfo) {
   } catch {
     setSettingsStatus("Не удалось прочитать настройки браузера. Используются исходные.", "err");
   }
+  try {
+    const savedHangs = localStorage.getItem(HANGS_STORAGE_KEY);
+    if (savedHangs) {
+      const parsed: unknown = JSON.parse(savedHangs);
+      if (validHangsUiSettings(parsed)) hangsUiSettings = parsed;
+    }
+  } catch {}
 }
 
 // Date helpers (MSK calendar)
@@ -230,6 +263,14 @@ function cdekError(msg = "") {
   el("cdek-error-text").textContent = msg;
   el("cdek-error").hidden = !msg;
 }
+function hangsError(msg = "") {
+  el("hangs-error-text").textContent = msg;
+  el("hangs-error").hidden = !msg;
+}
+function hangsCronError(msg = "") {
+  setError("hangs-cron-error", msg);
+}
+const area = (id: string) => el<HTMLTextAreaElement>(id);
 function setSettingsStatus(msg = "", tone: "ok" | "err" | "" = "") {
   const s = el("settings-status");
   s.textContent = msg;
@@ -273,19 +314,25 @@ function renderMgrCell(row: HTMLTableRowElement, value: string) {
 }
 
 // Tabs & CDEK
-function showTab(name: "kpi" | "cdek") {
-  if (guestMode && name === "cdek") return;
+function showTab(name: "kpi" | "cdek" | "hangs") {
+  if (guestMode && name !== "kpi") return;
   activeTab = name;
   el("tab-kpi").hidden = name !== "kpi";
   el("tab-cdek").hidden = name !== "cdek";
+  el("tab-hangs").hidden = name !== "hangs";
   btn("tab-kpi-btn").classList.toggle("active", name === "kpi");
   btn("tab-cdek-btn").classList.toggle("active", name === "cdek");
+  btn("tab-hangs-btn").classList.toggle("active", name === "hangs");
   if (name === "cdek" && !cdekLoaded && !cdekLoading) {
     const range = defaultCdekRange();
     inp("cdek-from").value = range.from;
     inp("cdek-to").value = range.to;
     syncCdekPresets();
     void loadCdek();
+  }
+  if (name === "hangs") {
+    syncHangsControls();
+    if (!hangsSettingsLoaded) void loadHangsSettings();
   }
 }
 
@@ -370,6 +417,454 @@ async function loadCdek() {
   } finally {
     cdekLoading = false;
     btn("cdek-submit").disabled = false;
+  }
+}
+
+// CDEK Hangs
+function saveHangsUiSettings() {
+  try {
+    localStorage.setItem(HANGS_STORAGE_KEY, JSON.stringify(hangsUiSettings));
+  } catch {}
+}
+
+function syncHangsThresholdPresets() {
+  const host = el("hangs-threshold-presets");
+  host.replaceChildren();
+  for (const days of [0, 1, 3, 5, 7, 14]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = hangsUiSettings.thresholdDays === days ? "preset-btn active" : "preset-btn";
+    b.textContent = days === 0 ? "Все (0+)" : `${days}+ д.`;
+    b.addEventListener("click", () => {
+      hangsUiSettings = { ...hangsUiSettings, thresholdDays: days };
+      inp("hangs-threshold").value = String(days);
+      saveHangsUiSettings();
+      syncHangsThresholdPresets();
+      if (hangsCheckResult) renderHangsReport();
+    });
+    host.append(b);
+  }
+}
+
+function renderAmoChips(hostId: string, selectedIds: number[], onToggle: (id: number) => void) {
+  const host = el(hostId);
+  host.replaceChildren();
+  const selected = new Set(selectedIds);
+  for (const item of AMO_STATUS_PRESETS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = selected.has(item.id) ? "preset-btn active" : "preset-btn";
+    b.textContent = `${item.label} · ${item.id}`;
+    b.addEventListener("click", () => onToggle(item.id));
+    host.append(b);
+  }
+}
+
+function syncHangsAmoChips() {
+  renderAmoChips("hangs-amo-chips", hangsUiSettings.amoStatuses, (id) => {
+    const next = hangsUiSettings.amoStatuses.includes(id)
+      ? hangsUiSettings.amoStatuses.filter((item) => item !== id)
+      : [...hangsUiSettings.amoStatuses, id];
+    if (next.length === 0) {
+      toast("Выберите хотя бы один статус amoCRM", "err");
+      return;
+    }
+    hangsUiSettings = { ...hangsUiSettings, amoStatuses: next };
+    inp("hangs-amo-statuses").value = next.join(", ");
+    saveHangsUiSettings();
+    syncHangsAmoChips();
+    if (hangsCheckResult) renderHangsReport();
+  });
+}
+
+function syncHangsCronPresets() {
+  const host = el("hangs-cron-presets");
+  const current = inp("hangs-cron-expr").value.trim();
+  host.replaceChildren();
+  const presets = [
+    { label: "09:45 ежедневно", cron: "45 9 * * *" },
+    { label: "09:45 будни", cron: "45 9 * * 1-5" },
+    { label: "09:45 и 16:00", cron: "45 9,16 * * *" },
+    { label: "Каждые 4 часа", cron: "0 */4 * * *" },
+  ];
+  for (const preset of presets) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = current === preset.cron ? "preset-btn active" : "preset-btn";
+    b.textContent = preset.label;
+    b.addEventListener("click", () => {
+      inp("hangs-cron-expr").value = preset.cron;
+      syncHangsCronPresets();
+    });
+    host.append(b);
+  }
+}
+
+function syncHangsCronAmoChips() {
+  const current = parseAmoStatusIds(inp("hangs-cron-amo").value) ?? [];
+  renderAmoChips("hangs-cron-amo-chips", current, (id) => {
+    const parsed = parseAmoStatusIds(inp("hangs-cron-amo").value) ?? [];
+    const next = parsed.includes(id) ? parsed.filter((item) => item !== id) : [...parsed, id];
+    if (next.length === 0) {
+      toast("Для крона нужен хотя бы один статус amoCRM", "err");
+      return;
+    }
+    inp("hangs-cron-amo").value = next.join(", ");
+    syncHangsCronAmoChips();
+  });
+}
+
+function syncHangsControls() {
+  inp("hangs-threshold").value = String(hangsUiSettings.thresholdDays);
+  inp("hangs-amo-statuses").value = hangsUiSettings.amoStatuses.join(", ");
+  inp("hangs-cdek-statuses").value = hangsUiSettings.cdekStatuses.join(", ");
+  syncHangsThresholdPresets();
+  syncHangsAmoChips();
+}
+
+function readHangsUiFromInputs(): boolean {
+  const threshold = Number(inp("hangs-threshold").value.trim());
+  if (!Number.isFinite(threshold) || threshold < 0) {
+    hangsError("Укажите корректный порог дней (0 или больше).");
+    return false;
+  }
+  const amoStatuses = parseAmoStatusIds(inp("hangs-amo-statuses").value);
+  if (!amoStatuses || amoStatuses.length === 0) {
+    hangsError("Укажите хотя бы один числовой ID статуса amoCRM.");
+    return false;
+  }
+  const cdekStatuses = parseCdekCodeList(inp("hangs-cdek-statuses").value);
+  if (!cdekStatuses) {
+    hangsError("Коды статусов СДЭК должны быть числами (например: 3, 4/20, 12).");
+    return false;
+  }
+  hangsError();
+  hangsUiSettings = { thresholdDays: threshold, amoStatuses, cdekStatuses };
+  saveHangsUiSettings();
+  syncHangsThresholdPresets();
+  syncHangsAmoChips();
+  return true;
+}
+
+function renderHangsCdekChips() {
+  const host = el("hangs-cdek-chips");
+  host.replaceChildren();
+  if (!hangsCheckResult) return;
+  const counts = new Map<string, number>();
+  for (const lead of hangsCheckResult.leads) {
+    const code = lead.cdekStatusCode || "—";
+    counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  if (!counts.size) return;
+  const selected = new Set(hangsUiSettings.cdekStatuses);
+  const allBtn = document.createElement("button");
+  allBtn.type = "button";
+  allBtn.className = selected.size === 0 ? "preset-btn active" : "preset-btn";
+  allBtn.textContent = "Все статусы СДЭК";
+  allBtn.addEventListener("click", () => {
+    hangsUiSettings = { ...hangsUiSettings, cdekStatuses: [] };
+    inp("hangs-cdek-statuses").value = "";
+    saveHangsUiSettings();
+    renderHangsReport();
+  });
+  host.append(allBtn);
+
+  for (const [code, cnt] of [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], "ru", { numeric: true }))) {
+    if (code === "—") continue;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = selected.has(code) ? "preset-btn active" : "preset-btn";
+    b.textContent = `${cdekStatusLabel(code)} (${cnt})`;
+    b.addEventListener("click", () => {
+      const next = selected.has(code)
+        ? hangsUiSettings.cdekStatuses.filter((item) => item !== code)
+        : [...hangsUiSettings.cdekStatuses, code];
+      hangsUiSettings = { ...hangsUiSettings, cdekStatuses: next };
+      inp("hangs-cdek-statuses").value = next.join(", ");
+      saveHangsUiSettings();
+      renderHangsReport();
+    });
+    host.append(b);
+  }
+}
+
+function renderHangsReport() {
+  if (!hangsCheckResult) return;
+  el("hangs-report").hidden = false;
+  const now = hangsCheckResult.checkedAt;
+  const matched = filterHangsLeads(hangsCheckResult.leads, hangsUiSettings, now);
+  const returned = matched.filter((lead) => lead.statusId === 30999157);
+  const direct = matched.filter((lead) => lead.statusId !== 30999157);
+
+  el("hangs-total-stuck").textContent = String(matched.length);
+  el("hangs-total-meta").textContent = `Порог: ≥ ${hangsUiSettings.thresholdDays} дн. · Статусов СДЭК: ${
+    hangsUiSettings.cdekStatuses.length ? hangsUiSettings.cdekStatuses.join(", ") : "все"
+  }`;
+  el("hangs-direct-count").textContent = String(direct.length);
+  el("hangs-return-count").textContent = String(returned.length);
+  el("hangs-total-active").textContent = String(hangsCheckResult.leads.length);
+  el("hangs-active-meta").textContent = `Статусы amoCRM: ${hangsUiSettings.amoStatuses.join(", ")}`;
+
+  const warn = el("hangs-warning");
+  if (hangsCheckResult.skippedWithoutDate > 0) {
+    warn.hidden = false;
+    warn.textContent = `Пропущено сделок без распознанной даты в поле статуса СДЭК: ${hangsCheckResult.skippedWithoutDate}.`;
+  } else {
+    warn.hidden = true;
+    warn.textContent = "";
+  }
+
+  renderHangsCdekChips();
+
+  const q = hangsSearch.trim().toLowerCase();
+  let visible = matched.filter((lead) => {
+    if (!q) return true;
+    return [lead.leadId, lead.name, lead.trackcode, lead.cdekStatus, amoStatusLabel(lead.statusId)]
+      .join(" ")
+      .toLowerCase()
+      .includes(q);
+  });
+
+  visible = [...visible].sort((a, b) => {
+    switch (hangsSortKey) {
+      case "leadId":
+        return (a.leadId - b.leadId) * hangsSortDir;
+      case "statusId":
+        return (a.statusId - b.statusId) * hangsSortDir;
+      case "trackcode":
+        return a.trackcode.localeCompare(b.trackcode, "ru") * hangsSortDir;
+      case "cdekStatus":
+        return a.cdekStatus.localeCompare(b.cdekStatus, "ru") * hangsSortDir;
+      case "statusDate":
+        return (a.statusDate - b.statusDate) * hangsSortDir;
+      case "duration":
+        return ((now - a.statusDate) - (now - b.statusDate)) * hangsSortDir;
+    }
+  });
+
+  for (const b of el("hangs-head").querySelectorAll<HTMLButtonElement>(".sort-btn")) {
+    if (b.dataset.sort === hangsSortKey) b.dataset.dir = hangsSortDir === 1 ? "asc" : "desc";
+    else delete b.dataset.dir;
+  }
+
+  el("hangs-table-note").textContent = `Показано: ${visible.length} из ${matched.length}`;
+
+  const body = el<HTMLTableSectionElement>("hangs-body");
+  body.replaceChildren();
+  if (!visible.length) {
+    emptyRow(body, 6, matched.length ? "По поисковому запросу сделок не найдено." : "Зависших сделок выше порога нет.");
+    return;
+  }
+
+  const domain = hangsCheckResult.amoDomain || "gerda.amocrm.ru";
+  for (const lead of visible) {
+    const tr = body.insertRow();
+
+    const leadTd = tr.insertCell();
+    const amoLink = document.createElement("a");
+    amoLink.href = `https://${domain}/leads/detail/${lead.leadId}`;
+    amoLink.target = "_blank";
+    amoLink.rel = "noopener noreferrer";
+    amoLink.textContent = `${lead.name || lead.leadId} ↗`;
+    leadTd.append(amoLink);
+    const idSub = document.createElement("span");
+    idSub.className = "sub mono";
+    idSub.textContent = `#${lead.leadId}`;
+    leadTd.append(idSub);
+
+    tr.insertCell().append(
+      badge(amoStatusLabel(lead.statusId), lead.statusId === 30999157 ? "badge-warn" : "badge-neutral"),
+    );
+
+    const trackTd = tr.insertCell();
+    const trackLink = document.createElement("a");
+    trackLink.className = "mono";
+    trackLink.href = `https://lk.cdek.ru/order-history/${encodeURIComponent(lead.trackcode)}/view`;
+    trackLink.target = "_blank";
+    trackLink.rel = "noopener noreferrer";
+    trackLink.textContent = `${lead.trackcode} ↗`;
+    trackTd.append(trackLink);
+
+    cell(tr, lead.cdekStatus || "—");
+
+    const dtTd = tr.insertCell();
+    const dt = splitDt(Math.floor(lead.statusDate / 1000));
+    if (!dt) dtTd.textContent = "—";
+    else {
+      dtTd.append(document.createTextNode(dt.date));
+      const t = document.createElement("span");
+      t.className = "sub";
+      t.textContent = dt.time;
+      dtTd.append(t);
+    }
+
+    const totalHours = Math.max(0, Math.floor((now - lead.statusDate) / 3_600_000));
+    const days = Math.floor(totalHours / 24);
+    const hours = totalHours % 24;
+    cell(tr, `${days} д ${hours} ч`, true, days >= 6 ? "num-neg" : "");
+  }
+}
+
+async function runHangsCheck() {
+  if (!token || hangsLoading) return;
+  if (!readHangsUiFromInputs()) return;
+  const currentSession = session;
+  hangsLoading = true;
+  btn("hangs-check-btn").disabled = true;
+  hangsError();
+  el("hangs-status").textContent = "Проверка сделок в amoCRM…";
+  try {
+    const query = encodeURIComponent(hangsUiSettings.amoStatuses.join(","));
+    const res = await fetch(`/web/db_ui/cdek-hangs?amoStatuses=${query}`, {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(60000),
+    });
+    if (currentSession !== session) return;
+    if (res.status === 401) {
+      logout("Сессия недействительна. Войдите снова.");
+      return;
+    }
+    if (!res.ok) {
+      const payload = (await res.json().catch(() => null)) as { message?: unknown } | null;
+      const msg = typeof payload?.message === "string" ? payload.message : `Ошибка проверки (HTTP ${res.status}).`;
+      throw new Error(msg);
+    }
+    const data: unknown = await res.json();
+    if (!validHangsCheckResponse(data)) throw new Error("Сервер вернул данные в неожиданном формате.");
+    if (currentSession !== session) return;
+    hangsCheckResult = data;
+    renderHangsReport();
+    el("hangs-status").textContent = `Проверено ${dateTime(Math.floor(data.checkedAt / 1000))} МСК · в доставке: ${data.leads.length}`;
+  } catch (err) {
+    if (currentSession !== session) return;
+    hangsError(err instanceof Error ? err.message : "Ошибка выполнения проверки.");
+    el("hangs-status").textContent = hangsCheckResult ? "Ошибка обновления. Показаны прошлые данные." : "Не проверено.";
+  } finally {
+    hangsLoading = false;
+    btn("hangs-check-btn").disabled = false;
+  }
+}
+
+function showHangsSettings(data: CdekHangsSettingsResponse) {
+  const { settings: s, nextRunAt, lastRun } = data;
+  inp("hangs-cron-enabled").checked = s.enabled;
+  inp("hangs-cron-expr").value = s.cron;
+  inp("hangs-cron-threshold").value = String(s.thresholdDays);
+  inp("hangs-cron-amo").value = s.amoStatuses.join(", ");
+  inp("hangs-cron-cdek").value = s.cdekStatuses.join(", ");
+  area("hangs-cron-chats").value = s.chatIds.join(", ");
+  syncHangsCronPresets();
+  syncHangsCronAmoChips();
+
+  el("hangs-cron-meta").textContent =
+    s.enabled && nextRunAt ? `Следующий запуск: ${dateTime(Math.floor(nextRunAt / 1000))} МСК` : "Крон выключен";
+
+  if (!lastRun) {
+    el("hangs-cron-last-run").textContent = "Последний запуск: ещё не выполнялся";
+  } else {
+    const dt = dateTime(Math.floor(lastRun.at / 1000));
+    el("hangs-cron-last-run").textContent = lastRun.error
+      ? `Последний запуск (${dt} МСК): ошибка — ${lastRun.error}`
+      : `Последний запуск (${dt} МСК): найдено ${lastRun.foundCount}, отправлено в ${lastRun.sentCount} чат(ов)`;
+  }
+}
+
+async function loadHangsSettings() {
+  if (!token) return;
+  const currentSession = session;
+  hangsCronError();
+  try {
+    const res = await fetch("/web/db_ui/cdek-hangs/settings", {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(30000),
+    });
+    if (currentSession !== session) return;
+    if (res.status === 401) {
+      logout("Сессия недействительна. Войдите снова.");
+      return;
+    }
+    if (!res.ok) throw new Error(`Не удалось загрузить настройки крона (HTTP ${res.status}).`);
+    const data: unknown = await res.json();
+    if (!validHangsSettingsResponse(data)) throw new Error("Некорректный формат настроек крона.");
+    if (currentSession !== session) return;
+    hangsSettingsLoaded = true;
+    showHangsSettings(data);
+  } catch (err) {
+    if (currentSession !== session) return;
+    hangsCronError(err instanceof Error ? err.message : "Ошибка загрузки настроек крона.");
+  }
+}
+
+async function saveHangsCronSettings() {
+  if (!token || hangsSettingsSaving) return;
+  const enabled = inp("hangs-cron-enabled").checked;
+  const cron = inp("hangs-cron-expr").value.trim();
+  const thresholdDays = Number(inp("hangs-cron-threshold").value.trim());
+  const amoStatuses = parseAmoStatusIds(inp("hangs-cron-amo").value);
+  const cdekStatuses = parseCdekCodeList(inp("hangs-cron-cdek").value);
+  const chatIds = parseTelegramChatIds(area("hangs-cron-chats").value);
+
+  if (!cron) {
+    hangsCronError("Укажите cron-выражение.");
+    return;
+  }
+  if (!Number.isFinite(thresholdDays) || thresholdDays < 0) {
+    hangsCronError("Порог дней для крона должен быть 0 или больше.");
+    return;
+  }
+  if (!amoStatuses || amoStatuses.length === 0) {
+    hangsCronError("Укажите хотя бы один числовой ID статуса amoCRM для крона.");
+    return;
+  }
+  if (!cdekStatuses) {
+    hangsCronError("Коды статусов СДЭК должны быть числами (например: 3, 4/20, 12).");
+    return;
+  }
+  if (!chatIds) {
+    hangsCronError("Telegram Chat ID должны быть целыми числами (допустим знак «-» для групп).");
+    return;
+  }
+  if (enabled && chatIds.length === 0) {
+    hangsCronError("При включённом кроне укажите хотя бы один Telegram Chat ID.");
+    return;
+  }
+
+  const currentSession = session;
+  hangsSettingsSaving = true;
+  btn("hangs-cron-save").disabled = true;
+  hangsCronError();
+  try {
+    const res = await fetch("/web/db_ui/cdek-hangs/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ enabled, cron, thresholdDays, amoStatuses, cdekStatuses, chatIds }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(30000),
+    });
+    if (currentSession !== session) return;
+    if (res.status === 401) {
+      logout("Сессия недействительна. Войдите снова.");
+      return;
+    }
+    if (!res.ok) {
+      const payload = (await res.json().catch(() => null)) as { message?: unknown } | null;
+      const msg = typeof payload?.message === "string" ? payload.message : `Ошибка сохранения (HTTP ${res.status}).`;
+      throw new Error(msg);
+    }
+    const data: unknown = await res.json();
+    if (!validHangsSettingsResponse(data)) throw new Error("Сервер вернул некорректные настройки.");
+    if (currentSession !== session) return;
+    hangsSettingsLoaded = true;
+    showHangsSettings(data);
+    toast("Настройки крона сохранены");
+  } catch (err) {
+    if (currentSession !== session) return;
+    hangsCronError(err instanceof Error ? err.message : "Ошибка сохранения настроек крона.");
+  } finally {
+    hangsSettingsSaving = false;
+    btn("hangs-cron-save").disabled = false;
   }
 }
 
@@ -871,6 +1366,8 @@ function download(content: string, kind: string) {
 function applyGuestUi(on: boolean) {
   btn("tab-cdek-btn").hidden = on;
   el("tab-cdek").hidden = on || activeTab !== "cdek";
+  btn("tab-hangs-btn").hidden = on;
+  el("tab-hangs").hidden = on || activeTab !== "hangs";
   btn("open-settings").hidden = on;
   el("manager-filter").hidden = on;
   el("guest-info").hidden = !on;
@@ -896,15 +1393,22 @@ function logout(message = "", clearStorage = true) {
   counted = [];
   loaded = false;
   cdekLoaded = false;
+  hangsCheckResult = null;
+  hangsSettingsLoaded = false;
   closeSettings();
   el("summary-body").replaceChildren();
   el("detail-body").replaceChildren();
   el("cdek-months-body").replaceChildren();
+  el("hangs-body").replaceChildren();
   el("report").hidden = true;
   el("cdek-report").hidden = true;
+  el("hangs-report").hidden = true;
   el("sync-status").textContent = "";
   el("cdek-status").textContent = "";
+  el("hangs-status").textContent = "";
   cdekError();
+  hangsError();
+  hangsCronError();
   setError("error");
   showTab("kpi");
   el("workspace").hidden = true;
@@ -1088,6 +1592,7 @@ btn("detail-csv").addEventListener("click", () => download(detailCsv(counted, se
 btn("reload").addEventListener("click", () => void load());
 btn("tab-kpi-btn").addEventListener("click", () => showTab("kpi"));
 btn("tab-cdek-btn").addEventListener("click", () => showTab("cdek"));
+btn("tab-hangs-btn").addEventListener("click", () => showTab("hangs"));
 el("cdek-filters").addEventListener("submit", (e) => {
   e.preventDefault();
   syncCdekPresets();
@@ -1096,6 +1601,42 @@ el("cdek-filters").addEventListener("submit", (e) => {
 inp("cdek-from").addEventListener("change", syncCdekPresets);
 inp("cdek-to").addEventListener("change", syncCdekPresets);
 btn("cdek-retry").addEventListener("click", () => void loadCdek());
+
+el("hangs-check-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  void runHangsCheck();
+});
+btn("hangs-retry").addEventListener("click", () => void runHangsCheck());
+inp("hangs-threshold").addEventListener("change", () => {
+  if (readHangsUiFromInputs() && hangsCheckResult) renderHangsReport();
+});
+inp("hangs-amo-statuses").addEventListener("change", () => {
+  if (readHangsUiFromInputs() && hangsCheckResult) renderHangsReport();
+});
+inp("hangs-cdek-statuses").addEventListener("change", () => {
+  if (readHangsUiFromInputs() && hangsCheckResult) renderHangsReport();
+});
+inp("hangs-search").addEventListener("input", () => {
+  hangsSearch = inp("hangs-search").value;
+  if (hangsCheckResult) renderHangsReport();
+});
+el("hangs-head").addEventListener("click", (e) => {
+  const key = (e.target as HTMLElement).closest<HTMLButtonElement>(".sort-btn")?.dataset.sort as HangsSortKey | undefined;
+  if (!key) return;
+  if (hangsSortKey !== key) {
+    hangsSortKey = key;
+    hangsSortDir = key === "duration" ? -1 : 1;
+  } else {
+    hangsSortDir = hangsSortDir === -1 ? 1 : -1;
+  }
+  if (hangsCheckResult) renderHangsReport();
+});
+el("hangs-cron-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  void saveHangsCronSettings();
+});
+inp("hangs-cron-expr").addEventListener("input", syncHangsCronPresets);
+inp("hangs-cron-amo").addEventListener("input", syncHangsCronAmoChips);
 
 btn("logout").addEventListener("click", () => {
   if (guestMode) {

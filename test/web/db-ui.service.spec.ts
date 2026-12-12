@@ -7,8 +7,10 @@ import { expect, test } from "bun:test";
 import { Test } from "@nestjs/testing";
 import { DbService, applyMigrations } from "../../src/db/db.service";
 import { KpiTable } from "../../src/db/kpi.table";
+import { KvTable } from "../../src/db/kv.table";
 import { SalesTable } from "../../src/db/sales.table";
 import { CdekPriceTable } from "../../src/db/cdek-price.table";
+import { CdekStuckCheckService } from "../../src/cdek/cdek-stuck-check.service";
 import migration from "../../src/db/migration.sql" with { type: "text" };
 import { DbUiService } from "../../src/web/db-ui.service";
 import { DbUiController } from "../../src/web/db-ui.controller";
@@ -169,6 +171,9 @@ test("guest scope limits KPI rows and closes other report endpoints", async () =
     const request = asRequest(scope);
     expect(controller.getKpi(request).map((row) => row.leadId)).toEqual(["2", "1"]);
     expect(() => controller.getCdekDelta(request)).toThrow();
+    expect(() => controller.getCdekHangs(request)).toThrow();
+    expect(() => controller.getCdekHangsSettings(request)).toThrow();
+    expect(() => controller.saveCdekHangsSettings(request, {})).toThrow();
     expect(() => controller.createGuest(request, { manager: "1110687", users: ["1110687"] })).toThrow();
 
     const { token: adminToken } = await auth.login("test-only-password", "test-ip");
@@ -177,6 +182,103 @@ test("guest scope limits KPI rows and closes other report endpoints", async () =
     expect(controller.getKpi(asRequest(adminScope))).toHaveLength(3);
     expect(controller.createGuest(asRequest(adminScope), { manager: "1110687", users: ["1110687"] }).token)
       .toStartWith("g1.");
+  } finally {
+    await module.close();
+    database.close();
+  }
+});
+
+test("cdek hangs settings persist in kv, validate 5-field cron, and reschedule service", async () => {
+  const database = new Database(":memory:");
+  applyMigrations(database, migration);
+  const kpi = new KpiTable(database);
+  const kv = new KvTable(database);
+  let synced = 0;
+  let checkedStatuses: number[] = [];
+
+  const module = await Test.createTestingModule({
+    controllers: [DbUiController],
+    providers: [
+      DbUiService,
+      DbUiAuthService,
+      DbUiAuthGuard,
+      { provide: ConfigService, useValue: new ConfigService({ TELEGRAM_ADMIN_ID: "555123" }) },
+      { provide: DbService, useValue: { kpi, kv } },
+      { provide: DeliveryPriceService, useValue: { getCdekPriceAddition: () => 0 } },
+      {
+        provide: CdekStuckCheckService,
+        useValue: {
+          syncSchedule: () => {
+            synced++;
+          },
+          checkNow: async (statuses: number[]) => {
+            checkedStatuses = statuses;
+            return { checkedAt: 1000, amoDomain: "gerda.amocrm.ru", leads: [], skippedWithoutDate: 0 };
+          },
+        },
+      },
+    ],
+  }).compile();
+
+  try {
+    const controller = module.get(DbUiController);
+    const initial = controller.getCdekHangsSettings(adminRequest);
+    expect(initial.settings).toEqual({
+      enabled: false,
+      cron: "45 9 * * *",
+      thresholdDays: 3,
+      amoStatuses: [12601911, 30999157],
+      cdekStatuses: [],
+      chatIds: ["555123"],
+    });
+    expect(initial.nextRunAt).toBeNull();
+
+    const saved = controller.saveCdekHangsSettings(adminRequest, {
+      enabled: true,
+      cron: "30 11 * * 1-5",
+      thresholdDays: 5,
+      amoStatuses: [12601911],
+      cdekStatuses: ["3", "12"],
+      chatIds: ["555123", "-100123456"],
+    });
+    expect(synced).toBe(1);
+    expect(saved.settings.enabled).toBe(true);
+    expect(saved.nextRunAt).toBeNumber();
+    expect(kv.getJson("cdek_hangs_cron")).toEqual(saved.settings);
+
+    expect(() =>
+      controller.saveCdekHangsSettings(adminRequest, {
+        enabled: true,
+        cron: "0 45 9 * * *",
+        thresholdDays: 3,
+        amoStatuses: [12601911],
+        cdekStatuses: [],
+        chatIds: ["555123"],
+      }),
+    ).toThrow();
+    expect(() =>
+      controller.saveCdekHangsSettings(adminRequest, {
+        enabled: true,
+        cron: "45 9 * * *",
+        thresholdDays: 3,
+        amoStatuses: [],
+        cdekStatuses: [],
+        chatIds: ["555123"],
+      }),
+    ).toThrow();
+    expect(() =>
+      controller.saveCdekHangsSettings(adminRequest, {
+        enabled: true,
+        cron: "45 9 * * *",
+        thresholdDays: 3,
+        amoStatuses: [12601911],
+        cdekStatuses: [],
+        chatIds: [],
+      }),
+    ).toThrow();
+
+    await controller.getCdekHangs(adminRequest, "12601911, 12470895");
+    expect(checkedStatuses).toEqual([12601911, 12470895]);
   } finally {
     await module.close();
     database.close();

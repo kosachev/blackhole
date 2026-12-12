@@ -40,6 +40,7 @@
             <nav class="tabs" aria-label="Разделы отчётов">
               <button id="tab-kpi-btn" type="button" class="tab-btn active">KPI менеджеров</button>
               <button id="tab-cdek-btn" type="button" class="tab-btn">Стоимость СДЭК</button>
+              <button id="tab-hangs-btn" type="button" class="tab-btn">Зависания СДЭК</button>
             </nav>
             <span id="guest-info" class="badge badge-accent" hidden></span>
           </div>
@@ -282,6 +283,174 @@
                   <tbody id="cdek-months-body"></tbody>
                 </table>
               </div>
+            </section>
+          </div>
+        </section>
+
+        <section id="tab-hangs" aria-label="Зависания СДЭК" hidden>
+          <div class="stack-lg">
+            <section class="panel toolbar">
+              <form id="hangs-check-form" class="filters">
+                <label class="field">
+                  <span>Порог (дней &ge;)</span>
+                  <input id="hangs-threshold" type="number" min="0" step="1" required />
+                </label>
+                <label class="field grow">
+                  <span>ID статусов amoCRM</span>
+                  <input id="hangs-amo-statuses" type="text" placeholder="12601911, 30999157" required />
+                </label>
+                <label class="field grow">
+                  <span>Коды статусов СДЭК (пусто = все)</span>
+                  <input id="hangs-cdek-statuses" type="text" placeholder="Напр. 3, 10, 12" />
+                </label>
+                <button id="hangs-check-btn" type="submit" class="btn-primary">Проверить сейчас</button>
+              </form>
+              <div class="presets-row">
+                <div class="chips-group">
+                  <span class="muted small">Порог:</span>
+                  <div id="hangs-threshold-presets" class="chips"></div>
+                </div>
+                <span id="hangs-status" class="muted small" role="status" aria-live="polite"></span>
+              </div>
+              <div class="presets-row">
+                <div class="chips-group">
+                  <span class="muted small">Статусы amoCRM:</span>
+                  <div id="hangs-amo-chips" class="chips"></div>
+                </div>
+              </div>
+            </section>
+
+            <div id="hangs-error" class="alert alert-danger row-between" role="alert" hidden>
+              <span id="hangs-error-text"></span>
+              <button id="hangs-retry" type="button" class="btn-secondary btn-sm">Повторить</button>
+            </div>
+
+            <div id="hangs-report" class="stack" hidden>
+              <div class="stats">
+                <article class="stat stat-accent">
+                  <div class="stat-label">Зависших сделок</div>
+                  <div id="hangs-total-stuck" class="stat-val"></div>
+                  <div id="hangs-total-meta" class="stat-meta"></div>
+                </article>
+                <article class="stat">
+                  <div class="stat-label">Прямые (не возврат)</div>
+                  <div id="hangs-direct-count" class="stat-val"></div>
+                  <div class="stat-meta">В пути к клиенту</div>
+                </article>
+                <article class="stat">
+                  <div class="stat-label">Возвраты</div>
+                  <div id="hangs-return-count" class="stat-val"></div>
+                  <div class="stat-meta">Статус 30999157</div>
+                </article>
+                <article class="stat">
+                  <div class="stat-label">Всего в доставке СДЭК</div>
+                  <div id="hangs-total-active" class="stat-val"></div>
+                  <div id="hangs-active-meta" class="stat-meta"></div>
+                </article>
+              </div>
+
+              <div id="hangs-warning" class="alert alert-warn" hidden></div>
+
+              <section class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>Сделки выше порога</h2>
+                    <p id="hangs-table-note" class="muted small"></p>
+                  </div>
+                </div>
+                <div class="table-tools">
+                  <input
+                    id="hangs-search"
+                    type="search"
+                    placeholder="Поиск по ID, названию, треку, статусу…"
+                    aria-label="Поиск по зависшим сделкам"
+                  />
+                  <div id="hangs-cdek-chips" class="chips"></div>
+                </div>
+                <div class="table-scroll">
+                  <table class="compact">
+                    <caption class="sr-only">
+                      Зависшие сделки СДЭК
+                    </caption>
+                    <thead id="hangs-head">
+                      <tr>
+                        <th><button type="button" class="sort-btn" data-sort="leadId">Сделка</button></th>
+                        <th><button type="button" class="sort-btn" data-sort="statusId">Статус amoCRM</button></th>
+                        <th><button type="button" class="sort-btn" data-sort="trackcode">Трек СДЭК</button></th>
+                        <th><button type="button" class="sort-btn" data-sort="cdekStatus">Последний статус СДЭК</button></th>
+                        <th><button type="button" class="sort-btn" data-sort="statusDate">Дата статуса (МСК)</button></th>
+                        <th class="number"><button type="button" class="sort-btn num" data-sort="duration">Висит</button></th>
+                      </tr>
+                    </thead>
+                    <tbody id="hangs-body"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Уведомления по расписанию (Cron &rarr; Telegram)</h2>
+                  <p class="muted small">
+                    Настройки сохраняются на сервере в БД. Отправка в Telegram выполняется только по крону в часовом поясе
+                    Europe/Moscow.
+                  </p>
+                </div>
+                <span id="hangs-cron-meta" class="muted small"></span>
+              </div>
+
+              <div id="hangs-cron-error" class="alert alert-danger" role="alert" hidden></div>
+
+              <form id="hangs-cron-form" class="cron-form">
+                <label class="chip-check cron-toggle">
+                  <input id="hangs-cron-enabled" type="checkbox" />
+                  <span>Включить автоматическую проверку по крону</span>
+                </label>
+
+                <div class="cron-grid">
+                  <label class="field">
+                    <span>Cron (5 полей, МСК)</span>
+                    <input id="hangs-cron-expr" type="text" placeholder="45 9 * * *" required />
+                  </label>
+                  <label class="field">
+                    <span>Порог для крона (дней &ge;)</span>
+                    <input id="hangs-cron-threshold" type="number" min="0" step="1" required />
+                  </label>
+                  <label class="field">
+                    <span>ID статусов amoCRM</span>
+                    <input id="hangs-cron-amo" type="text" placeholder="12601911, 30999157" required />
+                  </label>
+                  <label class="field">
+                    <span>Коды статусов СДЭК (пусто = все)</span>
+                    <input id="hangs-cron-cdek" type="text" placeholder="Напр. 3, 10, 12" />
+                  </label>
+                </div>
+
+                <div class="chips-group">
+                  <span class="muted small">Пресеты cron:</span>
+                  <div id="hangs-cron-presets" class="chips"></div>
+                </div>
+
+                <div class="chips-group">
+                  <span class="muted small">Статусы amoCRM для крона:</span>
+                  <div id="hangs-cron-amo-chips" class="chips"></div>
+                </div>
+
+                <label class="field">
+                  <span>Telegram Chat ID (через запятую или с новой строки, поддерживаются ID групп с «-»)</span>
+                  <textarea
+                    id="hangs-cron-chats"
+                    rows="2"
+                    placeholder="123456789, -100987654321"
+                  ></textarea>
+                </label>
+
+                <div class="row-between">
+                  <span id="hangs-cron-last-run" class="muted small"></span>
+                  <button id="hangs-cron-save" type="submit" class="btn-primary">Сохранить настройки крона</button>
+                </div>
+              </form>
             </section>
           </div>
         </section>

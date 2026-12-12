@@ -141,12 +141,14 @@ a:hover {
 
 input,
 select,
+textarea,
 button {
   font: inherit;
   color: var(--text);
 }
 input:not([type="checkbox"]),
-select {
+select,
+textarea {
   width: 100%;
   height: 36px;
   padding: 0 10px;
@@ -156,8 +158,14 @@ select {
   min-width: 0;
   max-width: 100%;
 }
+textarea {
+  height: auto;
+  padding: 8px 10px;
+  resize: vertical;
+}
 input:focus-visible,
 select:focus-visible,
+textarea:focus-visible,
 button:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--accent);
@@ -354,6 +362,37 @@ button:disabled {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+}
+.stack-lg {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.chips-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.cron-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cron-toggle {
+  align-self: flex-start;
+}
+.cron-toggle:has(input:checked) {
+  background: var(--accent-soft);
+  border-color: var(--accent-bd);
+  color: var(--accent);
+}
+.cron-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
 }
 .panel {
   background: var(--surface);

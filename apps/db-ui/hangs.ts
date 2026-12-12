@@ -1,0 +1,242 @@
+export type CdekStuckLead = {
+  leadId: number;
+  name: string;
+  trackcode: string;
+  statusId: number;
+  pipelineId: number;
+  cdekStatus: string;
+  cdekStatusCode: string;
+  statusDate: number;
+};
+
+export type CdekHangsCheckResponse = {
+  checkedAt: number;
+  amoDomain: string;
+  leads: CdekStuckLead[];
+  skippedWithoutDate: number;
+};
+
+export type CdekHangsCronSettings = {
+  enabled: boolean;
+  cron: string;
+  thresholdDays: number;
+  amoStatuses: number[];
+  cdekStatuses: string[];
+  chatIds: string[];
+};
+
+export type CdekHangsLastRun = {
+  at: number;
+  foundCount: number;
+  sentCount: number;
+  failedChats: string[];
+  error: string | null;
+};
+
+export type CdekHangsSettingsResponse = {
+  settings: CdekHangsCronSettings;
+  nextRunAt: number | null;
+  lastRun: CdekHangsLastRun | null;
+};
+
+export type HangsUiSettings = {
+  thresholdDays: number;
+  amoStatuses: number[];
+  cdekStatuses: string[];
+};
+
+export const AMO_STATUS_PRESETS: readonly { id: number; label: string }[] = [
+  { id: 12601911, label: "Отправлено" },
+  { id: 30999157, label: "Возвраты" },
+  { id: 12470895, label: "СДЭК" },
+  { id: 12470889, label: "Доставка" },
+];
+
+export const CDEK_STATUS_LABELS: Record<string, string> = {
+  "1": "Создан",
+  "2": "Удалён",
+  "3": "Принят на склад",
+  "4": "Вручен",
+  "4/20": "Частичный выкуп",
+  "5": "Не вручен",
+  "6": "В пути",
+  "7": "В пути",
+  "10": "На складе получателя",
+  "11": "Выдан на доставку",
+  "12": "Прибыл на ПВЗ",
+  "19": "В пути",
+};
+
+export const DEFAULT_HANGS_UI_SETTINGS: HangsUiSettings = {
+  thresholdDays: 3,
+  amoStatuses: [12601911, 30999157],
+  cdekStatuses: [],
+};
+
+const DAY_MS = 86_400_000;
+
+export function amoStatusLabel(statusId: number): string {
+  const found = AMO_STATUS_PRESETS.find((item) => item.id === statusId);
+  return found ? `${found.label} (${statusId})` : String(statusId);
+}
+
+export function cdekStatusLabel(code: string): string {
+  if (!code) return "—";
+  const label = CDEK_STATUS_LABELS[code] ?? CDEK_STATUS_LABELS[code.split("/")[0]];
+  return label ? `${code} · ${label}` : code;
+}
+
+export function parseAmoStatusIds(raw: string): number[] | null {
+  const tokens = raw
+    .split(/[\s,;]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (tokens.length === 0) return [];
+  const ids: number[] = [];
+  for (const token of tokens) {
+    if (!/^\d+$/.test(token)) return null;
+    const num = Number(token);
+    if (!Number.isInteger(num) || num <= 0) return null;
+    if (!ids.includes(num)) ids.push(num);
+  }
+  return ids;
+}
+
+export function parseCdekCodeList(raw: string): string[] | null {
+  const tokens = raw
+    .split(/[\s,;]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const codes: string[] = [];
+  for (const token of tokens) {
+    if (!/^\d+(?:\/\d+)?$/.test(token)) return null;
+    if (!codes.includes(token)) codes.push(token);
+  }
+  return codes;
+}
+
+export function parseTelegramChatIds(raw: string): string[] | null {
+  const tokens = raw
+    .split(/[\s,;]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const ids: string[] = [];
+  for (const token of tokens) {
+    if (!/^-?\d+$/.test(token)) return null;
+    if (!ids.includes(token)) ids.push(token);
+  }
+  return ids;
+}
+
+export function filterHangsLeads(
+  leads: CdekStuckLead[],
+  settings: HangsUiSettings,
+  nowMs: number = Date.now(),
+): CdekStuckLead[] {
+  const minMs = settings.thresholdDays * DAY_MS;
+  const amoSet = new Set(settings.amoStatuses);
+  const cdekSet = new Set(settings.cdekStatuses);
+  return leads.filter((lead) => {
+    if (amoSet.size > 0 && !amoSet.has(lead.statusId)) return false;
+    if (nowMs - lead.statusDate < minMs) return false;
+    if (cdekSet.size > 0) {
+      const baseCode = lead.cdekStatusCode.split("/")[0];
+      if (!cdekSet.has(lead.cdekStatusCode) && !cdekSet.has(baseCode)) return false;
+    }
+    return true;
+  });
+}
+
+export function validHangsUiSettings(value: unknown): value is HangsUiSettings {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  if (typeof record["thresholdDays"] !== "number" || !Number.isFinite(record["thresholdDays"]) || record["thresholdDays"] < 0) {
+    return false;
+  }
+  if (
+    !Array.isArray(record["amoStatuses"]) ||
+    record["amoStatuses"].length === 0 ||
+    !record["amoStatuses"].every((v) => typeof v === "number" && Number.isInteger(v) && v > 0)
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(record["cdekStatuses"]) ||
+    !record["cdekStatuses"].every((v) => typeof v === "string" && /^\d+(?:\/\d+)?$/.test(v))
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function validHangsCheckResponse(value: unknown): value is CdekHangsCheckResponse {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  if (
+    typeof record["checkedAt"] !== "number" ||
+    !Number.isFinite(record["checkedAt"]) ||
+    typeof record["amoDomain"] !== "string" ||
+    typeof record["skippedWithoutDate"] !== "number" ||
+    !Number.isInteger(record["skippedWithoutDate"]) ||
+    !Array.isArray(record["leads"])
+  ) {
+    return false;
+  }
+  return record["leads"].every((item) => {
+    if (!item || typeof item !== "object") return false;
+    const lead = item as Record<string, unknown>;
+    return (
+      typeof lead["leadId"] === "number" &&
+      Number.isInteger(lead["leadId"]) &&
+      typeof lead["name"] === "string" &&
+      typeof lead["trackcode"] === "string" &&
+      typeof lead["statusId"] === "number" &&
+      Number.isInteger(lead["statusId"]) &&
+      typeof lead["pipelineId"] === "number" &&
+      Number.isInteger(lead["pipelineId"]) &&
+      typeof lead["cdekStatus"] === "string" &&
+      typeof lead["cdekStatusCode"] === "string" &&
+      typeof lead["statusDate"] === "number" &&
+      Number.isFinite(lead["statusDate"])
+    );
+  });
+}
+
+export function validHangsSettingsResponse(value: unknown): value is CdekHangsSettingsResponse {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  const settings = record["settings"] as Record<string, unknown> | null;
+  if (!settings || typeof settings !== "object") return false;
+  if (
+    typeof settings["enabled"] !== "boolean" ||
+    typeof settings["cron"] !== "string" ||
+    typeof settings["thresholdDays"] !== "number" ||
+    !Number.isFinite(settings["thresholdDays"]) ||
+    !Array.isArray(settings["amoStatuses"]) ||
+    !settings["amoStatuses"].every((v) => typeof v === "number" && Number.isInteger(v) && v > 0) ||
+    !Array.isArray(settings["cdekStatuses"]) ||
+    !settings["cdekStatuses"].every((v) => typeof v === "string") ||
+    !Array.isArray(settings["chatIds"]) ||
+    !settings["chatIds"].every((v) => typeof v === "string")
+  ) {
+    return false;
+  }
+  const nextRunAt = record["nextRunAt"];
+  if (nextRunAt !== null && (typeof nextRunAt !== "number" || !Number.isFinite(nextRunAt))) {
+    return false;
+  }
+  const lastRun = record["lastRun"] as Record<string, unknown> | null;
+  if (lastRun !== null) {
+    if (!lastRun || typeof lastRun !== "object") return false;
+    if (
+      typeof lastRun["at"] !== "number" ||
+      typeof lastRun["foundCount"] !== "number" ||
+      typeof lastRun["sentCount"] !== "number" ||
+      !Array.isArray(lastRun["failedChats"]) ||
+      (lastRun["error"] !== null && typeof lastRun["error"] !== "string")
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
