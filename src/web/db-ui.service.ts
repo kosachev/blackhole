@@ -1,6 +1,16 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { DbService } from "../db/db.service";
 import { CdekDeltaService, type CdekDeltaResult } from "../cdek/cdek-delta.service";
+import {
+  CDEK_HANGS_CRON_KEY,
+  CDEK_HANGS_LAST_RUN_KEY,
+  type CdekHangsLastRun,
+  type CdekHangsSettingsResponse,
+  nextCronRunAt,
+  normalizeStoredSettings,
+  validateCdekHangsSettings,
+} from "../cdek/cdek-stuck-check.types";
 import type { KpiRow } from "../db/kpi.table";
 
 export type KpiReportRow = KpiRow & { latest: boolean; duplicate: boolean };
@@ -13,7 +23,10 @@ function newerKpi(row: KpiRow, other: KpiRow): boolean {
 
 @Injectable()
 export class DbUiService {
-  constructor(private readonly db: DbService) {}
+  constructor(
+    private readonly db: DbService,
+    @Optional() private readonly config?: ConfigService,
+  ) {}
 
   getKpi(users?: string[]): KpiReportRow[] {
     const rows = this.db.kpi.getKpi();
@@ -47,6 +60,27 @@ export class DbUiService {
         from,
         to,
       ),
+    };
+  }
+
+  getCdekHangsSettings(): CdekHangsSettingsResponse {
+    const stored = this.db.kv.getJson<unknown>(CDEK_HANGS_CRON_KEY);
+    const settings = normalizeStoredSettings(stored, this.config?.get<string>("TELEGRAM_ADMIN_ID"));
+    const lastRun = this.db.kv.getJson<CdekHangsLastRun>(CDEK_HANGS_LAST_RUN_KEY);
+    return {
+      settings,
+      nextRunAt: nextCronRunAt(settings.cron, settings.enabled),
+      lastRun,
+    };
+  }
+
+  saveCdekHangsSettings(input: unknown): CdekHangsSettingsResponse {
+    const settings = validateCdekHangsSettings(input);
+    this.db.kv.setJson(CDEK_HANGS_CRON_KEY, settings);
+    return {
+      settings,
+      nextRunAt: nextCronRunAt(settings.cron, settings.enabled),
+      lastRun: this.db.kv.getJson<CdekHangsLastRun>(CDEK_HANGS_LAST_RUN_KEY),
     };
   }
 }

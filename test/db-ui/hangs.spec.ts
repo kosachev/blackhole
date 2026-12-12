@@ -1,0 +1,101 @@
+import { describe, expect, test } from "bun:test";
+import {
+  DEFAULT_HANGS_UI_SETTINGS,
+  filterHangsLeads,
+  parseAmoStatusIds,
+  parseCdekCodeList,
+  parseTelegramChatIds,
+  validHangsCheckResponse,
+  validHangsSettingsResponse,
+  validHangsUiSettings,
+} from "../../apps/db-ui/hangs";
+
+describe("DB UI CDEK hangs helpers", () => {
+  test("parses numeric amoCRM status IDs, CDEK codes, and Telegram chat IDs", () => {
+    expect(parseAmoStatusIds("12601911, 30999157")).toEqual([12601911, 30999157]);
+    expect(parseAmoStatusIds("12601911; 12601911")).toEqual([12601911]);
+    expect(parseAmoStatusIds("sent")).toBeNull();
+    expect(parseAmoStatusIds("0")).toBeNull();
+
+    expect(parseCdekCodeList("3, 4/20; 12")).toEqual(["3", "4/20", "12"]);
+    expect(parseCdekCodeList("")).toEqual([]);
+    expect(parseCdekCodeList("bad")).toBeNull();
+
+    expect(parseTelegramChatIds("12345\n-100987654321")).toEqual(["12345", "-100987654321"]);
+    expect(parseTelegramChatIds("@channel")).toBeNull();
+  });
+
+  test("filters leads by threshold without upper limit, amoCRM status IDs, and CDEK codes", () => {
+    const now = 1_800_000_000_000;
+    const leads = [
+      {
+        leadId: 1,
+        name: "A",
+        trackcode: "111",
+        statusId: 12601911,
+        pipelineId: 311787,
+        cdekStatus: "3, Москва",
+        cdekStatusCode: "3",
+        statusDate: now - 2 * 86_400_000,
+      },
+      {
+        leadId: 2,
+        name: "B",
+        trackcode: "222",
+        statusId: 12601911,
+        pipelineId: 311787,
+        cdekStatus: "12, Москва",
+        cdekStatusCode: "12",
+        statusDate: now - 9 * 86_400_000,
+      },
+      {
+        leadId: 3,
+        name: "C",
+        trackcode: "333",
+        statusId: 30999157,
+        pipelineId: 2217028,
+        cdekStatus: "4/20, Москва",
+        cdekStatusCode: "4/20",
+        statusDate: now - 5 * 86_400_000,
+      },
+    ];
+
+    expect(filterHangsLeads(leads, DEFAULT_HANGS_UI_SETTINGS, now).map((l) => l.leadId)).toEqual([2, 3]);
+    expect(
+      filterHangsLeads(leads, { thresholdDays: 3, amoStatuses: [30999157], cdekStatuses: ["4"] }, now).map(
+        (l) => l.leadId,
+      ),
+    ).toEqual([3]);
+  });
+
+  test("validates API payloads and localStorage settings", () => {
+    expect(validHangsUiSettings(DEFAULT_HANGS_UI_SETTINGS)).toBe(true);
+    expect(validHangsUiSettings({ thresholdDays: -1, amoStatuses: [12601911], cdekStatuses: [] })).toBe(false);
+    expect(validHangsUiSettings({ thresholdDays: 3, amoStatuses: [], cdekStatuses: [] })).toBe(false);
+
+    expect(
+      validHangsCheckResponse({
+        checkedAt: 1000,
+        amoDomain: "gerda.amocrm.ru",
+        skippedWithoutDate: 0,
+        leads: [],
+      }),
+    ).toBe(true);
+    expect(validHangsCheckResponse({ checkedAt: "bad" })).toBe(false);
+
+    expect(
+      validHangsSettingsResponse({
+        settings: {
+          enabled: true,
+          cron: "45 9 * * *",
+          thresholdDays: 3,
+          amoStatuses: [12601911, 30999157],
+          cdekStatuses: [],
+          chatIds: ["123"],
+        },
+        nextRunAt: 2000,
+        lastRun: null,
+      }),
+    ).toBe(true);
+  });
+});

@@ -37,14 +37,17 @@ export class TelegramService {
     return TelegramService.instance;
   }
 
-  textToAdmin(text: string): Promise<Message.TextMessage> {
-    return this.api.sendMessage(this.config.get<number>("TELEGRAM_ADMIN_ID"), text, {
+  sendHtml(chatId: number | string, text: string): Promise<Message.TextMessage> {
+    return this.api.sendMessage(chatId, text, {
       parse_mode: "HTML",
     });
   }
+
+  textToAdmin(text: string): Promise<Message.TextMessage> {
+    return this.sendHtml(this.config.get<number>("TELEGRAM_ADMIN_ID"), text);
+  }
+
   textToManager(text: string): Promise<Message.TextMessage> {
-    return this.api.sendMessage(this.config.get<number>("TELEGRAM_MANAGER_ID"), text, {
-      parse_mode: "HTML",
-    });
+    return this.sendHtml(this.config.get<number>("TELEGRAM_MANAGER_ID"), text);
   }
 }

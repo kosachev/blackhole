@@ -7,6 +7,7 @@ import { dirname, resolve } from "node:path";
 import migration from "./migration.sql" with { type: "text" };
 import { CdekPriceTable } from "./cdek-price.table";
 import { KpiTable } from "./kpi.table";
+import { KvTable } from "./kv.table";
 import { SalesTable } from "./sales.table";
 import { SpendingsTable } from "./spendings.table";
 
@@ -29,6 +30,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
   spendings!: SpendingsTable;
   kpi!: KpiTable;
   cdekPrice!: CdekPriceTable;
+  kv!: KvTable;
 
   constructor(private readonly config: ConfigService) {}
 
@@ -44,6 +46,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     this.spendings = new SpendingsTable(this.database);
     this.kpi = new KpiTable(this.database);
     this.cdekPrice = new CdekPriceTable(this.database);
+    this.kv = new KvTable(this.database);
   }
 
   async backup(): Promise<string> {
