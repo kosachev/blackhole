@@ -5,6 +5,7 @@ import { CdekRegistryCheckService } from "../../src/cdek/cdek-registry-check.ser
 import { CdekPriceTable } from "../../src/db/cdek-price.table";
 import { applyMigrations, DbService } from "../../src/db/db.service";
 import { KpiTable } from "../../src/db/kpi.table";
+import { KvTable } from "../../src/db/kv.table";
 import migration from "../../src/db/migration.sql" with { type: "text" };
 import { SalesTable } from "../../src/db/sales.table";
 import { SpendingsTable } from "../../src/db/spendings.table";
@@ -108,6 +109,7 @@ describe("CDEK CdekRegistryCheckService", () => {
       spendings: new SpendingsTable(database),
       kpi: new KpiTable(database),
       cdekPrice: new CdekPriceTable(database),
+      kv: new KvTable(database),
     } as unknown as DbService;
     googleSheets = createGoogleSheetsServiceMock();
 

@@ -70,6 +70,19 @@ describe("App e2e", () => {
         .withHeaders("Authorization", `Bearer ${guest.body.token}`)
         .expectStatus(403);
       await spec()
+        .get(`http://localhost:${process.env.PORT}/web/db_ui/cdek-hangs`)
+        .withHeaders("Authorization", `Bearer ${guest.body.token}`)
+        .expectStatus(403);
+      await spec()
+        .get(`http://localhost:${process.env.PORT}/web/db_ui/cdek-hangs/settings`)
+        .withHeaders("Authorization", `Bearer ${guest.body.token}`)
+        .expectStatus(403);
+      await spec()
+        .put(`http://localhost:${process.env.PORT}/web/db_ui/cdek-hangs/settings`)
+        .withHeaders("Authorization", `Bearer ${guest.body.token}`)
+        .withBody({})
+        .expectStatus(403);
+      await spec()
         .post(`http://localhost:${process.env.PORT}/web/db_ui/guest`)
         .withHeaders("Authorization", `Bearer ${guest.body.token}`)
         .withBody({ manager: "1109421", users: ["1109421"] })

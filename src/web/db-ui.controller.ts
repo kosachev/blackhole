@@ -1,17 +1,23 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   ForbiddenException,
   Get,
   Header,
   HttpCode,
+  Optional,
   Post,
+  Put,
   Query,
   Req,
+  ServiceUnavailableException,
   UseFilters,
   UseGuards,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { CdekStuckCheckService } from "../cdek/cdek-stuck-check.service";
+import { DEFAULT_AMO_STATUSES } from "../cdek/cdek-stuck-check.types";
 import { GlobalExceptionFilter } from "../utils/global-exception.filter";
 import { DbUiService } from "./db-ui.service";
 import { DeliveryPriceService } from "./delivery-price.service";
@@ -28,6 +34,7 @@ export class DbUiController {
     private readonly config: ConfigService,
     private readonly deliveryPrice: DeliveryPriceService,
     private readonly auth: DbUiAuthService,
+    @Optional() private readonly cdekStuck?: CdekStuckCheckService,
   ) {}
 
   @Get("kpi")
@@ -59,4 +66,49 @@ export class DbUiController {
     if (!dbUiScope(request).admin) throw new ForbiddenException();
     return { token: this.auth.issueGuest(body?.manager, body?.users, body?.settings) };
   }
+
+  @Get("cdek-hangs")
+  @Header("Cache-Control", "no-store")
+  getCdekHangs(@Req() request: DbUiRequest, @Query("amoStatuses") amoStatusesRaw?: string) {
+    if (!dbUiScope(request).admin) throw new ForbiddenException();
+    if (!this.cdekStuck) {
+      throw new ServiceUnavailableException("CDEK stuck check is unavailable in local mode");
+    }
+    const amoStatuses = parseAmoStatusesQuery(amoStatusesRaw);
+    return this.cdekStuck.checkNow(amoStatuses);
+  }
+
+  @Get("cdek-hangs/settings")
+  @Header("Cache-Control", "no-store")
+  getCdekHangsSettings(@Req() request: DbUiRequest) {
+    if (!dbUiScope(request).admin) throw new ForbiddenException();
+    return this.dbUi.getCdekHangsSettings();
+  }
+
+  @Put("cdek-hangs/settings")
+  @Header("Cache-Control", "no-store")
+  saveCdekHangsSettings(@Req() request: DbUiRequest, @Body() body: unknown) {
+    if (!dbUiScope(request).admin) throw new ForbiddenException();
+    const saved = this.dbUi.saveCdekHangsSettings(body);
+    this.cdekStuck?.syncSchedule();
+    return saved;
+  }
+}
+
+function parseAmoStatusesQuery(raw?: string): number[] {
+  if (raw === undefined || raw.trim() === "") return [...DEFAULT_AMO_STATUSES];
+  const parts = raw
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return [...DEFAULT_AMO_STATUSES];
+  const ids: number[] = [];
+  for (const part of parts) {
+    const num = Number(part);
+    if (!Number.isInteger(num) || num <= 0) {
+      throw new BadRequestException(`Invalid amoCRM status ID: ${part}`);
+    }
+    if (!ids.includes(num)) ids.push(num);
+  }
+  return ids;
 }

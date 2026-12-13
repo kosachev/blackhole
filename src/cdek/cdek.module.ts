@@ -9,6 +9,7 @@ import { PrintFormWebhook } from "./webhooks/print-form.webhook";
 import { CdekDeltaService } from "./cdek-delta.service";
 import { CdekPvzCheckService } from "./cdek-pvz-check.service";
 import { CdekRegistryCheckService } from "./cdek-registry-check.service";
+import { CdekStuckCheckService } from "./cdek-stuck-check.service";
 import { CdekWebhookCheckService } from "./cdek-webhook-check.service";
 
 @Global()
@@ -23,9 +24,10 @@ import { CdekWebhookCheckService } from "./cdek-webhook-check.service";
     PrintFormWebhook,
     CdekPvzCheckService,
     CdekRegistryCheckService,
+    CdekStuckCheckService,
     CdekWebhookCheckService,
   ],
   controllers: [CdekController],
-  exports: [CdekService, CdekDeltaService],
+  exports: [CdekService, CdekDeltaService, CdekStuckCheckService],
 })
 export class CdekModule {}

@@ -28,6 +28,8 @@ Build the client before starting or compiling the backend, as with userscripts.
 - Page: `/public/db-ui.html`
 - Data: `GET /web/db_ui/kpi`
 - Data: `GET /web/db_ui/cdek-delta`
+- Data: `GET /web/db_ui/cdek-hangs`
+- Settings: `GET /web/db_ui/cdek-hangs/settings`, `PUT /web/db_ui/cdek-hangs/settings`
 - Guest link: `POST /web/db_ui/guest`
 
 The page calls the API on the same origin. It does not use the userscripts'
