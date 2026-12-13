@@ -465,6 +465,39 @@ button:disabled {
   border-color: var(--accent-bd);
   font-weight: 600;
 }
+.watch-head,
+.watch-cell {
+  text-align: center;
+}
+table.hangs-table td.watch-cell {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+.watch-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+  transition:
+    color 0.15s ease,
+    text-shadow 0.15s ease;
+}
+.watch-btn:hover {
+  color: var(--warn);
+  text-shadow: 0 0 8px var(--warn);
+}
+.watch-btn.active {
+  color: var(--warn);
+}
+.watch-btn.active:hover {
+  color: var(--warn);
+  text-shadow: 0 0 10px var(--warn);
+}
 
 .stats {
   display: grid;
@@ -632,6 +665,36 @@ table.compact th,
 table.compact td {
   padding: 7px 10px;
   font-size: 13px;
+}
+table.hangs-table {
+  table-layout: fixed;
+  min-width: 920px;
+}
+table.hangs-table th,
+table.hangs-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hangs-col-watch {
+  width: 44px;
+}
+.hangs-col-lead {
+  width: 26%;
+}
+.hangs-col-amo {
+  width: 13%;
+}
+.hangs-col-track {
+  width: 13%;
+}
+.hangs-col-cdek {
+  width: 23%;
+}
+.hangs-col-date {
+  width: 12%;
+}
+.hangs-col-duration {
+  width: 10%;
 }
 th {
   background: var(--surface-2);

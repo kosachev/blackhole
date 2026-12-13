@@ -213,7 +213,7 @@ test("cdek hangs settings persist in kv, validate 5-field cron, and reschedule s
           },
           checkNow: async (statuses: number[]) => {
             checkedStatuses = statuses;
-            return { checkedAt: 1000, amoDomain: "gerda.amocrm.ru", leads: [], skippedWithoutDate: 0 };
+            return { checkedAt: 1000, amoDomain: "gerda.amocrm.ru", leads: [], skippedWithoutDate: 0, skippedLeads: [] };
           },
         },
       },

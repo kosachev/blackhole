@@ -121,6 +121,17 @@ describe("CdekStuckCheckService", () => {
       expect(getLeads).toHaveBeenCalledTimes(2);
       expect(result.amoDomain).toBe("gerda.amocrm.ru");
       expect(result.skippedWithoutDate).toBe(1);
+      expect(result.skippedLeads).toEqual([
+        {
+          leadId: 5,
+          name: "Сделка #5",
+          trackcode: "100005",
+          statusId: AMO.STATUS.SENT,
+          pipelineId: AMO.PIPELINE.MAIN,
+          cdekStatus: "без даты",
+          cdekStatusCode: "",
+        },
+      ]);
       expect(result.leads.map((l) => [l.leadId, l.cdekStatusCode])).toEqual([
         [1, "3"],
         [2, "12"],

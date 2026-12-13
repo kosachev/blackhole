@@ -1,13 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import {
+  AMO_STATUS_PRESETS,
   DEFAULT_HANGS_UI_SETTINGS,
   filterHangsLeads,
   parseAmoStatusIds,
   parseCdekCodeList,
   parseTelegramChatIds,
+  toggleHangsWatchlist,
   validHangsCheckResponse,
   validHangsSettingsResponse,
   validHangsUiSettings,
+  validHangsWatchlist,
 } from "../../apps/db-ui/hangs";
 
 describe("DB UI CDEK hangs helpers", () => {
@@ -77,10 +80,29 @@ describe("DB UI CDEK hangs helpers", () => {
       validHangsCheckResponse({
         checkedAt: 1000,
         amoDomain: "gerda.amocrm.ru",
+        skippedWithoutDate: 1,
+        leads: [],
+        skippedLeads: [
+          {
+            leadId: 9,
+            name: "Сделка без даты",
+            trackcode: "999",
+            statusId: 12601911,
+            pipelineId: 311787,
+            cdekStatus: "без даты",
+            cdekStatusCode: "",
+          },
+        ],
+      }),
+    ).toBe(true);
+    expect(
+      validHangsCheckResponse({
+        checkedAt: 1000,
+        amoDomain: "gerda.amocrm.ru",
         skippedWithoutDate: 0,
         leads: [],
       }),
-    ).toBe(true);
+    ).toBe(false);
     expect(validHangsCheckResponse({ checkedAt: "bad" })).toBe(false);
 
     expect(
@@ -97,5 +119,43 @@ describe("DB UI CDEK hangs helpers", () => {
         lastRun: null,
       }),
     ).toBe(true);
+  });
+
+  test("amoCRM status presets do not include the Delivery status", () => {
+    expect(AMO_STATUS_PRESETS.map((item) => item.id)).toEqual([12601911, 30999157, 12470895]);
+  });
+
+  test("watchlist toggles leads, keeps undated leads, and validates stored snapshots", () => {
+    const datedLead = {
+      leadId: 1,
+      name: "A",
+      trackcode: "111",
+      statusId: 12601911,
+      pipelineId: 311787,
+      cdekStatus: "3, Москва",
+      cdekStatusCode: "3",
+      statusDate: 1_800_000_000_000,
+    };
+    const undatedLead = {
+      leadId: 2,
+      name: "B",
+      trackcode: "222",
+      statusId: 30999157,
+      pipelineId: 2217028,
+      cdekStatus: "без даты",
+      cdekStatusCode: "",
+    };
+
+    const withDated = toggleHangsWatchlist([], datedLead);
+    expect(withDated).toEqual([datedLead]);
+
+    const withBoth = toggleHangsWatchlist(withDated, undatedLead);
+    expect(withBoth).toEqual([datedLead, { ...undatedLead, statusDate: null }]);
+
+    expect(toggleHangsWatchlist(withBoth, datedLead)).toEqual([{ ...undatedLead, statusDate: null }]);
+
+    expect(validHangsWatchlist(withBoth)).toBe(true);
+    expect(validHangsWatchlist([{ leadId: 3 }])).toBe(false);
+    expect(validHangsWatchlist("bad")).toBe(false);
   });
 });

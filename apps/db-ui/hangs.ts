@@ -9,11 +9,16 @@ export type CdekStuckLead = {
   statusDate: number;
 };
 
+export type CdekSkippedLead = Omit<CdekStuckLead, "statusDate">;
+
+export type HangsWatchLead = Omit<CdekStuckLead, "statusDate"> & { statusDate: number | null };
+
 export type CdekHangsCheckResponse = {
   checkedAt: number;
   amoDomain: string;
   leads: CdekStuckLead[];
   skippedWithoutDate: number;
+  skippedLeads: CdekSkippedLead[];
 };
 
 export type CdekHangsCronSettings = {
@@ -49,7 +54,6 @@ export const AMO_STATUS_PRESETS: readonly { id: number; label: string }[] = [
   { id: 12601911, label: "Отправлено" },
   { id: 30999157, label: "Возвраты" },
   { id: 12470895, label: "СДЭК" },
-  { id: 12470889, label: "Доставка" },
 ];
 
 export const CDEK_STATUS_LABELS: Record<string, string> = {
@@ -147,6 +151,47 @@ export function filterHangsLeads(
   });
 }
 
+export function toWatchLead(lead: CdekStuckLead | CdekSkippedLead): HangsWatchLead {
+  return { ...lead, statusDate: "statusDate" in lead ? lead.statusDate : null };
+}
+
+export function toggleHangsWatchlist(
+  watchlist: readonly HangsWatchLead[],
+  lead: CdekStuckLead | CdekSkippedLead,
+): HangsWatchLead[] {
+  if (watchlist.some((item) => item.leadId === lead.leadId)) {
+    return watchlist.filter((item) => item.leadId !== lead.leadId);
+  }
+  return [...watchlist, toWatchLead(lead)];
+}
+
+export function validHangsWatchlist(value: unknown): value is HangsWatchLead[] {
+  return Array.isArray(value) && value.every((item) => validLeadItem(item, false));
+}
+
+function validLeadItem(item: unknown, requireStatusDate: boolean): boolean {
+  if (!item || typeof item !== "object") return false;
+  const lead = item as Record<string, unknown>;
+  const statusDateOk = requireStatusDate
+    ? typeof lead["statusDate"] === "number" && Number.isFinite(lead["statusDate"])
+    : lead["statusDate"] === null ||
+      (typeof lead["statusDate"] === "number" && Number.isFinite(lead["statusDate"])) ||
+      lead["statusDate"] === undefined;
+  return (
+    typeof lead["leadId"] === "number" &&
+    Number.isInteger(lead["leadId"]) &&
+    typeof lead["name"] === "string" &&
+    typeof lead["trackcode"] === "string" &&
+    typeof lead["statusId"] === "number" &&
+    Number.isInteger(lead["statusId"]) &&
+    typeof lead["pipelineId"] === "number" &&
+    Number.isInteger(lead["pipelineId"]) &&
+    typeof lead["cdekStatus"] === "string" &&
+    typeof lead["cdekStatusCode"] === "string" &&
+    statusDateOk
+  );
+}
+
 export function validHangsUiSettings(value: unknown): value is HangsUiSettings {
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
@@ -178,28 +223,15 @@ export function validHangsCheckResponse(value: unknown): value is CdekHangsCheck
     typeof record["amoDomain"] !== "string" ||
     typeof record["skippedWithoutDate"] !== "number" ||
     !Number.isInteger(record["skippedWithoutDate"]) ||
-    !Array.isArray(record["leads"])
+    !Array.isArray(record["leads"]) ||
+    !Array.isArray(record["skippedLeads"])
   ) {
     return false;
   }
-  return record["leads"].every((item) => {
-    if (!item || typeof item !== "object") return false;
-    const lead = item as Record<string, unknown>;
-    return (
-      typeof lead["leadId"] === "number" &&
-      Number.isInteger(lead["leadId"]) &&
-      typeof lead["name"] === "string" &&
-      typeof lead["trackcode"] === "string" &&
-      typeof lead["statusId"] === "number" &&
-      Number.isInteger(lead["statusId"]) &&
-      typeof lead["pipelineId"] === "number" &&
-      Number.isInteger(lead["pipelineId"]) &&
-      typeof lead["cdekStatus"] === "string" &&
-      typeof lead["cdekStatusCode"] === "string" &&
-      typeof lead["statusDate"] === "number" &&
-      Number.isFinite(lead["statusDate"])
-    );
-  });
+  return (
+    record["leads"].every((item) => validLeadItem(item, true)) &&
+    record["skippedLeads"].every((item) => validLeadItem(item, false))
+  );
 }
 
 export function validHangsSettingsResponse(value: unknown): value is CdekHangsSettingsResponse {

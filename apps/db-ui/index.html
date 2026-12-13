@@ -349,8 +349,6 @@
                 </article>
               </div>
 
-              <div id="hangs-warning" class="alert alert-warn" hidden></div>
-
               <section class="panel">
                 <div class="panel-head">
                   <div>
@@ -368,12 +366,22 @@
                   <div id="hangs-cdek-chips" class="chips"></div>
                 </div>
                 <div class="table-scroll">
-                  <table class="compact">
+                  <table class="compact hangs-table">
                     <caption class="sr-only">
                       Зависшие сделки СДЭК
                     </caption>
+                    <colgroup>
+                      <col class="hangs-col-watch" />
+                      <col class="hangs-col-lead" />
+                      <col class="hangs-col-amo" />
+                      <col class="hangs-col-track" />
+                      <col class="hangs-col-cdek" />
+                      <col class="hangs-col-date" />
+                      <col class="hangs-col-duration" />
+                    </colgroup>
                     <thead id="hangs-head">
                       <tr>
+                        <th class="watch-head"><span class="sr-only">На контроль</span></th>
                         <th><button type="button" class="sort-btn" data-sort="leadId">Сделка</button></th>
                         <th><button type="button" class="sort-btn" data-sort="statusId">Статус amoCRM</button></th>
                         <th><button type="button" class="sort-btn" data-sort="trackcode">Трек СДЭК</button></th>
@@ -386,7 +394,86 @@
                   </table>
                 </div>
               </section>
+
+              <section class="panel" id="hangs-skipped-panel" hidden>
+                <div class="panel-head">
+                  <div>
+                    <h2>Без распознанной даты в статусе СДЭК</h2>
+                    <p class="muted small">
+                      Эти сделки не попали в основную таблицу: дату последнего статуса не удалось разобрать из поля
+                      статуса СДЭК.
+                    </p>
+                  </div>
+                  <span id="hangs-skipped-note" class="muted small"></span>
+                </div>
+                <div class="table-scroll">
+                  <table class="compact hangs-table">
+                    <caption class="sr-only">
+                      Сделки без распознанной даты в статусе СДЭК
+                    </caption>
+                    <colgroup>
+                      <col class="hangs-col-watch" />
+                      <col class="hangs-col-lead" />
+                      <col class="hangs-col-amo" />
+                      <col class="hangs-col-track" />
+                      <col class="hangs-col-cdek" />
+                      <col class="hangs-col-date" />
+                      <col class="hangs-col-duration" />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th class="watch-head"><span class="sr-only">На контроль</span></th>
+                        <th>Сделка</th>
+                        <th>Статус amoCRM</th>
+                        <th>Трек СДЭК</th>
+                        <th>Последний статус СДЭК</th>
+                        <th>Дата статуса (МСК)</th>
+                        <th class="number">Висит</th>
+                      </tr>
+                    </thead>
+                    <tbody id="hangs-skipped-body"></tbody>
+                  </table>
+                </div>
+              </section>
             </div>
+
+            <section class="panel" id="hangs-watch-panel">
+              <div class="panel-head">
+                <div>
+                  <h2>На контроль</h2>
+                  <p class="muted small">Отмеченные сделки. Список хранится только в этом браузере (localStorage).</p>
+                </div>
+                <span id="hangs-watch-note" class="muted small"></span>
+              </div>
+              <div class="table-scroll">
+                <table class="compact hangs-table">
+                  <caption class="sr-only">
+                    Сделки на контроле
+                  </caption>
+                  <colgroup>
+                    <col class="hangs-col-watch" />
+                    <col class="hangs-col-lead" />
+                    <col class="hangs-col-amo" />
+                    <col class="hangs-col-track" />
+                    <col class="hangs-col-cdek" />
+                    <col class="hangs-col-date" />
+                    <col class="hangs-col-duration" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th class="watch-head"><span class="sr-only">На контроль</span></th>
+                      <th>Сделка</th>
+                      <th>Статус amoCRM</th>
+                      <th>Трек СДЭК</th>
+                      <th>Последний статус СДЭК</th>
+                      <th>Дата статуса (МСК)</th>
+                      <th class="number">Висит</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hangs-watch-body"></tbody>
+                </table>
+              </div>
+            </section>
 
             <section class="panel">
               <div class="panel-head">

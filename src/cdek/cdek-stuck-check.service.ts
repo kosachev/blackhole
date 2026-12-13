@@ -15,6 +15,7 @@ import {
   type CdekHangsCheckResult,
   type CdekHangsCronSettings,
   type CdekHangsLastRun,
+  type CdekSkippedLead,
   type CdekStuckLead,
   DEFAULT_AMO_STATUSES,
   normalizeStoredSettings,
@@ -85,12 +86,13 @@ export class CdekStuckCheckService implements OnApplicationBootstrap, OnModuleDe
 
   async checkNow(amoStatuses: number[] = DEFAULT_AMO_STATUSES): Promise<CdekHangsCheckResult> {
     const statuses = amoStatuses.length > 0 ? amoStatuses : DEFAULT_AMO_STATUSES;
-    const { leads, skippedWithoutDate } = await this.getLeadsInCdekDelivery(statuses);
+    const { leads, skippedLeads } = await this.getLeadsInCdekDelivery(statuses);
     return {
       checkedAt: Date.now(),
       amoDomain: this.config.get<string>("AMO_DOMAIN") ?? "",
       leads,
-      skippedWithoutDate,
+      skippedWithoutDate: skippedLeads.length,
+      skippedLeads,
     };
   }
 
@@ -206,7 +208,7 @@ export class CdekStuckCheckService implements OnApplicationBootstrap, OnModuleDe
 
   private async getLeadsInCdekDelivery(
     amoStatuses: number[],
-  ): Promise<{ leads: CdekStuckLead[]; skippedWithoutDate: number }> {
+  ): Promise<{ leads: CdekStuckLead[]; skippedLeads: CdekSkippedLead[] }> {
     const statusPairs = CdekStuckCheckService.buildStatusPairs(amoStatuses);
     const rawLeads: ResponseGetLeads["_embedded"]["leads"] = [];
     let page = 1;
@@ -225,7 +227,7 @@ export class CdekStuckCheckService implements OnApplicationBootstrap, OnModuleDe
     }
 
     const leads: CdekStuckLead[] = [];
-    let skippedWithoutDate = 0;
+    const skippedLeads: CdekSkippedLead[] = [];
 
     for (const lead of rawLeads) {
       const fields = lead.custom_fields_values ?? [];
@@ -247,7 +249,15 @@ export class CdekStuckCheckService implements OnApplicationBootstrap, OnModuleDe
       const statusDate = cdekStatus ? CdekStuckCheckService.parseStatusDate(cdekStatus) : null;
 
       if (statusDate === null) {
-        skippedWithoutDate++;
+        skippedLeads.push({
+          leadId: lead.id,
+          name: lead.name,
+          trackcode,
+          statusId: lead.status_id,
+          pipelineId: lead.pipeline_id,
+          cdekStatus,
+          cdekStatusCode: CdekStuckCheckService.parseStatusCode(cdekStatus),
+        });
         continue;
       }
 
@@ -263,7 +273,7 @@ export class CdekStuckCheckService implements OnApplicationBootstrap, OnModuleDe
       });
     }
 
-    return { leads, skippedWithoutDate };
+    return { leads, skippedLeads };
   }
 
   buildMessages(leads: CdekStuckLead[], now: number = Date.now()): string[] {

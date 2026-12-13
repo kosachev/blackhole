@@ -37,11 +37,14 @@ export type CdekStuckLead = {
   statusDate: number;
 };
 
+export type CdekSkippedLead = Omit<CdekStuckLead, "statusDate">;
+
 export type CdekHangsCheckResult = {
   checkedAt: number;
   amoDomain: string;
   leads: CdekStuckLead[];
   skippedWithoutDate: number;
+  skippedLeads: CdekSkippedLead[];
 };
 
 export type CdekHangsSettingsResponse = {

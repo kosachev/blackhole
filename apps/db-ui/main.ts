@@ -4,16 +4,21 @@ import {
   amoStatusLabel,
   type CdekHangsCheckResponse,
   type CdekHangsSettingsResponse,
+  type CdekSkippedLead,
+  type CdekStuckLead,
   cdekStatusLabel,
   DEFAULT_HANGS_UI_SETTINGS,
   filterHangsLeads,
   type HangsUiSettings,
+  type HangsWatchLead,
   parseAmoStatusIds,
   parseCdekCodeList,
   parseTelegramChatIds,
+  toggleHangsWatchlist,
   validHangsCheckResponse,
   validHangsSettingsResponse,
   validHangsUiSettings,
+  validHangsWatchlist,
 } from "./hangs";
 import {
   applyDedupe,
@@ -37,6 +42,7 @@ import {
 
 const STORAGE_KEY = "gerda.db-ui.settings.v1";
 const HANGS_STORAGE_KEY = "gerda.db-ui.cdek-hangs.v1";
+const HANGS_WATCH_STORAGE_KEY = "gerda.db-ui.cdek-hangs.watchlist.v1";
 const TOKEN_KEY = "gerda.db-ui.token.v1";
 const THEME_KEY = "gerda.db-ui.theme.v1";
 const GUEST_PARAM = "g";
@@ -71,6 +77,7 @@ let hangsLoading = false;
 let hangsSettingsLoaded = false;
 let hangsSettingsSaving = false;
 let hangsUiSettings: HangsUiSettings = structuredClone(DEFAULT_HANGS_UI_SETTINGS);
+let hangsWatchlist: HangsWatchLead[] = [];
 let hangsSearch = "";
 let hangsSortKey: HangsSortKey = "duration";
 let hangsSortDir: 1 | -1 = -1;
@@ -145,6 +152,15 @@ if (guestInfo) {
     if (savedHangs) {
       const parsed: unknown = JSON.parse(savedHangs);
       if (validHangsUiSettings(parsed)) hangsUiSettings = parsed;
+    }
+  } catch {}
+  try {
+    const savedWatch = localStorage.getItem(HANGS_WATCH_STORAGE_KEY);
+    if (savedWatch) {
+      const parsed: unknown = JSON.parse(savedWatch);
+      if (validHangsWatchlist(parsed)) {
+        hangsWatchlist = parsed.map((item) => ({ ...item, statusDate: item.statusDate ?? null }));
+      }
     }
   } catch {}
 }
@@ -332,6 +348,7 @@ function showTab(name: "kpi" | "cdek" | "hangs") {
   }
   if (name === "hangs") {
     syncHangsControls();
+    renderHangsWatchlist();
     if (!hangsSettingsLoaded) void loadHangsSettings();
   }
 }
@@ -425,6 +442,116 @@ function saveHangsUiSettings() {
   try {
     localStorage.setItem(HANGS_STORAGE_KEY, JSON.stringify(hangsUiSettings));
   } catch {}
+}
+
+function saveHangsWatchlist() {
+  try {
+    localStorage.setItem(HANGS_WATCH_STORAGE_KEY, JSON.stringify(hangsWatchlist));
+  } catch {}
+}
+
+function toggleHangsWatch(lead: CdekStuckLead | CdekSkippedLead) {
+  hangsWatchlist = toggleHangsWatchlist(hangsWatchlist, lead);
+  saveHangsWatchlist();
+  if (hangsCheckResult) renderHangsReport();
+  else renderHangsWatchlist();
+}
+
+function hangsWatchButton(lead: CdekStuckLead | CdekSkippedLead) {
+  const watched = hangsWatchlist.some((item) => item.leadId === lead.leadId);
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = watched ? "watch-btn active" : "watch-btn";
+  b.textContent = watched ? "★" : "☆";
+  b.title = watched ? "Убрать из списка «На контроль»" : "Добавить в список «На контроль»";
+  b.setAttribute("aria-pressed", String(watched));
+  b.setAttribute("aria-label", b.title);
+  b.addEventListener("click", () => toggleHangsWatch(lead));
+  return b;
+}
+
+function appendHangsLeadCells(row: HTMLTableRowElement, lead: HangsWatchLead, now: number, domain: string) {
+  const watchTd = row.insertCell();
+  watchTd.className = "watch-cell";
+  watchTd.append(hangsWatchButton(lead));
+
+  const leadTd = row.insertCell();
+  const amoLink = document.createElement("a");
+  amoLink.href = `https://${domain}/leads/detail/${lead.leadId}`;
+  amoLink.target = "_blank";
+  amoLink.rel = "noopener noreferrer";
+  amoLink.textContent = `${lead.name || lead.leadId} ↗`;
+  leadTd.append(amoLink);
+  const idSub = document.createElement("span");
+  idSub.className = "sub mono";
+  idSub.textContent = `#${lead.leadId}`;
+  leadTd.append(idSub);
+
+  row.insertCell().append(
+    badge(amoStatusLabel(lead.statusId), lead.statusId === 30999157 ? "badge-warn" : "badge-neutral"),
+  );
+
+  const trackTd = row.insertCell();
+  const trackLink = document.createElement("a");
+  trackLink.className = "mono";
+  trackLink.href = `https://lk.cdek.ru/order-history/${encodeURIComponent(lead.trackcode)}/view`;
+  trackLink.target = "_blank";
+  trackLink.rel = "noopener noreferrer";
+  trackLink.textContent = `${lead.trackcode} ↗`;
+  trackTd.append(trackLink);
+
+  cell(row, lead.cdekStatus || "—");
+
+  const dtTd = row.insertCell();
+  const dt = lead.statusDate === null ? null : splitDt(Math.floor(lead.statusDate / 1000));
+  if (!dt) dtTd.textContent = "—";
+  else {
+    dtTd.append(document.createTextNode(dt.date));
+    const t = document.createElement("span");
+    t.className = "sub";
+    t.textContent = dt.time;
+    dtTd.append(t);
+  }
+
+  if (lead.statusDate === null) {
+    cell(row, "—", true);
+  } else {
+    const totalHours = Math.max(0, Math.floor((now - lead.statusDate) / 3_600_000));
+    const days = Math.floor(totalHours / 24);
+    const hours = totalHours % 24;
+    cell(row, `${days} д ${hours} ч`, true, days >= 6 ? "num-neg" : "");
+  }
+}
+
+function renderHangsWatchlist() {
+  const body = el<HTMLTableSectionElement>("hangs-watch-body");
+  body.replaceChildren();
+  el("hangs-watch-note").textContent = hangsWatchlist.length ? `Сделок: ${hangsWatchlist.length}` : "";
+  if (!hangsWatchlist.length) {
+    emptyRow(body, 7, "Список «На контроль» пуст. Добавьте сделку звёздочкой ☆ в таблицах выше.");
+    return;
+  }
+  const domain = hangsCheckResult?.amoDomain || "gerda.amocrm.ru";
+  const now = Date.now();
+  for (const lead of hangsWatchlist) {
+    const tr = body.insertRow();
+    appendHangsLeadCells(tr, lead, now, domain);
+  }
+}
+
+function renderHangsSkipped() {
+  if (!hangsCheckResult) return;
+  const skipped = hangsCheckResult.skippedLeads ?? [];
+  el("hangs-skipped-panel").hidden = skipped.length === 0;
+  el("hangs-skipped-note").textContent = skipped.length ? `Пропущено: ${skipped.length}` : "";
+  const body = el<HTMLTableSectionElement>("hangs-skipped-body");
+  body.replaceChildren();
+  if (!skipped.length) return;
+  const domain = hangsCheckResult.amoDomain || "gerda.amocrm.ru";
+  for (const lead of skipped) {
+    const tr = body.insertRow();
+    appendHangsLeadCells(tr, { ...lead, statusDate: null }, hangsCheckResult.checkedAt, domain);
+  }
 }
 
 function syncHangsThresholdPresets() {
@@ -605,15 +732,6 @@ function renderHangsReport() {
   el("hangs-total-active").textContent = String(hangsCheckResult.leads.length);
   el("hangs-active-meta").textContent = `Статусы amoCRM: ${hangsUiSettings.amoStatuses.join(", ")}`;
 
-  const warn = el("hangs-warning");
-  if (hangsCheckResult.skippedWithoutDate > 0) {
-    warn.hidden = false;
-    warn.textContent = `Пропущено сделок без распознанной даты в поле статуса СДЭК: ${hangsCheckResult.skippedWithoutDate}.`;
-  } else {
-    warn.hidden = true;
-    warn.textContent = "";
-  }
-
   renderHangsCdekChips();
 
   const q = hangsSearch.trim().toLowerCase();
@@ -651,58 +769,18 @@ function renderHangsReport() {
 
   const body = el<HTMLTableSectionElement>("hangs-body");
   body.replaceChildren();
-  if (!visible.length) {
-    emptyRow(body, 6, matched.length ? "По поисковому запросу сделок не найдено." : "Зависших сделок выше порога нет.");
-    return;
-  }
-
   const domain = hangsCheckResult.amoDomain || "gerda.amocrm.ru";
-  for (const lead of visible) {
-    const tr = body.insertRow();
-
-    const leadTd = tr.insertCell();
-    const amoLink = document.createElement("a");
-    amoLink.href = `https://${domain}/leads/detail/${lead.leadId}`;
-    amoLink.target = "_blank";
-    amoLink.rel = "noopener noreferrer";
-    amoLink.textContent = `${lead.name || lead.leadId} ↗`;
-    leadTd.append(amoLink);
-    const idSub = document.createElement("span");
-    idSub.className = "sub mono";
-    idSub.textContent = `#${lead.leadId}`;
-    leadTd.append(idSub);
-
-    tr.insertCell().append(
-      badge(amoStatusLabel(lead.statusId), lead.statusId === 30999157 ? "badge-warn" : "badge-neutral"),
-    );
-
-    const trackTd = tr.insertCell();
-    const trackLink = document.createElement("a");
-    trackLink.className = "mono";
-    trackLink.href = `https://lk.cdek.ru/order-history/${encodeURIComponent(lead.trackcode)}/view`;
-    trackLink.target = "_blank";
-    trackLink.rel = "noopener noreferrer";
-    trackLink.textContent = `${lead.trackcode} ↗`;
-    trackTd.append(trackLink);
-
-    cell(tr, lead.cdekStatus || "—");
-
-    const dtTd = tr.insertCell();
-    const dt = splitDt(Math.floor(lead.statusDate / 1000));
-    if (!dt) dtTd.textContent = "—";
-    else {
-      dtTd.append(document.createTextNode(dt.date));
-      const t = document.createElement("span");
-      t.className = "sub";
-      t.textContent = dt.time;
-      dtTd.append(t);
+  if (!visible.length) {
+    emptyRow(body, 7, matched.length ? "По поисковому запросу сделок не найдено." : "Зависших сделок выше порога нет.");
+  } else {
+    for (const lead of visible) {
+      const tr = body.insertRow();
+      appendHangsLeadCells(tr, lead, now, domain);
     }
-
-    const totalHours = Math.max(0, Math.floor((now - lead.statusDate) / 3_600_000));
-    const days = Math.floor(totalHours / 24);
-    const hours = totalHours % 24;
-    cell(tr, `${days} д ${hours} ч`, true, days >= 6 ? "num-neg" : "");
   }
+
+  renderHangsSkipped();
+  renderHangsWatchlist();
 }
 
 async function runHangsCheck() {
@@ -735,7 +813,7 @@ async function runHangsCheck() {
     if (currentSession !== session) return;
     hangsCheckResult = data;
     renderHangsReport();
-    el("hangs-status").textContent = `Проверено ${dateTime(Math.floor(data.checkedAt / 1000))} МСК · в доставке: ${data.leads.length}`;
+    el("hangs-status").textContent = `Проверено ${dateTime(Math.floor(data.checkedAt / 1000))} МСК · в доставке: ${data.leads.length} · без даты: ${data.skippedLeads.length}`;
   } catch (err) {
     if (currentSession !== session) return;
     hangsError(err instanceof Error ? err.message : "Ошибка выполнения проверки.");
