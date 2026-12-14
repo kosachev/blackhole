@@ -71,15 +71,12 @@ export class FirstLeadInteraction extends Plugin {
       .find((item) => item.textContent?.match(userSourcePattern) !== null)
       ?.textContent.match(userSourcePattern);
 
-    const card_id = Number(card()?.id);
-    const entity_id =
-      Number.isSafeInteger(card_id) && card_id > 0 ? card_id : this.lead_id;
     const raw_contact_id =
-      this.entityType === "contacts" ? entity_id : Number(contactId().val());
+      this.entityType === "contacts" ? this.lead_id : Number(contactId().val());
     const contact_id =
       Number.isSafeInteger(raw_contact_id) && raw_contact_id > 0 ? raw_contact_id : undefined;
     const data = {
-      leadId: entity_id,
+      leadId: this.lead_id,
       ...(contact_id !== undefined ? { contactId: contact_id } : {}),
       entityType: this.entityType,
       userName: card().user.name,
