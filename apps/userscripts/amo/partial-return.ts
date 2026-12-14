@@ -1,5 +1,5 @@
 import { AMO } from "../../../src/amo/amo.constants";
-import { BACKEND_BASE_URL, CFV, leadGoods } from "../common";
+import { BACKEND_BASE_URL, contactId, fieldValue, leadGoods } from "../common";
 
 type Good = {
   id: number;
@@ -158,7 +158,7 @@ export class ParialReturn extends Plugin {
 
     const data = {
       lead_id: this.lead_id,
-      contact_id: +$('input[name="ID"]').val()!,
+      contact_id: +contactId().val()!,
       catalog_id: AMO.CATALOG.GOODS,
       custom_fields: [
         AMO.CUSTOM_FIELD.ORDER_ID,
@@ -171,7 +171,7 @@ export class ParialReturn extends Plugin {
         AMO.CUSTOM_FIELD.CDEK_UUID,
       ].map((id: number) => ({
         field_id: id,
-        value: CFV(id).val(),
+        value: fieldValue(id),
       })),
       sold: [] as Good[],
       return: [] as Good[],

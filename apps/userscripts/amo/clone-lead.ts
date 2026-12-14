@@ -1,4 +1,4 @@
-import { BACKEND_BASE_URL, CFV, contactId, deliveryType, responsibleId, tags } from "../common";
+import { BACKEND_BASE_URL, contactId, deliveryType, fieldValue, mainUserId, tags } from "../common";
 import { AMO } from "../../../src/amo/amo.constants";
 
 type RequestCloneLead = {
@@ -42,14 +42,14 @@ export class CloneLead extends Plugin {
     const data: RequestCloneLead = {
       lead_id: this.lead_id,
       contact_id: contactId().val()?.toString() ?? "",
-      responsible_id: responsibleId().val()?.toString() ?? "",
+      responsible_id: mainUserId(),
       delivery_type: delivery_type && delivery_type !== "Выбрать" ? delivery_type : "",
-      index: CFV(AMO.CUSTOM_FIELD.INDEX).val()?.toString() ?? "",
-      city: CFV(AMO.CUSTOM_FIELD.CITY).val()?.toString() ?? "",
-      street: CFV(AMO.CUSTOM_FIELD.STREET).val()?.toString() ?? "",
-      building: CFV(AMO.CUSTOM_FIELD.BUILDING).val()?.toString() ?? "",
-      flat: CFV(AMO.CUSTOM_FIELD.FLAT).val()?.toString() ?? "",
-      pvz: CFV(AMO.CUSTOM_FIELD.PVZ).val()?.toString() ?? "",
+      index: fieldValue(AMO.CUSTOM_FIELD.INDEX)?.toString() ?? "",
+      city: fieldValue(AMO.CUSTOM_FIELD.CITY)?.toString() ?? "",
+      street: fieldValue(AMO.CUSTOM_FIELD.STREET)?.toString() ?? "",
+      building: fieldValue(AMO.CUSTOM_FIELD.BUILDING)?.toString() ?? "",
+      flat: fieldValue(AMO.CUSTOM_FIELD.FLAT)?.toString() ?? "",
+      pvz: fieldValue(AMO.CUSTOM_FIELD.PVZ)?.toString() ?? "",
       tags: tags(),
     };
 

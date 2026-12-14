@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger } from "@nestjs/common";
 import { AMO } from "../amo/amo.constants";
 import { AmoService } from "../amo/amo.service";
 import { humanizeDuration, timestampToDateTimeString } from "../utils/timestamp.function";
@@ -65,13 +65,14 @@ export class FirstLeadInteractionService {
     const now = timestampToDateTimeString(Date.now());
     const tti = humanizeDuration(Date.now() - data.dateCreate);
 
+    const target = this.resolveTarget(data);
+
     const tags_to_add = this.generateTags(data);
     const custom_fields_values = this.generateCustomFields(data);
-    let text = `⏳ Первое взаимодействие: пользователь ${data.userName}, время ${now}, реакция ${tti}`;
+    let text = `⏳ Первое взаимодействие (${target.isLead ? "сделка" : "контакт"}): пользователь ${data.userName}, время ${now}, реакция ${tti}`;
     if (data.ym_client_id) text += `\nYM ClientID: ${data.ym_client_id}`;
     if (data.source) text += `\nИсточник: ${data.source}`;
 
-    const target = await this.resolveTarget(data);
     const contactIdForUpdate =
       data.contactId ?? (target.entityType === "contacts" ? target.entityId : undefined);
 
@@ -112,12 +113,11 @@ export class FirstLeadInteractionService {
     );
   }
 
-  private async resolveTarget(
+  private resolveTarget(
     data: RequestFirstTimeInteraction,
-  ): Promise<
+  ):
     | { entityType: "leads"; entityId: number; isLead: true }
-    | { entityType: "contacts"; entityId: number; isLead: false }
-  > {
+    | { entityType: "contacts"; entityId: number; isLead: false } {
     if (data.entityType === "contacts") {
       return { entityType: "contacts", entityId: data.contactId ?? data.leadId, isLead: false };
     }
@@ -126,24 +126,14 @@ export class FirstLeadInteractionService {
       return { entityType: "leads", entityId: data.leadId, isLead: true };
     }
 
-    if (data.contactId === undefined || data.leadId !== data.contactId) {
-      return { entityType: "leads", entityId: data.leadId, isLead: true };
-    }
-
-    const lead = await this.amo.client.lead.getLeadById(data.leadId).catch(() => null);
-    if (lead) {
-      return { entityType: "leads", entityId: data.leadId, isLead: true };
-    }
-
-    const contact = await this.amo.client.contact.getContactById(data.contactId).catch(() => null);
-    if (contact) {
+    if (data.contactId !== undefined && data.leadId === data.contactId) {
       this.logger.warn(
         `USERSCRIPT_FLI_ENTITY_MISMATCH, lead_id equals contact_id: ${data.leadId}, note target: contacts/${data.contactId}`,
       );
       return { entityType: "contacts", entityId: data.contactId, isLead: false };
     }
 
-    throw new NotFoundException("Lead and contact not found");
+    return { entityType: "leads", entityId: data.leadId, isLead: true };
   }
 
   private generateTags(data: RequestFirstTimeInteraction): { id: number }[] {

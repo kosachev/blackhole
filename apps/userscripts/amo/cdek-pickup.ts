@@ -1,4 +1,4 @@
-import { BACKEND_BASE_URL, CFV } from "../common";
+import { BACKEND_BASE_URL, fieldValue } from "../common";
 import { AMO } from "../../../src/amo/amo.constants";
 import { Plugin } from "./plugin";
 import { Modal } from "./modal";
@@ -171,18 +171,18 @@ export class CdekPickup extends Plugin {
     const errors: string[] = [];
 
     if (
-      !CFV(AMO.CUSTOM_FIELD.TRACK_NUMBER).val() ||
-      CFV(AMO.CUSTOM_FIELD.TRACK_NUMBER).val() === ""
+      !fieldValue(AMO.CUSTOM_FIELD.TRACK_NUMBER) ||
+      fieldValue(AMO.CUSTOM_FIELD.TRACK_NUMBER) === ""
     ) {
       errors.push("Отсутствует трек-код");
     }
-    if (!CFV(AMO.CUSTOM_FIELD.CDEK_UUID).val() || CFV(AMO.CUSTOM_FIELD.CDEK_UUID).val() === "") {
+    if (!fieldValue(AMO.CUSTOM_FIELD.CDEK_UUID) || fieldValue(AMO.CUSTOM_FIELD.CDEK_UUID) === "") {
       errors.push("Отсутствует сдек uuid");
     }
     if ($('div[data-id="1337998"] > div > div > button').text().trim() !== "Экспресс по России") {
       errors.push('Только для доставки типа "Экспресс по России"');
     }
-    if (CFV(AMO.CUSTOM_FIELD.COURIER_CALLED).val() === "да") {
+    if (fieldValue(AMO.CUSTOM_FIELD.COURIER_CALLED) === "да") {
       errors.push("Курьер уже вызван");
     }
 
@@ -200,8 +200,8 @@ export class CdekPickup extends Plugin {
 
     const data = {
       lead_id: this.lead_id,
-      track_code: CFV(AMO.CUSTOM_FIELD.TRACK_NUMBER).val() as string,
-      uuid: CFV(AMO.CUSTOM_FIELD.CDEK_UUID).val() as string,
+      track_code: fieldValue(AMO.CUSTOM_FIELD.TRACK_NUMBER) as string,
+      uuid: fieldValue(AMO.CUSTOM_FIELD.CDEK_UUID) as string,
       intake_date: $("input#cdekPickupDate").val() as string,
       intake_time: $("input#cdekPickupTime").val() as string,
     };

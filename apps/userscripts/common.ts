@@ -14,14 +14,19 @@ export function CFV(field_id: number): JQuery<HTMLElement> {
   return $(`input[name="CFV[${field_id}]"]`);
 }
 
+export function fieldValue(field_id: number): string {
+  const value = window.AMOCRM?.data?.current_card?.model?.attributes?.[`CFV[${field_id}]`];
+  if (value !== undefined && value !== null) return value.toString();
+  return CFV(field_id).val()?.toString() ?? "";
+}
+
 export function validateIndexCf(): boolean {
-  const index = CFV(AMO.CUSTOM_FIELD.INDEX).val();
+  const index = fieldValue(AMO.CUSTOM_FIELD.INDEX);
   return !(!index || isNaN(Number(index)) || Number(index) > 999999 || Number(index) < 100000);
 }
 
 export function validatePVZCf(): boolean {
-  const pvz = (CFV(AMO.CUSTOM_FIELD.PVZ).val() as string) ?? "";
-  return pvz.length > 0;
+  return fieldValue(AMO.CUSTOM_FIELD.PVZ).length > 0;
 }
 
 export function deliveryType(): string {
@@ -39,6 +44,13 @@ export function contactId(): JQuery<HTMLElement> {
 export function responsibleId(): JQuery<HTMLElement> {
   return $(`input[name="lead[MAIN_USER]"]`);
 }
+
+export function mainUserId(): string {
+  const main_user = window.AMOCRM?.data?.current_card?.main_user;
+  if (main_user !== undefined && main_user !== null) return main_user.toString();
+  return responsibleId().val()?.toString() ?? "";
+}
+
 
 export function tags(): number[] {
   return $("#add_tags li.js-multisuggest-item")

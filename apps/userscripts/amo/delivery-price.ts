@@ -3,6 +3,7 @@ import {
   BACKEND_BASE_URL,
   CFV,
   deliveryTariff,
+  fieldValue,
   deliveryType,
   leadGoods,
   validateIndexCf,
@@ -60,7 +61,7 @@ export class DeliveryPrice extends Plugin {
       lead_id: this.lead_id,
       price: +$('input[name="lead[PRICE]"]').attr("value"),
       goods: await leadGoods(this.lead_id),
-      index: CFV(AMO.CUSTOM_FIELD.INDEX).val() as string,
+      index: fieldValue(AMO.CUSTOM_FIELD.INDEX),
       delivery_type: deliveryType(),
       delivery_tariff: deliveryTariff(),
     };

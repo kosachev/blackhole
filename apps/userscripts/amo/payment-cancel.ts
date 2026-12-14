@@ -1,5 +1,5 @@
 import { AMO } from "../../../src/amo/amo.constants";
-import { BACKEND_BASE_URL, CFV } from "../common";
+import { BACKEND_BASE_URL, CFV, fieldValue } from "../common";
 
 import { Plugin } from "./plugin";
 
@@ -35,8 +35,8 @@ export class PaymentCancel extends Plugin {
   }
 
   render() {
-    const paymentStatus = CFV(AMO.CUSTOM_FIELD.BANK_STATUS).val() as string;
-    const paymentId = CFV(AMO.CUSTOM_FIELD.BANK_PAYMENTID).val() as string;
+    const paymentStatus = fieldValue(AMO.CUSTOM_FIELD.BANK_STATUS) as string;
+    const paymentId = fieldValue(AMO.CUSTOM_FIELD.BANK_PAYMENTID) as string;
 
     if (paymentStatus === "NEW" && paymentId && paymentId.length > 0) {
       $("#payment_cancel").css("display", "inherit");
@@ -49,13 +49,13 @@ export class PaymentCancel extends Plugin {
     if ($("#payment_cancel").hasClass("payment_cancel_loading")) return;
     $("#payment_cancel").addClass("payment_cancel_loading");
 
-    const paymentId = CFV(AMO.CUSTOM_FIELD.BANK_PAYMENTID).val() as string;
+    const paymentId = fieldValue(AMO.CUSTOM_FIELD.BANK_PAYMENTID) as string;
     if (!paymentId || paymentId.length < 1) return;
 
     const data = {
       leadId: this.lead_id,
       paymentId,
-      paymentStatus: CFV(AMO.CUSTOM_FIELD.BANK_STATUS).val() as string,
+      paymentStatus: fieldValue(AMO.CUSTOM_FIELD.BANK_STATUS) as string,
     };
 
     console.debug("SEND PAYMENT CANCEL REQUEST", data);

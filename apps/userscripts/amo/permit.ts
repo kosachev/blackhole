@@ -1,4 +1,4 @@
-import { BACKEND_BASE_URL, CFV } from "../common";
+import { BACKEND_BASE_URL, fieldValue } from "../common";
 import { Plugin } from "./plugin";
 import { Modal } from "./modal";
 
@@ -34,7 +34,7 @@ export class Permit extends Plugin {
   private render() {
     const min_date = this.calculateMinDate();
     const max_date = this.calculateMaxDate();
-    const visit_date = CFV(1369498).attr("value");
+    const visit_date = fieldValue(1369498);
     let target_date = this.formatDate(min_date);
     if (visit_date) {
       const [day, month, year] = visit_date.split(".");
