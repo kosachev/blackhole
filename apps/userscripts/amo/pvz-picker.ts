@@ -1,5 +1,5 @@
 import { AMO } from "../../../src/amo/amo.constants";
-import { BACKEND_BASE_URL, CFV, deliveryType, validateIndexCf } from "../common";
+import { BACKEND_BASE_URL, CFV, deliveryType, fieldValue, validateIndexCf } from "../common";
 
 import { Plugin } from "./plugin";
 
@@ -57,7 +57,7 @@ export class PVZPicker extends Plugin {
   private modal() {
     let url = `${BACKEND_BASE_URL}/public/pvz.html?backend=${BACKEND_BASE_URL}&origin=${
       window.location.origin
-    }&index=${CFV(AMO.CUSTOM_FIELD.INDEX).val()}`;
+    }&index=${fieldValue(AMO.CUSTOM_FIELD.INDEX)}`;
     // const query = `${CFV(AMO.CUSTOM_FIELD.STREET).val()}, ${CFV(AMO.CUSTOM_FIELD.BUILDING).val()}`;
 
     // if (

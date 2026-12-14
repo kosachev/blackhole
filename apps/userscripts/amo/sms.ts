@@ -1,5 +1,5 @@
 import { AMO } from "../../../src/amo/amo.constants";
-import { BACKEND_BASE_URL, CFV } from "../common";
+import { BACKEND_BASE_URL, fieldValue } from "../common";
 
 import { Plugin } from "./plugin";
 import { Modal } from "./modal";
@@ -181,7 +181,7 @@ export class Sms extends Plugin {
   }
 
   private paymentTemplate(): string {
-    const value = (CFV(AMO.CUSTOM_FIELD.BANK_PAYMENTURL).val() as string)?.trim();
+    const value = fieldValue(AMO.CUSTOM_FIELD.BANK_PAYMENTURL).trim();
 
     if (!value) {
       throw new Error(

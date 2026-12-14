@@ -7,6 +7,7 @@ import { UtmService } from "../analytics/utm.service";
 export type RequestFirstTimeInteraction = {
   leadId: number;
   contactId?: number;
+  entityType?: "leads" | "contacts";
   userName: string;
   userId: number;
   dateCreate: number;
@@ -42,16 +43,20 @@ export class FirstLeadInteractionService {
   ) {}
 
   async handler(data: RequestFirstTimeInteraction) {
-    if (
-      !Number.isFinite(data.dateCreate) ||
-      !Number.isFinite(data.leadId) ||
-      data.dateCreate >= Date.now()
-    ) {
+    if (!Number.isFinite(data.dateCreate) || data.dateCreate >= Date.now()) {
       throw new BadRequestException("Invalid data");
+    }
+
+    if (!Number.isSafeInteger(data.leadId) || data.leadId <= 0) {
+      throw new BadRequestException("Invalid leadId");
     }
 
     if (data.contactId !== undefined && (!Number.isSafeInteger(data.contactId) || data.contactId <= 0)) {
       throw new BadRequestException("Invalid contactId");
+    }
+
+    if (data.entityType !== undefined && data.entityType !== "leads" && data.entityType !== "contacts") {
+      throw new BadRequestException("Invalid entityType");
     }
 
     const managers: readonly number[] = [AMO.USER.MANAGER1, AMO.USER.MANAGER2, AMO.USER.MANAGER3];
@@ -60,33 +65,75 @@ export class FirstLeadInteractionService {
     const now = timestampToDateTimeString(Date.now());
     const tti = humanizeDuration(Date.now() - data.dateCreate);
 
+    const target = this.resolveTarget(data);
+
     const tags_to_add = this.generateTags(data);
     const custom_fields_values = this.generateCustomFields(data);
-    let text = `⏳ Первое взаимодействие: пользователь ${data.userName}, время ${now}, реакция ${tti}`;
+    let text = `⏳ Первое взаимодействие (${target.isLead ? "сделка" : "контакт"}): пользователь ${data.userName}, время ${now}, реакция ${tti}`;
     if (data.ym_client_id) text += `\nYM ClientID: ${data.ym_client_id}`;
     if (data.source) text += `\nИсточник: ${data.source}`;
 
-    await Promise.all([
-      this.amo.client.lead.updateLeadById(data.leadId, {
-        tags_to_add,
-        custom_fields_values,
-        ...(isManager ? { responsible_user_id: data.userId } : {}),
-      }),
-      ...(isManager && data.contactId !== undefined
-        ? [this.amo.client.contact.updateContactById(data.contactId, { responsible_user_id: data.userId })]
-        : []),
-      this.amo.client.note.addNotes("leads", [
+    const contactIdForUpdate =
+      data.contactId ?? (target.entityType === "contacts" ? target.entityId : undefined);
+
+    const updates: Promise<unknown>[] = [];
+
+    if (target.isLead) {
+      updates.push(
+        this.amo.client.lead.updateLeadById(target.entityId, {
+          tags_to_add,
+          custom_fields_values,
+          ...(isManager ? { responsible_user_id: data.userId } : {}),
+        }),
+      );
+    }
+
+    if (isManager && contactIdForUpdate !== undefined) {
+      updates.push(
+        this.amo.client.contact.updateContactById(contactIdForUpdate, {
+          responsible_user_id: data.userId,
+        }),
+      );
+    }
+
+    updates.push(
+      this.amo.client.note.addNotes(target.entityType, [
         {
-          entity_id: data.leadId,
+          entity_id: target.entityId,
           note_type: "common",
           params: { text },
         },
       ]),
-    ]);
+    );
+
+    await Promise.all(updates);
 
     this.logger.log(
       `USERSCRIPT_FLI, lead_id: ${data.leadId}, user_name: ${data.userName}, tti: ${tti}, date_create: ${timestampToDateTimeString(data.dateCreate)}`,
     );
+  }
+
+  private resolveTarget(
+    data: RequestFirstTimeInteraction,
+  ):
+    | { entityType: "leads"; entityId: number; isLead: true }
+    | { entityType: "contacts"; entityId: number; isLead: false } {
+    if (data.entityType === "contacts") {
+      return { entityType: "contacts", entityId: data.contactId ?? data.leadId, isLead: false };
+    }
+
+    if (data.entityType === "leads") {
+      return { entityType: "leads", entityId: data.leadId, isLead: true };
+    }
+
+    if (data.contactId !== undefined && data.leadId === data.contactId) {
+      this.logger.warn(
+        `USERSCRIPT_FLI_ENTITY_MISMATCH, lead_id equals contact_id: ${data.leadId}, note target: contacts/${data.contactId}`,
+      );
+      return { entityType: "contacts", entityId: data.contactId, isLead: false };
+    }
+
+    return { entityType: "leads", entityId: data.leadId, isLead: true };
   }
 
   private generateTags(data: RequestFirstTimeInteraction): { id: number }[] {

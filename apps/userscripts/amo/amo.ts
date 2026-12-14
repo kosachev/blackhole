@@ -1,4 +1,5 @@
-import { GarbageCollector } from "./garbage-collector";
+import { FirstLeadInteraction } from "./first-lead-interaction";
+import { createNavigation } from "./navigation";
 import { Lead } from "./lead";
 import { Pipeline } from "./pipeline";
 
@@ -13,35 +14,16 @@ console.warn("TEMPER MONKEY SCRIPT LOADED");
     });
   }
 
-  const gc = new GarbageCollector();
-  let lastLoc = "";
-
-  onDomChange(document.body, () => {
-    const parts = location.href.split("?")[0].split("/");
-    const currentLoc = parts[4] + "/" + parts[5];
-
-    if (currentLoc !== lastLoc) {
-      lastLoc = currentLoc;
-      gc.clean();
-
-      switch (parts[4]) {
-        case "pipeline":
-          window.setTimeout(() => gc.push(new Pipeline(+parts[5])), 1000);
-          break;
-        case "detail":
-          window.setTimeout(() => gc.push(new Lead(+parts[5])), 2000);
-          break;
-      }
-    }
+  const sync = createNavigation(window, {
+    "leads/detail": (id) => new Lead(id),
+    "contacts/detail": (id) => new FirstLeadInteraction(id, "contacts"),
+    "leads/pipeline": (id) => new Pipeline(id),
   });
 
-  $('div.nav__menu__item[data-entity="leads"] > a').on("click", () => {
-    const parts = location.href.split("?")[0].split("/");
-    if (parts[4] === "pipeline") {
-      gc.clean();
-      window.setTimeout(() => gc.push(new Pipeline(+parts[5])), 1000);
-    }
-  });
+  onDomChange(document.body, () => sync());
+  window.addEventListener("popstate", () => sync());
+  $('div.nav__menu__item[data-entity="leads"] > a').on("click", () => sync(true));
+  sync();
 
   $("div.n-avatar__overlay > svg, div.n-avatar__overlay > span").css(
     "filter",

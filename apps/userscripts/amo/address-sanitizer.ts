@@ -1,5 +1,5 @@
 import { AMO } from "../../../src/amo/amo.constants";
-import { BACKEND_BASE_URL, CFV, setLeadFields } from "../common";
+import { BACKEND_BASE_URL, CFV, fieldValue, setLeadFields } from "../common";
 import { Modal } from "./modal";
 
 type Query = {
@@ -76,9 +76,9 @@ export class AddressSanitizer extends Plugin {
 
   render() {
     if (
-      CFV(AMO.CUSTOM_FIELD.CITY).val() === "" ||
-      CFV(AMO.CUSTOM_FIELD.CITY).val() === null ||
-      CFV(AMO.CUSTOM_FIELD.CITY).val() === undefined
+      fieldValue(AMO.CUSTOM_FIELD.CITY) === "" ||
+      fieldValue(AMO.CUSTOM_FIELD.CITY) === null ||
+      fieldValue(AMO.CUSTOM_FIELD.CITY) === undefined
     ) {
       $("#address_sanitizer_trigger").css("display", "none").css("color", "");
     } else {
@@ -90,27 +90,27 @@ export class AddressSanitizer extends Plugin {
     this.modal.create(/*html*/ `
        <div class="table">
         <div class="cell bold">Индекс</div>
-        <div class="cell">${CFV(AMO.CUSTOM_FIELD.INDEX).val() ?? ""}</div>
+        <div class="cell">${fieldValue(AMO.CUSTOM_FIELD.INDEX) ?? ""}</div>
         <div class="cell">
           <input type="text" placeholder="..." id="address_sanitizer_index" />
         </div>
         <div class="cell bold">Город</div>
-        <div class="cell">${CFV(AMO.CUSTOM_FIELD.CITY).val() ?? ""}</div>
+        <div class="cell">${fieldValue(AMO.CUSTOM_FIELD.CITY) ?? ""}</div>
         <div class="cell">
           <input type="text" placeholder="..." id="address_sanitizer_city" />
         </div>
         <div class="cell bold">Улица</div>
-        <div class="cell">${CFV(AMO.CUSTOM_FIELD.STREET).val() ?? ""}</div>
+        <div class="cell">${fieldValue(AMO.CUSTOM_FIELD.STREET) ?? ""}</div>
         <div class="cell">
           <input type="text" placeholder="..." id="address_sanitizer_street" />
         </div>
         <div class="cell bold">Дом</div>
-        <div class="cell">${CFV(AMO.CUSTOM_FIELD.BUILDING).val() ?? ""}</div>
+        <div class="cell">${fieldValue(AMO.CUSTOM_FIELD.BUILDING) ?? ""}</div>
         <div class="cell">
           <input type="text" placeholder="..." id="address_sanitizer_building" />
         </div>
         <div class="cell bold">Квартира</div>
-        <div class="cell">${CFV(AMO.CUSTOM_FIELD.FLAT).val() ?? ""}</div>
+        <div class="cell">${fieldValue(AMO.CUSTOM_FIELD.FLAT) ?? ""}</div>
         <div class="cell">
           <input type="text" placeholder="..." id="address_sanitizer_flat" />
         </div>
@@ -196,11 +196,11 @@ export class AddressSanitizer extends Plugin {
   }
 
   async sendRequest(): Promise<SanitizedAddress> {
-    let query = CFV(AMO.CUSTOM_FIELD.CITY).val() as string;
-    if (CFV(AMO.CUSTOM_FIELD.STREET).val()) query += `, ${CFV(AMO.CUSTOM_FIELD.STREET).val()}`;
-    if (CFV(AMO.CUSTOM_FIELD.BUILDING).val()) query += `, ${CFV(AMO.CUSTOM_FIELD.BUILDING).val()}`;
-    if (CFV(AMO.CUSTOM_FIELD.FLAT).val()) query += `, кв ${CFV(AMO.CUSTOM_FIELD.FLAT).val()}`;
-    if (CFV(AMO.CUSTOM_FIELD.INDEX).val()) query += `, ${CFV(AMO.CUSTOM_FIELD.INDEX).val()}`;
+    let query = fieldValue(AMO.CUSTOM_FIELD.CITY) as string;
+    if (fieldValue(AMO.CUSTOM_FIELD.STREET)) query += `, ${fieldValue(AMO.CUSTOM_FIELD.STREET)}`;
+    if (fieldValue(AMO.CUSTOM_FIELD.BUILDING)) query += `, ${fieldValue(AMO.CUSTOM_FIELD.BUILDING)}`;
+    if (fieldValue(AMO.CUSTOM_FIELD.FLAT)) query += `, кв ${fieldValue(AMO.CUSTOM_FIELD.FLAT)}`;
+    if (fieldValue(AMO.CUSTOM_FIELD.INDEX)) query += `, ${fieldValue(AMO.CUSTOM_FIELD.INDEX)}`;
 
     const data: Query = {
       lead_id: this.lead_id,
