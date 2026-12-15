@@ -127,7 +127,7 @@ export class ContactMergeService {
 
   private async prepare({ source, target }: MergeRequest) {
     check(validId(source) && validId(target) && source !== target, "Проверьте номера сделок");
-    const { lead, contact, talk } = this.amo.client;
+    const { lead, contact } = this.amo.client;
     const pair = await lead.getLeads({
       filter: (f) => f.multi("id", [source, target]),
       with: ["contacts", "catalog_elements"],
@@ -160,20 +160,10 @@ export class ContactMergeService {
     );
     check(
       fresh._embedded.leads?.some((l) => l.id === source),
-      "Нет связи с чатом",
+      "Новый контакт больше не привязан к исходной сделке.",
     );
     this.checkOtherLinks(old);
-    const talks = await talk.getTalks({ filter: (f) => f.multi("contact_id", ids), limit: 250 });
-    const chats = talks?._embedded.talks;
-    check(
-      chats && !talks._links?.next && !chats.some((t) => t.contact_id === oldId),
-      "Проверьте беседы старого контакта",
-    );
-    const chat = chats.find(
-      (t) =>
-        t.contact_id === newId && t.entity_id === source && t.entity_type === "lead" && t.chat_id,
-    );
-    check(chat, "Беседа в исходной сделке не найдена");
+    const chat = await this.findChat(source, oldId, newId, fresh._embedded.leads.length);
     const customer = mergeContact(old, fresh);
     const revision = createHash("sha256")
       .update(
@@ -198,6 +188,48 @@ export class ContactMergeService {
       fresh,
       plan: { oldId, newId, tag, leadIds, customer, revision, channel: chat.origin },
     };
+  }
+
+  private async findChat(source: number, oldId: number, newId: number, leadCount: number) {
+    const { talk, contact } = this.amo.client;
+    const ids = [oldId, newId];
+    const page = await talk.getTalks({ filter: (f) => f.multi("contact_id", ids), limit: 250 });
+    const talks = page?._embedded.talks ?? [];
+    check(
+      !page?._links?.next,
+      "Не удалось проверить все беседы контактов. Объединение остановлено.",
+    );
+    check(
+      !talks.some((t) => Number(t.contact_id) === oldId),
+      "Проверьте беседы старого контакта. Автоматическое удаление недоступно.",
+    );
+    const own = talks.filter((t) => Number(t.contact_id) === newId && t.chat_id);
+    const match = own.find(
+      (t) => Number(t.entity_id) === source && ["lead", "leads"].includes(t.entity_type),
+    );
+    if (match) return match;
+
+    // A chat belongs to the contact even when a closed talk has no lead reference.
+    const response = await contact.getContactToChat({ contact_id: ids });
+    const links = response?._embedded.chats ?? [];
+    check(
+      !links.some((c) => Number(c.contact_id) === oldId),
+      "У старого контакта есть чат. Проверьте его перед объединением.",
+    );
+    const chats = links.filter((c) => Number(c.contact_id) === newId && c.chat_id);
+    const chat_id = chats[0]?.chat_id;
+    check(
+      leadCount === 1 &&
+        chats.length === 1 &&
+        own.every(
+          (t) =>
+            t.chat_id === chat_id &&
+            t.entity_type !== "customer" &&
+            (!t.entity_id || Number(t.entity_id) === source),
+        ),
+      `Не удалось подтвердить чат контакта №${newId} в сделке №${source}. Проверьте привязку чата и доступ интеграции к каналу.`,
+    );
+    return { chat_id, origin: own.find((t) => t.chat_id === chat_id)?.origin || "Чат" };
   }
 
   private checkOtherLinks(contact: Contact) {
