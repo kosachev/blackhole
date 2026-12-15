@@ -90,6 +90,47 @@ describe("contact merge", () => {
     expect(list.map((v) => v.id)).toEqual([20]);
   });
 
+  test("finds a tagged order at position 100 without fetching another page", async () => {
+    const { service, client, source } = setup();
+    const page = {
+      _links: { next: { href: "next" } },
+      _embedded: {
+        leads: [
+          ...Array.from({ length: 98 }, (_, i) => ({
+            ...source,
+            id: 30 + i,
+            _embedded: { ...source._embedded, tags: [] },
+          })),
+          source,
+          { ...source, id: 20 },
+        ],
+      },
+    };
+    client.lead.getLeads.mockResolvedValueOnce(page);
+    expect((await service.candidates(10)).map((item) => item.id)).toEqual([20]);
+    expect(client.lead.getLeads).toHaveBeenCalledTimes(1);
+    expect(client.lead.getLeads).toHaveBeenCalledWith({
+      limit: 100,
+      order: { param: "updated_at", type: "desc" },
+      with: ["contacts"],
+    });
+  });
+
+  test("skips contact lookup if the current lead is the only tagged lead", async () => {
+    const { service, client, source } = setup();
+    client.lead.getLeads.mockResolvedValueOnce({ _embedded: { leads: [source] } });
+    expect(await service.candidates(10)).toEqual([]);
+    expect(client.contact.getContacts).not.toHaveBeenCalled();
+  });
+
+  test("a direct ID still requires the order tag before preview", async () => {
+    const { preview, client, source } = setup();
+    const other = { ...source, id: 20, _embedded: { ...source._embedded, tags: [] } };
+    client.lead.getLeads.mockResolvedValueOnce({ _embedded: { leads: [source, other] } });
+    await expect(preview()).rejects.toThrow("теги обеих сделок");
+    expect(client.contact.updateContactById).not.toHaveBeenCalled();
+  });
+
   test("preview is read-only, preserves extra values, old name, zero and false", async () => {
     const { preview, client } = setup();
     const { customer } = await preview();

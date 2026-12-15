@@ -94,20 +94,20 @@ export class ContactMergeService {
       const { lead, contact } = this.amo.client;
       const tag = mergeTag(await lead.getLeadById(source));
       check(validId(tag), "У сделки из чата нет тега «Объединить»");
-      // The SDK passes through query parameters but does not type tag filters.
-      const params = { "filter[tags][]": tag, limit: 250 };
-      const page = await lead.getLeads({ ...params, with: ["contacts"] });
-      check(
-        !page?._links?.next && !page?._embedded.leads.some((l) => mergeTag(l) !== tag),
-        "Фильтр по тегу недоступен или найдено больше 250 сделок",
-      );
+      const limit = 100;
+      // Older orders can be tagged today. Filter the latest updates locally.
+      const page = await lead.getLeads({
+        limit,
+        order: { param: "updated_at", type: "desc" },
+        with: ["contacts"],
+      });
       const items = (page?._embedded.leads ?? []).filter(
         (l) => l.id !== source && mergeTag(l) === tag,
       );
       const main = (l: Lead) => l._embedded.contacts?.find((c) => c.is_main)?.id;
       const ids = [...new Set(items.map(main).filter(validId))];
       const contacts = ids.length
-        ? await contact.getContacts({ filter: (f) => f.multi("id", ids), limit: 250 })
+        ? await contact.getContacts({ filter: (f) => f.multi("id", ids), limit })
         : null;
       return items.map((item) => {
         const customer = contacts?._embedded.contacts.find((c) => c.id === main(item));

@@ -153,13 +153,20 @@ export class ContactMerge extends Plugin {
     let items: Candidate[];
     const showList = () => {
       root.empty();
-      if (!items.length) {
-        root.text("Других сделок с тегом «Объединить» нет.");
-        return;
-      }
+      root.append(
+        $("<p>").text(
+          items.length
+            ? "Заказы с тегом «Объединить» среди 100 последних изменённых сделок."
+            : "Среди 100 последних изменённых сделок нет других заказов с тегом «Объединить».",
+        ),
+      );
       const search = $(
-        '<input class="form-control" placeholder="Имя, телефон или № заказа">',
+        '<input class="form-control" placeholder="Имя, телефон или ID сделки amoCRM">',
       ).appendTo(root);
+      const direct = $('<button class="btn btn-default" type="button">')
+        .hide()
+        .appendTo(root);
+      root.append($("<small>").text("Если заказа нет в списке, введите полный ID сделки amoCRM."));
       const list = $("<div>").css({ maxHeight: "45vh", overflow: "auto" }).appendTo(root);
       for (const item of items) {
         const date = new Date(item.date * 1000).toLocaleDateString("ru-RU");
@@ -171,11 +178,18 @@ export class ContactMerge extends Plugin {
           .appendTo(list);
       }
       const clean = (s: string) => s.toLowerCase().replace(/[\s()+-]/g, "");
-      search.on("input", () =>
+      search.on("input", () => {
+        const query = String(search.val()).trim().replace(/^[№#]\s*/, "");
         list.children().each((_, el) => {
-          $(el).toggle(clean(el.textContent).includes(clean(String(search.val()))));
-        }),
-      );
+          $(el).toggle(clean(el.textContent).includes(clean(query)));
+        });
+        const id = Number(query);
+        direct.hide().off("click");
+        if (/^[1-9]\d*$/.test(query) && Number.isSafeInteger(id) && id !== source &&
+            !items.some((item) => item.id === id)) {
+          direct.text(`Проверить сделку №${id}`).show().on("click", () => run(() => preview(id)));
+        }
+      });
     };
     void run(async () => {
       items = await request(`?source=${source}`);
