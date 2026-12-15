@@ -1,3 +1,4 @@
+import { ContactMergeService, type MergeRequest, type MergeResult } from "./contact-merge.service";
 import type { NodeResponse } from "@nestjs/platform-node";
 import { Readable } from "node:stream";
 import { Body, Controller, Post, Get, Query, Res, UseFilters } from "@nestjs/common";
@@ -32,6 +33,7 @@ export class WebController {
     private readonly pvz_picker: PVZPickerService,
     private readonly permit_service: PermitService,
     private readonly address_sanitizer: AddressSanitizerService,
+    private readonly merge: ContactMergeService,
     private readonly clone_lead: CloneLeadService,
     private readonly first_lead_interaction: FirstLeadInteractionService,
     private readonly payment_cancel: PaymentCancelService,
@@ -85,6 +87,26 @@ export class WebController {
   @Post("address_sanitizer")
   async addressSanitizer(@Body() data: RequestAddressSanitizer) {
     return this.address_sanitizer.handler(data);
+  }
+
+  @Get("contact_merge")
+  mergeCandidates(@Query("source") source: string) {
+    return this.merge.candidates(+source);
+  }
+
+  @Post("contact_merge/preview")
+  mergePreview(@Body() data: MergeRequest) {
+    return this.merge.preview(data);
+  }
+
+  @Post("contact_merge")
+  mergeContacts(@Body() data: MergeRequest) {
+    return this.merge.execute(data);
+  }
+
+  @Post("contact_merge/result")
+  mergeResult(@Body() data: MergeResult) {
+    return this.merge.report(data);
   }
 
   @Post("clone_lead")

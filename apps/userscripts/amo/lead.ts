@@ -1,3 +1,4 @@
+import { ContactMerge } from "./contact-merge";
 import { AMO } from "../../../src/amo/amo.constants";
 import { Plugin } from "./plugin";
 import { CdekPickup } from "./cdek-pickup";
@@ -34,6 +35,7 @@ export class Lead {
     this.registerPlugin(new Permit(lead_id));
     this.registerPlugin(new AddressSanitizer(lead_id));
     this.registerPlugin(new CloneLead(lead_id));
+    this.registerPlugin(new ContactMerge(lead_id));
     this.registerPlugin(new FirstLeadInteraction(lead_id));
     this.registerPlugin(new PaymentCancel(lead_id));
     this.registerPlugin(new Receipt(lead_id));

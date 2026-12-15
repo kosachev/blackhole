@@ -9,6 +9,7 @@ export class LoggerMiddleware implements NestMiddleware {
     // skip HEAD method cause it userscipt check for updates
     // skip logging online checker
     if (
+      /^\/web\/contact_merge(?:\/|$)/i.test(req.path) ||
       (req.method === "HEAD" && req.originalUrl.startsWith("/public")) ||
       req.headers["user-agent"] === "online-check-gerda-bot"
     ) {
