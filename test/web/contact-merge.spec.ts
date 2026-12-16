@@ -67,7 +67,9 @@ function setup() {
           : { ...old, _embedded: { tags, leads: unlinked ? [] : old._embedded.leads } },
       ),
     },
-    talk: { getTalks: mock(async () => ({ _embedded: { talks } })) },
+    talk: {
+      getTalks: mock(async (_params: { filter: (f: object) => void }) => ({ _embedded: { talks } })),
+    },
     link: {
       addLinksByEntityType: mock(async () => {
         linked = true;
@@ -169,13 +171,34 @@ describe("contact merge", () => {
     expect(logger.log).toHaveBeenCalledTimes(1);
   });
 
-  test("rejects stale previews and existing conversations before any writes", async () => {
-    const { old, preview, service, client, talks } = setup();
+  test("rejects stale previews before any writes", async () => {
+    const { old, preview, service, client } = setup();
     const { revision } = await preview();
     old.name = "Другое ФИО";
     await expect(service.execute({ ...pair, revision })).rejects.toThrow("изменились");
-    talks.push({ ...talks[0], contact_id: 2 });
-    await expect(preview()).rejects.toThrow("беседы");
+    expect(client.contact.updateContactById).not.toHaveBeenCalled();
+  });
+
+  test("queries only the new contact and ignores old talks during preview and execution", async () => {
+    const { client, talks, execute } = setup();
+    const single = mock((_key: string, _id: number) => {});
+    client.talk.getTalks.mockImplementation(async ({ filter }) => {
+      filter({ single });
+      return { _embedded: { talks } };
+    });
+    talks.push({ ...talks[0], contact_id: 2, chat_id: "old", entity_id: 30 });
+    expect(await execute()).toMatchObject({ oldId: 2, newId: 1 });
+    expect(single.mock.calls).toEqual([["contact_id", 1], ["contact_id", 1]]);
+    expect(client.contact.getContactToChat).not.toHaveBeenCalled();
+  });
+
+  test("old talks alone cannot confirm a chat for the new contact", async () => {
+    const { client, talks, preview } = setup();
+    talks[0].contact_id = 2;
+    client.contact.getContactToChat.mockResolvedValueOnce({
+      _embedded: { chats: [{ contact_id: 2, chat_id: "old" }] },
+    });
+    await expect(preview()).rejects.toThrow("подтвердить чат");
     expect(client.contact.updateContactById).not.toHaveBeenCalled();
   });
 
@@ -195,7 +218,7 @@ describe("contact merge", () => {
     const { preview, client, talks } = setup();
     Object.assign(talks[0], { status: "closed", entity_type: null, entity_id: null });
     expect((await preview()).channel).toBe("telegram");
-    expect(client.contact.getContactToChat).toHaveBeenCalledWith({ contact_id: [2, 1] });
+    expect(client.contact.getContactToChat).toHaveBeenCalledWith({ contact_id: [1] });
     expect(client.contact.updateContactById).not.toHaveBeenCalled();
   });
 
@@ -210,7 +233,7 @@ describe("contact merge", () => {
     expect(client.contact.updateContactById).not.toHaveBeenCalled();
   });
 
-  test("blocks missing chat evidence and links belonging to the old contact", async () => {
+  test("requires a new contact chat and ignores unrelated links", async () => {
     const { preview, client, talks } = setup();
     talks.length = 0;
     client.contact.getContactToChat.mockResolvedValueOnce({ _embedded: { chats: [] } });
@@ -223,7 +246,7 @@ describe("contact merge", () => {
         ],
       },
     });
-    await expect(preview()).rejects.toThrow("старого контакта");
+    expect((await preview()).newId).toBe(1);
     expect(client.contact.updateContactById).not.toHaveBeenCalled();
   });
 

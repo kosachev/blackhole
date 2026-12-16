@@ -163,7 +163,7 @@ export class ContactMergeService {
       "Новый контакт больше не привязан к исходной сделке.",
     );
     this.checkOtherLinks(old);
-    const chat = await this.findChat(source, oldId, newId, fresh._embedded.leads.length);
+    const chat = await this.findChat(source, newId, fresh._embedded.leads.length);
     const customer = mergeContact(old, fresh);
     const revision = createHash("sha256")
       .update(
@@ -190,18 +190,13 @@ export class ContactMergeService {
     };
   }
 
-  private async findChat(source: number, oldId: number, newId: number, leadCount: number) {
+  private async findChat(source: number, newId: number, leadCount: number) {
     const { talk, contact } = this.amo.client;
-    const ids = [oldId, newId];
-    const page = await talk.getTalks({ filter: (f) => f.multi("contact_id", ids), limit: 250 });
+    const page = await talk.getTalks({ filter: (f) => f.single("contact_id", newId), limit: 250 });
     const talks = page?._embedded.talks ?? [];
     check(
       !page?._links?.next,
-      "Не удалось проверить все беседы контактов. Объединение остановлено.",
-    );
-    check(
-      !talks.some((t) => Number(t.contact_id) === oldId),
-      "Проверьте беседы старого контакта. Автоматическое удаление недоступно.",
+      "Не удалось проверить все беседы нового контакта. Объединение остановлено.",
     );
     const own = talks.filter((t) => Number(t.contact_id) === newId && t.chat_id);
     const match = own.find(
@@ -210,12 +205,8 @@ export class ContactMergeService {
     if (match) return match;
 
     // A chat belongs to the contact even when a closed talk has no lead reference.
-    const response = await contact.getContactToChat({ contact_id: ids });
+    const response = await contact.getContactToChat({ contact_id: [newId] });
     const links = response?._embedded.chats ?? [];
-    check(
-      !links.some((c) => Number(c.contact_id) === oldId),
-      "У старого контакта есть чат. Проверьте его перед объединением.",
-    );
     const chats = links.filter((c) => Number(c.contact_id) === newId && c.chat_id);
     const chat_id = chats[0]?.chat_id;
     check(
