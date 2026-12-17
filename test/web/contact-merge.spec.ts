@@ -73,11 +73,11 @@ function setup() {
     },
   };
   const service = new ContactMergeService({ client, withErrors: (fn) => fn() } as any);
-  const logger = { log: mock(() => {}), error: mock(() => {}) };
+  const logger = { log: mock(() => {}), error: mock((_message: string) => {}) };
   Object.assign(service, { logger });
   const preview = () => service.preview(pair);
   const execute = async () => service.execute({ ...pair, revision: (await preview()).revision });
-  return { client, old, fresh, source, service, preview, execute, logger };
+  return { client, old, fresh, source, target, service, preview, execute, logger };
 }
 
 describe("contact merge", () => {
@@ -126,7 +126,7 @@ describe("contact merge", () => {
     const { preview, client, source } = setup();
     const other = { ...source, id: 20, _embedded: { ...source._embedded, tags: [] } };
     client.lead.getLeads.mockResolvedValueOnce({ _embedded: { leads: [source, other] } });
-    await expect(preview()).rejects.toThrow("теги обеих сделок");
+    await expect(preview()).rejects.toThrow("тег «Объединить» в заказ №20");
     expect(client.contact.updateContactById).not.toHaveBeenCalled();
   });
 
@@ -188,25 +188,71 @@ describe("contact merge", () => {
     expect(client.contact.updateContactById).not.toHaveBeenCalled();
   });
 
+  test("distinguishes a missing order, missing main contact and a shared contact", async () => {
+    const { client, preview, source, target } = setup();
+    client.lead.getLeads.mockResolvedValueOnce({ _embedded: { leads: [source] } });
+    await expect(preview()).rejects.toThrow("Заказ №20 не найден");
+    target._embedded.contacts = [];
+    await expect(preview()).rejects.toThrow("В заказе №20 нет основного контакта");
+    target._embedded.contacts = source._embedded.contacts;
+    await expect(preview()).rejects.toThrow("один и тот же основной контакт №1");
+    expect(client.contact.getContacts).not.toHaveBeenCalled();
+  });
+
+  test("reports all unsafe source details together before loading contacts", async () => {
+    const { source, client, preview, logger } = setup();
+    source.price = 500;
+    source._embedded.contacts.push({ id: 3, is_main: false });
+    Object.assign(source._embedded, { catalog_elements: [{ id: 4 }] });
+    await expect(preview()).rejects.toThrow(/сделку №10.*контактов — 2.*Бюджет.*товары.*— 1/s);
+    expect(client.contact.getContacts).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.error.mock.calls[0][0]).not.toMatch(/[\r\n]/);
+  });
+
+  test("lists each blocking relation on the order contact without extra requests", async () => {
+    const { old, client, preview } = setup();
+    Object.assign(old._embedded, {
+      companies: [{ id: 6 }],
+      customers: [{ id: 7 }, { id: 8 }],
+      catalog_elements: [{ id: 9 }],
+    });
+    Object.assign(old, { closest_task_at: 1700000000 });
+    await expect(preview()).rejects.toThrow(
+      /Контакт №2.*компаний — 1.*«Покупатель» — 2.*каталога — 1.*незавершённая задача/s,
+    );
+    expect(client.contact.getContacts).toHaveBeenCalledTimes(1);
+    expect(client.contact.updateContactById).not.toHaveBeenCalled();
+  });
+
+  test("identifies a task without suggesting unrelated links exist", async () => {
+    const { old, preview, logger } = setup();
+    Object.assign(old, { closest_task_at: 1700000000 });
+    await expect(preview()).rejects.toThrow("Есть незавершённая задача");
+    expect(logger.error.mock.calls[0][0]).not.toMatch(/компаний|каталога|Покупатель/);
+  });
+
   test("stops before writing if a task appeared on the old contact after preview", async () => {
     const { old, preview, client, service } = setup();
     const { revision } = await preview();
     Object.assign(old, { closest_task_at: 1700000000 });
-    await expect(service.execute({ ...pair, revision })).rejects.toThrow("задачи старого контакта");
+    await expect(service.execute({ ...pair, revision })).rejects.toThrow(
+      /Перенос не начат.*контакт №2.*незавершённая задача/is,
+    );
     expect(client.contact.updateContactById).not.toHaveBeenCalled();
   });
 
   test("does not detach if a single lead did not switch", async () => {
     const { client, execute } = setup();
     client.link.addLinksByEntityType.mockImplementation(async () => {});
-    await expect(execute()).rejects.toThrow("основной контакт");
+    await expect(execute()).rejects.toThrow("контакт №1 стал основным в сделке №20");
     expect(client.link.deleteLinksByEntityType).not.toHaveBeenCalled();
   });
 
   test("refuses deletion when a link remains", async () => {
     const { client, execute } = setup();
     client.link.deleteLinksByEntityType.mockImplementation(async () => {});
-    await expect(execute()).rejects.toThrow("Остались связи");
+    await expect(execute()).rejects.toThrow(/Контакт №2.*сделкой №20.*Удаление не запускали/s);
     expect(client.lead.updateLeadById).not.toHaveBeenCalled();
   });
 
@@ -237,7 +283,7 @@ describe("contact merge", () => {
   test("rejects orders in the source position", async () => {
     const { source, preview, client } = setup();
     source.price = 100;
-    await expect(preview()).rejects.toThrow("состав");
+    await expect(preview()).rejects.toThrow("Бюджет сделки не равен нулю");
     expect(client.contact.updateContactById).not.toHaveBeenCalled();
   });
 
@@ -254,6 +300,31 @@ describe("contact merge", () => {
     expect(logger.error).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(logger.error.mock.calls)).not.toContain("secret");
     expect(JSON.stringify(logger.error.mock.calls)).toContain("delete_leads");
+  });
+
+  test("gives a safe API error for permission failures after writes", async () => {
+    const { client, execute, logger } = setup();
+    client.link.deleteLinksByEntityType.mockRejectedValueOnce({
+      response: { status: 403, detail: "private" },
+    });
+    await expect(execute()).rejects.toThrow(
+      /открепить старый контакт.*проверки прав.*Удаление не запускали/s,
+    );
+    expect(client.lead.updateLeadById).not.toHaveBeenCalled();
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain("private");
+  });
+
+  test("identifies an unsaved field without disclosing its value", async () => {
+    const { old, execute, client, logger } = setup();
+    Object.assign(old.custom_fields_values[0], { field_name: "Телефон" });
+    const read = client.contact.getContactById.getMockImplementation();
+    client.contact.getContactById.mockImplementationOnce(async (id) => ({
+      ...(await read(id)),
+      custom_fields_values: [],
+    }));
+    await expect(execute()).rejects.toThrow(/контакте №1.*поля «Телефон»/);
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain("+7");
+    expect(client.link.addLinksByEntityType).not.toHaveBeenCalled();
   });
 
   test("API error logs once without raw body and releases lock", async () => {

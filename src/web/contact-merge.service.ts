@@ -22,6 +22,27 @@ function check(ok: unknown, reason: string): asserts ok {
   if (!ok) throw new ConflictException(reason);
 }
 
+function amoFailure(stage: string, status: number) {
+  const operation = {
+    list: "загрузить список заказов",
+    preview: "проверить сделки и контакты",
+    prepare: "повторно проверить сделки и контакты",
+    update: "сохранить и проверить данные нового контакта",
+    link: "назначить новый контакт основным во всех сделках",
+    unlink: "открепить старый контакт от всех сделок",
+    verify: "проверить старый контакт после переноса",
+    tag: "снять тег «Объединить» с заказа",
+  }[stage.split("_")[0]];
+  const reason = {
+    400: "amoCRM отклонила данные. Проверьте заполнение полей.",
+    401: "Нужно восстановить доступ интеграции к amoCRM. Обратитесь к администратору.",
+    403: "amoCRM запретила операцию. Обратитесь к администратору для проверки прав.",
+    404: "Запись не найдена в amoCRM. Проверьте, доступны ли обе сделки и контакты.",
+    429: "Превышен лимит запросов amoCRM. Подождите несколько минут.",
+  }[status];
+  return `Не удалось ${operation}. ${reason || "Ошибка связи с amoCRM или обработки ответа."}`;
+}
+
 function filledFields(contact: Contact) {
   return (contact.custom_fields_values ?? [])
     .map((field) => ({
@@ -33,7 +54,7 @@ function filledFields(contact: Contact) {
 
 export function mergeContact(old: Contact, fresh: Contact) {
   const name = old.name?.trim();
-  check(name, "У контакта заказа нет ФИО");
+  check(name, `У контакта №${old.id} не заполнено ФИО. Укажите его в карточке контакта заказа.`);
   const result = new Map(filledFields(fresh).map((field) => [field.field_id, field]));
   for (const field of filledFields(old)) {
     const code = field.field_code;
@@ -61,12 +82,15 @@ export function mergeContact(old: Contact, fresh: Contact) {
 }
 
 function verifyContact(actual: Contact, expected: ReturnType<typeof mergeContact>) {
-  check(actual?.name?.trim() === expected.name, "ФИО не сохранено");
   check(
-    expected.tags.every((t) => actual._embedded.tags?.some((a) => a.id === t.id)),
-    "Потерян тег",
+    actual.name?.trim() === expected.name,
+    `ФИО контакта №${actual.id} отличается от предпросмотра.`,
   );
+  const missingTag = expected.tags.find((t) => !actual._embedded.tags?.some((a) => a.id === t.id));
+  check(!missingTag, `В контакте №${actual.id} не сохранился тег №${missingTag?.id}.`);
   for (const field of expected.fields) {
+    const name = field.field_name?.replace(/\s+/g, " ").trim().slice(0, 80);
+    const label = name ? `«${name}»` : `№${field.field_id}`;
     const saved = actual.custom_fields_values?.find((f) => f.field_id === field.field_id);
     check(
       field.values.every((v) =>
@@ -76,7 +100,7 @@ function verifyContact(actual: Contact, expected: ReturnType<typeof mergeContact
             (!v.enum_id || a.enum_id === v.enum_id),
         ),
       ),
-      `Не сохранено поле ${field.field_id}`,
+      `В контакте №${actual.id} не все значения поля ${label} совпадают с предпросмотром.`,
     );
   }
 }
@@ -89,11 +113,13 @@ export class ContactMergeService {
   constructor(private readonly amo: AmoService) {}
 
   async candidates(source: number) {
-    check(validId(source), "Некорректная сделка");
+    check(validId(source), "Не удалось определить номер исходной сделки. Откройте её заново.");
     return this.run({ source, target: 0 }, "list", async () => {
       const { lead, contact } = this.amo.client;
-      const tag = mergeTag(await lead.getLeadById(source));
-      check(validId(tag), "У сделки из чата нет тега «Объединить»");
+      const from = await lead.getLeadById(source);
+      check(from, `Исходная сделка №${source} недоступна. Проверьте номер и права доступа.`);
+      const tag = mergeTag(from);
+      check(validId(tag), `Добавьте тег «Объединить» в исходную сделку №${source} и сохраните её.`);
       const limit = 100;
       // Older orders can be tagged today. Filter the latest updates locally.
       const page = await lead.getLeads({
@@ -126,7 +152,9 @@ export class ContactMergeService {
   }
 
   private async prepare({ source, target }: MergeRequest) {
-    check(validId(source) && validId(target) && source !== target, "Проверьте номера сделок");
+    check(validId(source), "Не удалось определить номер исходной сделки. Откройте её заново.");
+    check(validId(target), "Введите полный номер заказа в amoCRM.");
+    check(source !== target, `Вы выбрали саму исходную сделку №${source}. Выберите другой заказ.`);
     const { lead, contact } = this.amo.client;
     const pair = await lead.getLeads({
       filter: (f) => f.multi("id", [source, target]),
@@ -134,17 +162,38 @@ export class ContactMergeService {
     });
     const from = pair?._embedded.leads.find((l) => l.id === source);
     const to = pair?._embedded.leads.find((l) => l.id === target);
+    check(from, `Исходная сделка №${source} недоступна. Проверьте номер и права доступа.`);
+    check(to, `Заказ №${target} не найден или недоступен. Проверьте номер и права доступа.`);
     const tag = mergeTag(to);
-    check(validId(tag) && mergeTag(from) === tag, "Проверьте теги обеих сделок");
+    check(validId(tag), `Добавьте тег «Объединить» в заказ №${target} и сохраните его.`);
     check(
-      from._embedded.contacts?.length === 1 &&
-        !from.price &&
-        !from._embedded.catalog_elements?.length,
-      "Проверьте состав сделки из чата",
+      mergeTag(from) === tag,
+      `В исходной сделке №${source} нужен тот же тег «Объединить», что и в заказе №${target}.`,
+    );
+
+    const issues = [];
+    const count = from._embedded.contacts?.length ?? 0;
+    if (!count) issues.push("Нет контакта. Нужен один контакт с чатом.");
+    if (count > 1) issues.push(`Привязано контактов — ${count}. Должен быть только один.`);
+    if (from.price) issues.push("Бюджет сделки не равен нулю.");
+    if (from._embedded.catalog_elements?.length) {
+      issues.push(`Есть товары или элементы каталога — ${from._embedded.catalog_elements.length}.`);
+    }
+    check(
+      !issues.length,
+      `Исходную сделку №${source} нельзя удалить автоматически.\n• ${issues.join("\n• ")}\nПроверьте, что открыли сделку из чата. Если в ней есть данные заказа, объедините сделки вручную.`,
     );
     const newId = from._embedded.contacts.find((c) => c.is_main)?.id;
     const oldId = to._embedded.contacts?.find((c) => c.is_main)?.id;
-    check(validId(newId) && validId(oldId) && newId !== oldId, "Проверьте основные контакты");
+    check(validId(newId), `Назначьте основной контакт в исходной сделке №${source}.`);
+    check(
+      validId(oldId),
+      `В заказе №${target} нет основного контакта. Назначьте его и сохраните заказ.`,
+    );
+    check(
+      newId !== oldId,
+      `В обеих сделках уже один и тот же основной контакт №${newId}. Перенос не нужен.`,
+    );
     const ids = [oldId, newId];
     const contacts = await contact.getContacts({
       filter: (f) => f.multi("id", ids),
@@ -152,17 +201,32 @@ export class ContactMergeService {
     });
     const old = contacts?._embedded.contacts.find((c) => c.id === oldId);
     const fresh = contacts?._embedded.contacts.find((c) => c.id === newId);
-    check(old && fresh && !old.is_deleted && !fresh.is_deleted, "Контакт недоступен");
+    check(
+      old && !old.is_deleted,
+      `Контакт №${oldId} из заказа №${target} удалён или недоступен. Проверьте заказ.`,
+    );
+    check(
+      fresh && !fresh.is_deleted,
+      `Контакт №${newId} из исходной сделки №${source} удалён или недоступен. Проверьте сделку.`,
+    );
     const leadIds = old._embedded.leads?.map((l) => l.id).sort((a, b) => a - b);
     check(
-      leadIds?.includes(target) && leadIds.every(validId) && !leadIds.includes(source),
-      "Связи изменились",
+      leadIds?.includes(target),
+      `У контакта №${oldId} нет связи с заказом №${target}. Обновите карточку заказа.`,
+    );
+    check(
+      leadIds.every(validId),
+      `Не удалось определить номера всех сделок контакта №${oldId}. Обратитесь к администратору.`,
+    );
+    check(
+      !leadIds.includes(source),
+      `Контакт №${oldId} из заказа также связан с исходной сделкой №${source}. Проверьте обе карточки.`,
     );
     check(
       fresh._embedded.leads?.some((l) => l.id === source),
-      "Новый контакт больше не привязан к исходной сделке.",
+      `Контакт №${newId} больше не привязан к исходной сделке №${source}. Обновите карточку сделки.`,
     );
-    this.checkOtherLinks(old);
+    this.checkOtherLinks(old, newId);
     const customer = mergeContact(old, fresh);
     const revision = createHash("sha256")
       .update(
@@ -187,14 +251,20 @@ export class ContactMergeService {
     };
   }
 
-  private checkOtherLinks(contact: Contact) {
-    const links = contact._embedded;
-    check(
-      !links.companies?.length &&
-        !links.customers?.length &&
-        !links.catalog_elements?.length &&
-        !contact.closest_task_at,
-      "Есть другие связи или задачи старого контакта",
+  private checkOtherLinks(contact: Contact, newId: number) {
+    const { companies, customers, catalog_elements } = contact._embedded;
+    const issues = [];
+    if (companies?.length) issues.push(`Связанных компаний — ${companies.length}.`);
+    if (customers?.length) issues.push(`Карточек «Покупатель» — ${customers.length}.`);
+    if (catalog_elements?.length) issues.push(`Элементов каталога — ${catalog_elements.length}.`);
+    if (contact.closest_task_at) issues.push("Есть незавершённая задача.");
+    if (!issues.length) return;
+    const action =
+      contact.closest_task_at && issues.length === 1
+        ? `Откройте задачу в карточке контакта. Если она ещё актуальна, перенесите её на контакт №${newId}.`
+        : `Откройте карточку контакта и вручную перенесите нужные связи${contact.closest_task_at ? " и задачи" : ""} на контакт №${newId}.`;
+    throw new ConflictException(
+      `Контакт №${contact.id} нельзя удалить автоматически.\n• ${issues.join("\n• ")}\n${action}`,
     );
   }
 
@@ -203,14 +273,20 @@ export class ContactMergeService {
   }
 
   async execute(data: MergeRequest) {
-    check(!this.busy, "Уже выполняется объединение");
+    check(
+      !this.busy,
+      "Уже выполняется объединение. Дождитесь его завершения и заново выберите заказ.",
+    );
     this.busy = true;
     try {
       return await this.run(data, "prepare", async (log) => {
         const { old, plan } = await this.prepare(data);
         const { oldId, newId, tag, leadIds, customer, revision } = plan;
         log.details = `old_contact_id: ${oldId}, new_contact_id: ${newId}, leads: ${leadIds.length}`;
-        check(revision === data.revision, "Данные изменились, откройте предпросмотр заново");
+        check(
+          revision === data.revision,
+          "После предпросмотра данные сделок или контактов изменились. Заново выберите заказ и проверьте данные.",
+        );
         const { contact, link, lead } = this.amo.client;
         log.stage = "update";
         const { name, first_name, last_name, tags, fields } = customer;
@@ -221,9 +297,12 @@ export class ContactMergeService {
           _embedded: { tags: tags.map(({ id }) => ({ id })) },
           custom_fields_values: fields.map(({ field_id, values }) => ({ field_id, values })),
         });
-        check(updated?.id === newId, "Контакт не обновлён");
+        check(updated?.id === newId, `amoCRM не подтвердила обновление контакта №${newId}.`);
         const savedContact = await contact.getContactById(newId);
-        check(savedContact?.id === newId, "Не подтверждён ID нового контакта");
+        check(
+          savedContact?.id === newId,
+          `Не удалось проверить сохранённые данные контакта №${newId}.`,
+        );
         verifyContact(savedContact, customer);
 
         // Verify all batches before unlinking even one old contact.
@@ -244,14 +323,16 @@ export class ContactMergeService {
             with: ["contacts"],
             limit: 50,
           });
-          check(
-            batch.every((id) =>
-              saved?._embedded.leads.some(
+          const failed = batch.find(
+            (id) =>
+              !saved?._embedded.leads.some(
                 (l) =>
                   l.id === id && l._embedded.contacts?.some((c) => c.id === newId && c.is_main),
               ),
-            ),
-            "Не подтверждён основной контакт",
+          );
+          check(
+            !failed,
+            `Не удалось подтвердить, что контакт №${newId} стал основным в сделке №${failed}. Старый контакт №${oldId} не открепляли.`,
           );
         }
         for (let i = 0; i < leadIds.length; i += 50) {
@@ -269,22 +350,30 @@ export class ContactMergeService {
         const remaining = await contact.getContactById(oldId, {
           with: ["leads", "customers", "catalog_elements"],
         });
+        const leads = remaining?._embedded.leads;
         check(
-          remaining?.id === oldId && remaining._embedded.leads?.length === 0,
-          "Остались связи со сделками",
+          remaining?.id === oldId && Array.isArray(leads),
+          `Не удалось проверить оставшиеся сделки контакта №${oldId}.`,
         );
-        this.checkOtherLinks(remaining);
+        check(
+          !leads.length,
+          `Контакт №${oldId} всё ещё связан со сделкой №${leads[0]?.id}. Осталось связей со сделками — ${leads.length}.`,
+        );
+        this.checkOtherLinks(remaining, newId);
         check(
           remaining.first_name === old.first_name &&
             remaining.last_name === old.last_name &&
             remaining.name === old.name &&
             JSON.stringify(filledFields(remaining)) === JSON.stringify(filledFields(old)) &&
             JSON.stringify(remaining._embedded.tags) === JSON.stringify(old._embedded.tags),
-          "Старый контакт изменился во время переноса",
+          `Во время переноса изменились ФИО, поля или теги контакта №${oldId}. Сравните его с контактом №${newId}.`,
         );
         log.stage = "tag";
         const result = await lead.updateLeadById(data.target, { tags_to_delete: [{ id: tag }] });
-        check(result?.id === data.target, "Тег не снят");
+        check(
+          result?.id === data.target,
+          `Не удалось подтвердить снятие тега «Объединить» с заказа №${data.target}.`,
+        );
         return { source: data.source, target: data.target, oldId, newId, revision };
       });
     } finally {
@@ -326,15 +415,20 @@ export class ContactMergeService {
     try {
       return await this.amo.withErrors(() => fn(log));
     } catch (error) {
-      const reason = error instanceof ConflictException ? error.message : "Ошибка amoCRM";
       const status =
-        Number(error.response?.status) || Number(/^(\d{3}) /.exec(error.message)?.[1]) || 0;
+        Number(error?.response?.status) || Number(/^(\d{3}) /.exec(error?.message)?.[1]) || 0;
+      const reason =
+        error instanceof ConflictException ? error.message : amoFailure(log.stage, status);
       const code =
-        error.response?.["validation-errors"]?.[0]?.errors?.[0]?.code ?? error.constructor?.name;
+        error?.response?.["validation-errors"]?.[0]?.errors?.[0]?.code ?? error?.constructor?.name;
       this.logger.error(
-        `USERSCRIPT_CONTACT_MERGE_ERROR, ${ids}, ${log.details ? log.details + ", " : ""}stage: ${log.stage}, status: ${status}, error: ${reason}, code: ${/^[\w.-]{1,60}$/.test(code ?? "") ? code : "-"}`,
+        `USERSCRIPT_CONTACT_MERGE_ERROR, ${ids}, ${log.details ? log.details + ", " : ""}stage: ${log.stage}, status: ${status}, error: ${reason.replace(/\s+/g, " ")}, code: ${/^[\w.-]{1,60}$/.test(code ?? "") ? code : "-"}`,
       );
-      throw new ConflictException(reason);
+      if (stage !== "prepare") throw new ConflictException(reason);
+      if (log.stage === "prepare") throw new ConflictException(`Перенос не начат. ${reason}`);
+      throw new ConflictException(
+        `${reason}\nУдаление не запускали. Часть изменений могла сохраниться. Проверьте заказ №${data.target} и контакты перед повторной попыткой.`,
+      );
     }
   }
 }

@@ -174,7 +174,7 @@ export class Modal {
       .userscript-modal .modal-stack > .modal-footer { margin-top: 0; }
 
       .userscript-modal .modal-note { border-radius: 10px; background: #fff6e5; color: #784718; padding: 13px 15px; }
-      .userscript-modal .modal-error { background: #fff2ef; color: #942f22; overflow-wrap: anywhere; }
+      .userscript-modal .modal-error { background: #fff2ef; color: #942f22; overflow-wrap: anywhere; white-space: pre-line; }
       .userscript-modal .modal-error b { display: block; margin-bottom: 4px; }
       .userscript-modal .modal-retry { color: inherit; background: transparent; padding: 0; border: 0; text-decoration: underline; margin-top: 8px; font-size: 14px; }
       .userscript-modal .modal-empty { text-align: center; padding: 16px 0; }

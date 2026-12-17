@@ -63,16 +63,32 @@ export class ContactMerge extends Plugin {
     };
     let active = false;
     let transferring = false;
+    let orderId = 0;
     const request = async (path: string, data?: object) => {
+      const noConfirmation =
+        path === ""
+          ? " Перенос мог выполниться частично. Удаление не запускали. Проверьте обе сделки перед повторной попыткой."
+          : "";
       const response = await fetch(`${BACKEND_BASE_URL}/web/contact_merge${path}`, {
         method: data ? "POST" : "GET",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
         cache: "no-store",
         redirect: "error",
+      }).catch(() => {
+        throw new Error(
+          "Нет связи с сервером объединения. Проверьте подключение к сети." + noConfirmation,
+        );
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message || "Не удалось выполнить объединение");
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result) {
+        const message =
+          response.status === 409 && typeof result?.message === "string" && result.message;
+        throw new Error(
+          message ||
+            `Сервер объединения не вернул ожидаемый ответ (HTTP ${response.status}).${noConfirmation}`,
+        );
+      }
       return result;
     };
     const run = async (fn: () => Promise<void>) => {
@@ -86,8 +102,16 @@ export class ContactMerge extends Plugin {
         if (!root[0].isConnected) return;
         if (transferring) heading("Проверьте результат", `Исходная сделка №${source}`);
         const alert = $('<div class="modal-note modal-error" role="alert">').append(
-          $("<b>").text(transferring ? "Объединение не подтверждено" : "Объединение не начато"),
-          $("<div>").text(error instanceof Error ? error.message : "Ошибка amoCRM"),
+          $("<b>").text(
+            transferring
+              ? `Заказ №${orderId}`
+              : orderId
+                ? `Объединение с заказом №${orderId} не начато`
+                : "Не удалось загрузить заказы",
+          ),
+          $("<div>").text(
+            error instanceof Error ? error.message : "Не удалось получить ответ от amoCRM.",
+          ),
         );
         root.find(".modal-heading").after(alert);
         if (!transferring) {
@@ -114,7 +138,7 @@ export class ContactMerge extends Plugin {
         !root[0].isConnected ||
         Number(location.pathname.split("/")[3]) !== source
       )
-        throw new Error("Откройте исходную сделку");
+        throw new Error(`Откройте исходную сделку №${source} и заново выберите заказ.`);
       this.modal.el.find(".modal-backdrop, .modal-body__close").off("click");
       this.modal.el.find(".modal-body__close").hide();
       transferring = true;
@@ -130,7 +154,9 @@ export class ContactMerge extends Plugin {
         source === target ||
         !root[0].isConnected
       ) {
-        throw new Error("Проверьте результат переноса. Удаление не запущено.");
+        throw new Error(
+          "Ответ сервера не совпал с предпросмотром. Удаление не запускали. Проверьте обе сделки и контакты.",
+        );
       }
       const report = async (stage: string, reason?: string) => {
         await request("/result", {
@@ -155,11 +181,20 @@ export class ContactMerge extends Plugin {
         await report(stage, reason).catch(() =>
           console.error("USERSCRIPT_CONTACT_MERGE_ERROR", source, target, stage),
         );
-        const entity =
+        const details =
+          {
+            http_401: "Обновите страницу и проверьте вход в amoCRM.",
+            http_403: "Попросите администратора проверить права на удаление.",
+            rejected: "amoCRM вернула ошибку при удалении.",
+            no_job: "amoCRM не вернула номер задания на удаление.",
+            unconfirmed: "amoCRM не подтвердила завершение удаления.",
+            network: "Не удалось получить ответ от amoCRM.",
+          }[reason] || `Ошибка amoCRM (HTTP ${reason.slice(5)}).`;
+        const state =
           stage === "contacts"
-            ? `контакта №${plan.oldId}. Исходную сделку не удаляли`
-            : `сделки №${source}`;
-        throw new Error(`Данные перенесены в заказ №${target}. Проверьте удаление ${entity}.`);
+            ? `Проверьте, удалён ли старый контакт №${plan.oldId}. Удаление исходной сделки №${source} не запускали.`
+            : `Старый контакт №${plan.oldId} удалён. Проверьте, удалена ли исходная сделка №${source}.`;
+        throw new Error(`Данные перенесены. ${details}\n${state}\nНе повторяйте объединение.`);
       }
       await report("done").catch(() =>
         console.error("USERSCRIPT_CONTACT_MERGE_REPORT_ERROR", source, target),
@@ -167,6 +202,7 @@ export class ContactMerge extends Plugin {
       if (!this.disposed) window.location.href = `/leads/detail/${target}`;
     };
     const preview = async (target: number) => {
+      orderId = target;
       const plan: Preview = await request("/preview", { source, target });
       const { customer, leadIds, newId, oldId } = plan;
       heading("Проверьте контакт", `Шаг 2 из 2 · Заказ №${target}`);
@@ -208,6 +244,7 @@ export class ContactMerge extends Plugin {
     let items: Candidate[];
     const start = () => heading("Выберите заказ", `Шаг 1 из 2 · Исходная сделка №${source}`);
     const showList = () => {
+      orderId = 0;
       start();
       const box = $(`<div class="modal-search">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
