@@ -21,28 +21,6 @@ export class ContactMerge extends Plugin {
 
   style() {
     return `
-      #modalContactMerge .modal-scroller { display: flex; padding: 16px; box-sizing: border-box; }
-      #modalContactMerge .modal-body {
-        position: relative; inset: auto !important; margin: auto !important; max-width: 100%;
-        box-sizing: border-box; padding: 24px; border-radius: 16px; border: 0;
-        box-shadow: 0 16px 64px #162b4840; background: white;
-      }
-      #modalContactMerge .close-button { right: 20px; top: 20px; color: #78889a; font: 22px/1 Arial; }
-      #modalInnerContactMerge {
-        color: #1d3145; font: 14px/1.45 "PT Sans", Arial, sans-serif; text-align: left;
-        display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr);
-        --muted: #566d80; --line: #dce5ed; --blue: #1566ba;
-      }
-      #modalInnerContactMerge button { cursor: pointer; font-family: inherit; }
-      #modalInnerContactMerge button:focus-visible { outline: 2px solid #227bce; outline-offset: -2px; }
-      #modalInnerContactMerge .cm-heading { display: flex; align-items: center; gap: 12px; padding-right: 22px; }
-      #modalInnerContactMerge .cm-symbol { background: #eaf4ff; color: var(--blue); border-radius: 12px; padding: 10px; }
-      #modalInnerContactMerge .cm-title { font-weight: 700; font-size: 21px; line-height: 1.25; }
-      #modalInnerContactMerge .cm-muted { color: var(--muted); font-size: 13px; }
-      #modalInnerContactMerge .cm-search { position: relative; }
-      #modalInnerContactMerge .cm-search svg { position: absolute; left: 13px; top: 12px; color: var(--muted); }
-      #modalInnerContactMerge input { padding: 11px 12px 11px 40px; font-size: 15px; border-color: var(--line); border-radius: 9px; }
-      #modalInnerContactMerge input:focus { border-color: #438edb; }
       #modalInnerContactMerge .cm-list { max-height: 38vh; overflow-y: auto; display: grid; gap: 8px; }
       #modalInnerContactMerge .cm-item {
         display: grid; grid-template-columns: minmax(0,1fr) auto 8px; align-items: center; gap: 14px;
@@ -55,20 +33,8 @@ export class ContactMerge extends Plugin {
       #modalInnerContactMerge .cm-person { padding: 16px; background: #f4f8fc; border-radius: 10px; overflow-wrap: anywhere; }
       #modalInnerContactMerge .cm-fields { max-height: 30vh; overflow: auto; margin-top: 10px; }
       #modalInnerContactMerge .cm-field { display: grid; grid-template-columns: 35% 1fr; gap: 12px; border-top: 1px solid var(--line); padding: 7px 0; }
-      #modalInnerContactMerge .cm-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
-      #modalInnerContactMerge .btn { border-radius: 8px; padding: 10px 16px; }
-      #modalInnerContactMerge .btn-primary { background: var(--blue); }
-      #modalInnerContactMerge .btn-primary:hover { background: #0c5199; }
-      #modalInnerContactMerge .btn-default { background: #edf2f7; color: #314860; }
-      #modalInnerContactMerge .cm-note { border-radius: 10px; background: #fff6e5; color: #784718; padding: 13px 15px; }
-      #modalInnerContactMerge .cm-error { background: #fff2ef; color: #942f22; overflow-wrap: anywhere; }
-      #modalInnerContactMerge .cm-error b { display: block; margin-bottom: 4px; }
-      #modalInnerContactMerge .cm-retry { color: inherit; background: transparent; padding: 0; border: 0; text-decoration: underline; margin-top: 8px; font-size: 14px; }
-      #modalInnerContactMerge .cm-empty { text-align: center; padding: 16px 0; }
       @media (max-width: 480px) {
-        #modalContactMerge .modal-body { padding: 16px; }
         #modalInnerContactMerge .cm-item { padding: 10px; gap: 8px; }
-        #modalInnerContactMerge .cm-title { font-size: 18px; }
       }
     `;
   }
@@ -82,19 +48,18 @@ export class ContactMerge extends Plugin {
   private open() {
     if (this.modal.el.length || this.disposed) return;
     this.modal.create("");
-    this.modal.el.find(".close-button").text("×").attr("aria-label", "Закрыть");
-    const root = this.modal.inner;
+    const root = this.modal.inner.addClass("modal-stack");
     const source = this.lead_id;
     const heading = (title: string, subtitle: string) => {
       root.empty().append(`
-        <div class="cm-heading">
-          <svg class="cm-symbol" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <div class="modal-heading">
+          <svg class="modal-symbol" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <path d="M10 13a5 5 0 0 0 7.5.5l4-4a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-4 4a5 5 0 0 0 7 7L12 19"/>
           </svg>
-          <div><div class="cm-title"></div><div class="cm-muted"></div></div>
+          <div><div class="modal-title"></div><div class="modal-muted"></div></div>
         </div>`);
-      root.find(".cm-title").text(title);
-      root.find(".cm-muted").text(subtitle);
+      root.find(".modal-title").text(title);
+      root.find(".modal-muted").text(subtitle);
     };
     let active = false;
     let transferring = false;
@@ -113,25 +78,25 @@ export class ContactMerge extends Plugin {
     const run = async (fn: () => Promise<void>) => {
       if (active || this.disposed) return;
       active = true;
-      root.find(".cm-error").remove();
+      root.find(".modal-error").remove();
       this.modal.loading = true;
       try {
         await fn();
       } catch (error) {
         if (!root[0].isConnected) return;
-        if (transferring) heading("Проверьте результат", `Сделка из чата №${source}`);
-        const alert = $('<div class="cm-note cm-error" role="alert">').append(
+        if (transferring) heading("Проверьте результат", `Исходная сделка №${source}`);
+        const alert = $('<div class="modal-note modal-error" role="alert">').append(
           $("<b>").text(transferring ? "Объединение не подтверждено" : "Объединение не начато"),
           $("<div>").text(error instanceof Error ? error.message : "Ошибка amoCRM"),
         );
-        root.find(".cm-heading").after(alert);
+        root.find(".modal-heading").after(alert);
         if (!transferring) {
           alert.append(
-            $('<button class="cm-retry">Повторить проверку</button>').on("click", () => run(fn)),
+            $('<button class="modal-retry">Повторить проверку</button>').on("click", () => run(fn)),
           );
         } else {
           root.append(
-            $('<div class="cm-actions">').append(
+            $('<div class="modal-footer">').append(
               $('<button class="btn btn-default">Закрыть</button>').on("click", () =>
                 this.modal.close(),
               ),
@@ -192,7 +157,7 @@ export class ContactMerge extends Plugin {
         );
         const entity =
           stage === "contacts"
-            ? `контакта №${plan.oldId}. Сделку из чата не удаляли`
+            ? `контакта №${plan.oldId}. Исходную сделку не удаляли`
             : `сделки №${source}`;
         throw new Error(`Данные перенесены в заказ №${target}. Проверьте удаление ${entity}.`);
       }
@@ -203,21 +168,20 @@ export class ContactMerge extends Plugin {
     };
     const preview = async (target: number) => {
       const plan: Preview = await request("/preview", { source, target });
-      const { customer, leadIds, newId, oldId, channel } = plan;
-      const messenger = /^telegram$/i.test(channel) ? "Telegram" : channel || "Чат";
+      const { customer, leadIds, newId, oldId } = plan;
       heading("Проверьте контакт", `Шаг 2 из 2 · Заказ №${target}`);
       const info = $('<div class="cm-person">').appendTo(root);
       info.append(
         $("<b>").text(customer.name),
-        $('<div class="cm-muted">').text(
-          `${messenger} · Контакт №${newId} станет основным · Сделок: ${leadIds.length}`,
+        $('<div class="modal-muted">').text(
+          `Контакт №${newId} станет основным · Сделок:\u00a0${leadIds.length}`,
         ),
       );
       const fields = $('<div class="cm-fields">').appendTo(info);
       const row = (label: string, value: string) => {
         fields.append(
           $('<div class="cm-field">').append(
-            $('<span class="cm-muted">').text(label),
+            $('<span class="modal-muted">').text(label),
             $("<span>").text(value),
           ),
         );
@@ -230,10 +194,10 @@ export class ContactMerge extends Plugin {
       }
       if (customer.tags.length) row("Теги", customer.tags.map((t) => t.name).join(", "));
       root.append(
-        $('<div class="cm-note">').text(
-          `После переноса удалим старый контакт №${oldId} и сделку из чата №${source}. История сообщений может остаться в удалённой сделке.`,
+        $('<div class="modal-note">').text(
+          `Убедитесь, что у контакта №${newId} есть нужный чат. После переноса удалим старый контакт №${oldId} и сделку №${source}. История сообщений может остаться в удалённой сделке.`,
         ),
-        $('<div class="cm-actions">').append(
+        $('<div class="modal-footer">').append(
           $('<button class="btn btn-default">Назад</button>').on("click", showList),
           $('<button class="btn btn-primary">Объединить и удалить</button>').on("click", () =>
             run(() => execute(target, plan)),
@@ -242,19 +206,19 @@ export class ContactMerge extends Plugin {
       );
     };
     let items: Candidate[];
-    const start = () => heading("Выберите заказ", `Шаг 1 из 2 · Сделка из чата №${source}`);
+    const start = () => heading("Выберите заказ", `Шаг 1 из 2 · Исходная сделка №${source}`);
     const showList = () => {
       start();
-      const box = $(`<div class="cm-search">
+      const box = $(`<div class="modal-search">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
         <input class="form-control" type="search" aria-label="Поиск заказа" placeholder="Имя, телефон или ID сделки">
       </div>`).appendTo(root);
       const search = box.find("input");
       const list = $('<div class="cm-list">').appendTo(root);
       const direct = $('<button class="btn btn-default" type="button">').hide().appendTo(root);
-      const empty = $('<div class="cm-empty cm-muted">').appendTo(root);
+      const empty = $('<div class="modal-empty modal-muted">').appendTo(root);
       root.append(
-        $('<div class="cm-muted">').text(
+        $('<div class="modal-muted">').text(
           "В списке заказы с тегом «Объединить» из 100 последних изменённых сделок. Для другого заказа введите полный ID сделки.",
         ),
       );
@@ -265,11 +229,11 @@ export class ContactMerge extends Plugin {
           .append(
             $("<div>").append(
               $("<b>").text(item.name),
-              $('<span class="cm-muted">').text(item.phone || "Телефон не указан"),
+              $('<span class="modal-muted">').text(item.phone || "Телефон не указан"),
             ),
             $('<div style="text-align:right">').append(
               $("<b>").text(price),
-              $('<span class="cm-muted">').text(`№${item.id} · ${date}`),
+              $('<span class="modal-muted">').text(`№${item.id} · ${date}`),
             ),
           )
           .on("click", () => run(() => preview(item.id)))

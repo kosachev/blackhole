@@ -34,9 +34,6 @@ function setup() {
       { field_id: 4, values: [{ value: "keep" }] },
     ],
   };
-  const talks = [
-    { contact_id: 1, entity_id: 10, entity_type: "lead", chat_id: "chat", origin: "telegram" },
-  ];
   const source = lead(10, 1);
   const target = lead(20, 2);
   let linked = false;
@@ -53,9 +50,7 @@ function setup() {
       updateLeadById: mock(async () => ({ id: 20 })),
     },
     contact: {
-      getContactToChat: mock(async () => ({
-        _embedded: { chats: [{ contact_id: 1, chat_id: "chat" }] },
-      })),
+      getContactToChat: mock(),
       getContacts: mock(async () => ({ _embedded: { contacts: [fresh, old] } })),
       updateContactById: mock(async (id: number, values: object) => {
         saved = { id, ...values };
@@ -67,9 +62,7 @@ function setup() {
           : { ...old, _embedded: { tags, leads: unlinked ? [] : old._embedded.leads } },
       ),
     },
-    talk: {
-      getTalks: mock(async (_params: { filter: (f: object) => void }) => ({ _embedded: { talks } })),
-    },
+    talk: { getTalks: mock() },
     link: {
       addLinksByEntityType: mock(async () => {
         linked = true;
@@ -84,7 +77,7 @@ function setup() {
   Object.assign(service, { logger });
   const preview = () => service.preview(pair);
   const execute = async () => service.execute({ ...pair, revision: (await preview()).revision });
-  return { client, old, source, talks, service, preview, execute, logger };
+  return { client, old, fresh, source, service, preview, execute, logger };
 }
 
 describe("contact merge", () => {
@@ -179,91 +172,27 @@ describe("contact merge", () => {
     expect(client.contact.updateContactById).not.toHaveBeenCalled();
   });
 
-  test("queries only the new contact and ignores old talks during preview and execution", async () => {
-    const { client, talks, execute } = setup();
-    const single = mock((_key: string, _id: number) => {});
-    client.talk.getTalks.mockImplementation(async ({ filter }) => {
-      filter({ single });
-      return { _embedded: { talks } };
-    });
-    talks.push({ ...talks[0], contact_id: 2, chat_id: "old", entity_id: 30 });
-    expect(await execute()).toMatchObject({ oldId: 2, newId: 1 });
-    expect(single.mock.calls).toEqual([["contact_id", 1], ["contact_id", 1]]);
+  test("preview and execution do not query talks or chats", async () => {
+    const { client, preview, service } = setup();
+    const plan = await preview();
+    expect(plan).not.toHaveProperty("channel");
+    await service.execute({ ...pair, revision: plan.revision });
+    expect(client.talk.getTalks).not.toHaveBeenCalled();
     expect(client.contact.getContactToChat).not.toHaveBeenCalled();
   });
 
-  test("old talks alone cannot confirm a chat for the new contact", async () => {
-    const { client, talks, preview } = setup();
-    talks[0].contact_id = 2;
-    client.contact.getContactToChat.mockResolvedValueOnce({
-      _embedded: { chats: [{ contact_id: 2, chat_id: "old" }] },
-    });
-    await expect(preview()).rejects.toThrow("подтвердить чат");
+  test("still requires the retained contact to be linked to the source", async () => {
+    const { fresh, preview, client } = setup();
+    fresh._embedded.leads = [{ id: 99 }];
+    await expect(preview()).rejects.toThrow("не привязан к исходной сделке");
     expect(client.contact.updateContactById).not.toHaveBeenCalled();
   });
 
-  test("matches closed talks with serialized IDs without extra requests", async () => {
-    const { preview, client, talks } = setup();
-    Object.assign(talks[0], {
-      status: "closed",
-      entity_type: "leads",
-      contact_id: "1",
-      entity_id: "10",
-    });
-    expect((await preview()).channel).toBe("telegram");
-    expect(client.contact.getContactToChat).not.toHaveBeenCalled();
-  });
-
-  test("checks the direct chat link when a closed talk lost its deal reference", async () => {
-    const { preview, client, talks } = setup();
-    Object.assign(talks[0], { status: "closed", entity_type: null, entity_id: null });
-    expect((await preview()).channel).toBe("telegram");
-    expect(client.contact.getContactToChat).toHaveBeenCalledWith({ contact_id: [1] });
-    expect(client.contact.updateContactById).not.toHaveBeenCalled();
-  });
-
-  test("accepts a verified contact chat without a talk and refuses a changed chat on execute", async () => {
-    const { preview, client, service, talks } = setup();
-    talks.length = 0;
+  test("stops before writing if a task appeared on the old contact after preview", async () => {
+    const { old, preview, client, service } = setup();
     const { revision } = await preview();
-    client.contact.getContactToChat.mockResolvedValueOnce({
-      _embedded: { chats: [{ contact_id: 1, chat_id: "other" }] },
-    });
-    await expect(service.execute({ ...pair, revision })).rejects.toThrow("изменились");
-    expect(client.contact.updateContactById).not.toHaveBeenCalled();
-  });
-
-  test("requires a new contact chat and ignores unrelated links", async () => {
-    const { preview, client, talks } = setup();
-    talks.length = 0;
-    client.contact.getContactToChat.mockResolvedValueOnce({ _embedded: { chats: [] } });
-    await expect(preview()).rejects.toThrow("подтвердить чат");
-    client.contact.getContactToChat.mockResolvedValueOnce({
-      _embedded: {
-        chats: [
-          { contact_id: 2, chat_id: "old" },
-          { contact_id: 1, chat_id: "chat" },
-        ],
-      },
-    });
-    expect((await preview()).newId).toBe(1);
-    expect(client.contact.updateContactById).not.toHaveBeenCalled();
-  });
-
-  test("does not infer the chat from a different deal or multiple channels", async () => {
-    const { preview, client, talks } = setup();
-    talks[0].entity_id = 99;
-    await expect(preview()).rejects.toThrow("подтвердить чат");
-    talks.length = 0;
-    client.contact.getContactToChat.mockResolvedValueOnce({
-      _embedded: {
-        chats: [
-          { contact_id: 1, chat_id: "one" },
-          { contact_id: 1, chat_id: "two" },
-        ],
-      },
-    });
-    await expect(preview()).rejects.toThrow("подтвердить чат");
+    Object.assign(old, { closest_task_at: 1700000000 });
+    await expect(service.execute({ ...pair, revision })).rejects.toThrow("задачи старого контакта");
     expect(client.contact.updateContactById).not.toHaveBeenCalled();
   });
 

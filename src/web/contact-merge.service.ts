@@ -163,7 +163,6 @@ export class ContactMergeService {
       "Новый контакт больше не привязан к исходной сделке.",
     );
     this.checkOtherLinks(old);
-    const chat = await this.findChat(source, newId, fresh._embedded.leads.length);
     const customer = mergeContact(old, fresh);
     const revision = createHash("sha256")
       .update(
@@ -178,49 +177,14 @@ export class ContactMergeService {
           fresh.updated_at,
           leadIds,
           customer,
-          chat.chat_id,
           tag,
         ]),
       )
       .digest("hex");
     return {
       old,
-      fresh,
-      plan: { oldId, newId, tag, leadIds, customer, revision, channel: chat.origin },
+      plan: { oldId, newId, tag, leadIds, customer, revision },
     };
-  }
-
-  private async findChat(source: number, newId: number, leadCount: number) {
-    const { talk, contact } = this.amo.client;
-    const page = await talk.getTalks({ filter: (f) => f.single("contact_id", newId), limit: 250 });
-    const talks = page?._embedded.talks ?? [];
-    check(
-      !page?._links?.next,
-      "Не удалось проверить все беседы нового контакта. Объединение остановлено.",
-    );
-    const own = talks.filter((t) => Number(t.contact_id) === newId && t.chat_id);
-    const match = own.find(
-      (t) => Number(t.entity_id) === source && ["lead", "leads"].includes(t.entity_type),
-    );
-    if (match) return match;
-
-    // A chat belongs to the contact even when a closed talk has no lead reference.
-    const response = await contact.getContactToChat({ contact_id: [newId] });
-    const links = response?._embedded.chats ?? [];
-    const chats = links.filter((c) => Number(c.contact_id) === newId && c.chat_id);
-    const chat_id = chats[0]?.chat_id;
-    check(
-      leadCount === 1 &&
-        chats.length === 1 &&
-        own.every(
-          (t) =>
-            t.chat_id === chat_id &&
-            t.entity_type !== "customer" &&
-            (!t.entity_id || Number(t.entity_id) === source),
-        ),
-      `Не удалось подтвердить чат контакта №${newId} в сделке №${source}. Проверьте привязку чата и доступ интеграции к каналу.`,
-    );
-    return { chat_id, origin: own.find((t) => t.chat_id === chat_id)?.origin || "Чат" };
   }
 
   private checkOtherLinks(contact: Contact) {
