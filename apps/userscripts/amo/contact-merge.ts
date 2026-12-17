@@ -64,6 +64,9 @@ export class ContactMerge extends Plugin {
     let active = false;
     let transferring = false;
     let orderId = 0;
+    let keepBoth = false;
+    let deleting = false;
+    let previous: { oldId: number; newId: number } | undefined;
     const request = async (path: string, data?: object) => {
       const noConfirmation =
         path === ""
@@ -106,7 +109,7 @@ export class ContactMerge extends Plugin {
             transferring
               ? `Заказ №${orderId}`
               : orderId
-                ? `Объединение с заказом №${orderId} не начато`
+                ? `Перенос в заказ №${orderId} не начат`
                 : "Не удалось загрузить заказы",
           ),
           $("<div>").text(
@@ -114,16 +117,23 @@ export class ContactMerge extends Plugin {
           ),
         );
         root.find(".modal-heading").after(alert);
+        const actions = $('<div class="modal-footer">').appendTo(alert);
         if (!transferring) {
-          alert.append(
+          actions.append(
             $('<button class="modal-retry">Повторить проверку</button>').on("click", () => run(fn)),
           );
         } else {
-          root.append(
-            $('<div class="modal-footer">').append(
-              $('<button class="btn btn-default">Закрыть</button>').on("click", () =>
-                this.modal.close(),
-              ),
+          actions.append(
+            $('<button class="btn btn-default">Закрыть</button>').on("click", () =>
+              this.modal.close(),
+            ),
+          );
+        }
+        if (orderId && !keepBoth && !deleting) {
+          const target = orderId;
+          actions.append(
+            $('<button class="btn btn-primary">Добавить без удаления</button>').on("click", () =>
+              run(() => preview(target, true)),
             ),
           );
         }
@@ -139,12 +149,20 @@ export class ContactMerge extends Plugin {
         Number(location.pathname.split("/")[3]) !== source
       )
         throw new Error(`Откройте исходную сделку №${source} и заново выберите заказ.`);
-      this.modal.el.find(".modal-backdrop, .modal-body__close").off("click");
+      this.modal.el.find(".modal-backdrop").off("click");
       this.modal.el.find(".modal-body__close").hide();
       transferring = true;
       heading("Переносим данные", "Не закрывайте страницу до завершения операции.");
-      const result: Transfer = await request("", { source, target, revision: plan.revision });
+      previous = { oldId: plan.oldId, newId: plan.newId };
+      const result: Transfer = await request("", {
+        source,
+        target,
+        revision: plan.revision,
+        keepBoth: plan.keepBoth,
+        previous: plan.keepBoth ? previous : undefined,
+      });
       if (
+        result.keepBoth !== plan.keepBoth ||
         result.source !== source ||
         result.target !== target ||
         result.revision !== plan.revision ||
@@ -158,6 +176,11 @@ export class ContactMerge extends Plugin {
           "Ответ сервера не совпал с предпросмотром. Удаление не запускали. Проверьте обе сделки и контакты.",
         );
       }
+      if (plan.keepBoth) {
+        if (!this.disposed) window.location.href = `/leads/detail/${target}`;
+        return;
+      }
+      deleting = true;
       const report = async (stage: string, reason?: string) => {
         await request("/result", {
           source,
@@ -201,11 +224,24 @@ export class ContactMerge extends Plugin {
       );
       if (!this.disposed) window.location.href = `/leads/detail/${target}`;
     };
-    const preview = async (target: number) => {
+    const preview = async (target: number, preserve = false) => {
+      if (transferring) {
+        transferring = false;
+        this.modal.el.find(".modal-body__close").show();
+        this.modal.el.find(".modal-backdrop").on("click", () => this.modal.close());
+        start();
+      }
       orderId = target;
-      const plan: Preview = await request("/preview", { source, target });
+      keepBoth = preserve;
+      if (!preserve) previous = undefined;
+      const plan: Preview = await request("/preview", { source, target, keepBoth, previous });
+      if (plan.keepBoth !== keepBoth)
+        throw new Error("Сервер не подтвердил способ переноса. Обновите страницу.");
       const { customer, leadIds, newId, oldId } = plan;
-      heading("Проверьте контакт", `Шаг 2 из 2 · Заказ №${target}`);
+      heading(
+        keepBoth ? "Сохранить оба контакта" : "Проверьте контакт",
+        `Шаг 2 из 2 · Заказ №${target}`,
+      );
       const info = $('<div class="cm-person">').appendTo(root);
       info.append(
         $("<b>").text(customer.name),
@@ -231,13 +267,15 @@ export class ContactMerge extends Plugin {
       if (customer.tags.length) row("Теги", customer.tags.map((t) => t.name).join(", "));
       root.append(
         $('<div class="modal-note">').text(
-          `Убедитесь, что у контакта №${newId} есть нужный чат. После переноса удалим старый контакт №${oldId} и сделку №${source}. История сообщений может остаться в удалённой сделке.`,
+          keepBoth
+            ? `Проверьте чат у контакта №${newId}. Заполним его данными контакта №${oldId} и сделаем основным только в заказе №${target}. Оба контакта останутся в заказе. Сохраним исходную сделку №${source} и теги «Объединить».`
+            : `Убедитесь, что у контакта №${newId} есть нужный чат. После переноса удалим старый контакт №${oldId} и сделку №${source}. История сообщений может остаться в удалённой сделке.`,
         ),
         $('<div class="modal-footer">').append(
           $('<button class="btn btn-default">Назад</button>').on("click", showList),
-          $('<button class="btn btn-primary">Объединить и удалить</button>').on("click", () =>
-            run(() => execute(target, plan)),
-          ),
+          $('<button class="btn btn-primary">')
+            .text(keepBoth ? "Сохранить оба контакта" : "Объединить и удалить")
+            .on("click", () => run(() => execute(target, plan))),
         ),
       );
     };
@@ -245,6 +283,8 @@ export class ContactMerge extends Plugin {
     const start = () => heading("Выберите заказ", `Шаг 1 из 2 · Исходная сделка №${source}`);
     const showList = () => {
       orderId = 0;
+      keepBoth = false;
+      previous = undefined;
       start();
       const box = $(`<div class="modal-search">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>

@@ -145,6 +145,80 @@ describe("contact merge", () => {
     expect(client.contact.updateContactById).not.toHaveBeenCalled();
   });
 
+  test("keeps the order contact, buyer, source and other orders when copying", async () => {
+    const { old, source, target, client, service, logger } = setup();
+    Object.assign(old._embedded, { customers: [{ id: 8 }] });
+    await expect(service.preview(pair)).rejects.toThrow("Покупатель");
+    source.price = 100;
+    Object.assign(source._embedded, { catalog_elements: [{ id: 9 }] });
+    const data = { ...pair, keepBoth: true };
+    const plan = await service.preview(data);
+    expect(plan.leadIds).toEqual([20]);
+    expect(plan.customer.name).toBe(old.name);
+    expect(client.contact.updateContactById).not.toHaveBeenCalled();
+    client.link.addLinksByEntityType.mockImplementation(async () => {
+      target._embedded.contacts = [
+        { id: 1, is_main: true },
+        { id: 2, is_main: false },
+      ];
+    });
+    const result = await service.execute({ ...data, revision: plan.revision });
+    expect(result).toMatchObject({ keepBoth: true, oldId: 2, newId: 1 });
+    expect(client.contact.updateContactById).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        name: old.name,
+        custom_fields_values: expect.arrayContaining([
+          expect.objectContaining({
+            field_id: 1,
+            values: expect.arrayContaining([old.custom_fields_values[0].values[0]]),
+          }),
+        ]),
+      }),
+    );
+    expect(client.link.addLinksByEntityType).toHaveBeenCalledWith("leads", [
+      { entity_id: 20, to_entity_type: "contacts", to_entity_id: 1, metadata: { is_main: true } },
+    ]);
+    expect(client.link.deleteLinksByEntityType).not.toHaveBeenCalled();
+    expect(client.lead.updateLeadById).not.toHaveBeenCalled();
+    expect(logger.log).toHaveBeenCalledTimes(1);
+  });
+
+  test("a keep-both preview cannot be used for a destructive merge or vice versa", async () => {
+    const { service, client } = setup();
+    for (const keepBoth of [true, false]) {
+      const { revision } = await service.preview({ ...pair, keepBoth });
+      await expect(service.execute({ ...pair, keepBoth: !keepBoth, revision })).rejects.toThrow(
+        "изменились",
+      );
+    }
+    expect(client.contact.updateContactById).not.toHaveBeenCalled();
+  });
+
+  test("requires verification of both contacts before reporting success", async () => {
+    const { service, logger, client } = setup();
+    const data = { ...pair, keepBoth: true };
+    const { revision } = await service.preview(data);
+    await expect(service.execute({ ...data, revision })).rejects.toThrow("контакт №2 остался");
+    expect(logger.log).not.toHaveBeenCalled();
+    expect(client.link.deleteLinksByEntityType).not.toHaveBeenCalled();
+  });
+
+  test("recovers after the main contact changed, only for the pair still linked to the order", async () => {
+    const { service, target, client } = setup();
+    const data = { ...pair, keepBoth: true, previous: { oldId: 2, newId: 1 } };
+    target._embedded.contacts = [
+      { id: 1, is_main: true },
+      { id: 2, is_main: false },
+    ];
+    const { revision } = await service.preview(data);
+    await service.execute({ ...data, revision });
+    expect(client.link.addLinksByEntityType).not.toHaveBeenCalled();
+    expect(client.link.deleteLinksByEntityType).not.toHaveBeenCalled();
+    target._embedded.contacts.pop();
+    await expect(service.preview(data)).rejects.toThrow("уже откреплён");
+  });
+
   test("batches links, verifies, removes tag and logs once", async () => {
     const { execute, client, logger, service } = setup();
     expect(await execute()).toMatchObject({ oldId: 2, newId: 1, ...pair });
