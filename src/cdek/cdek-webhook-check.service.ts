@@ -16,8 +16,8 @@ export class CdekWebhookCheckService implements OnModuleInit {
     private readonly telegram: TelegramService,
   ) {}
 
-  async onModuleInit() {
-    await this.checkCdekWebhooks();
+  onModuleInit() {
+    void this.checkCdekWebhooks();
   }
 
   // executes every hour
