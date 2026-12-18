@@ -1,3 +1,4 @@
+// TODO(phase-2): remove CdekPriceTable and cdek_price usage
 import type { Database } from "bun:sqlite";
 
 export class CdekPriceTable {

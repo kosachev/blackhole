@@ -20,6 +20,7 @@ export const createDbServiceMock = () => {
       getKpi: mock(() => []),
       addKpi: mock(() => ({ addedRows: 0 })),
     },
+    // TODO(phase-2): remove CdekPriceTable mock after legacy storage cleanup
     cdekPrice: {
       getCdekDelta: mock(() => undefined),
       setCdekDelta: mock(() => undefined),

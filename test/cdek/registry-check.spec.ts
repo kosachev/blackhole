@@ -1,7 +1,11 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { type INestApplication } from "@nestjs/common";
-import { CdekRegistryCheckService } from "../../src/cdek/cdek-registry-check.service";
+import {
+  CdekRegistryCheckService,
+  CDEK_PROCESSED_REGISTRIES_KEY,
+} from "../../src/cdek/cdek-registry-check.service";
+// TODO(phase-2): remove CdekPriceTable import
 import { CdekPriceTable } from "../../src/db/cdek-price.table";
 import { applyMigrations, DbService } from "../../src/db/db.service";
 import { KpiTable } from "../../src/db/kpi.table";
@@ -144,6 +148,17 @@ describe("CDEK CdekRegistryCheckService", () => {
       )
       .all();
   }
+
+  test("persists processed registries in kv and caps the list", async () => {
+    database.exec("DELETE FROM kv;");
+    await service.writeProccessRegistriesFile([1, 2, 3]);
+
+    expect(await service.readProccessRegistriesFile()).toEqual([1, 2, 3]);
+    expect(db.kv.getJson(CDEK_PROCESSED_REGISTRIES_KEY)).toEqual([1, 2, 3]);
+
+    await service.writeProccessRegistriesFile(Array.from({ length: 120 }, (_, index) => index));
+    expect(await service.readProccessRegistriesFile()).toHaveLength(100);
+  });
 
   test("marks a fully delivered direct order as delivered", async () => {
     db.sales.addLead({

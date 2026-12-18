@@ -1,3 +1,4 @@
+// TODO(phase-2): remove legacy CdekPriceTable tests
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { applyMigrations } from "../../src/db/db.service";

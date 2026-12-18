@@ -9,7 +9,7 @@ function service(max: string | undefined, dbDelta: number | undefined, sheetDelt
     } as unknown as ConfigService,
     undefined as never,
     undefined as never,
-    { cdekPrice: { getCdekDelta: () => dbDelta } } as never,
+    { kv: { get: () => (dbDelta === undefined ? null : String(dbDelta)) } } as never,
     { cdekPrice: { getCdekDelta: async () => sheetDelta } } as never,
   );
 }

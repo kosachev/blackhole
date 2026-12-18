@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger, type OnModuleInit } from "@nes
 import { ConfigService } from "@nestjs/config";
 import { AMO } from "../../amo/amo.constants";
 import { AmoService } from "../../amo/amo.service";
+import { getCdekDeltaFromKv } from "../../cdek/cdek-delta.types";
 import { CdekService } from "../../cdek/cdek.service";
 
 import { postCalculator } from "@shevernitskiy/post-calculator";
@@ -80,7 +81,7 @@ export class DeliveryPriceService implements OnModuleInit {
   @Cron("0 25 7 * * *")
   async fetchCdekPriceAddition(): Promise<void> {
     try {
-      let cdekPrice = this.db.cdekPrice.getCdekDelta();
+      let cdekPrice = getCdekDeltaFromKv(this.db.kv);
       let origin = "db";
 
       if (cdekPrice === undefined || !Number.isFinite(cdekPrice)) {
