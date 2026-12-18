@@ -39,6 +39,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     res.status(status).json({
       statusCode: status,
+      ...(/^\/web\/contact_merge(?:\/|$)/.test(req.path) && status === HttpStatus.CONFLICT
+        ? { message: exception.message } : {}),
       timestamp: new Date().toISOString(),
       path: req.url,
     });

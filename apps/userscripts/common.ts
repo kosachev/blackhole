@@ -69,15 +69,9 @@ export type Good = {
 };
 
 export async function leadGoods(lead_id: number): Promise<Good[]> {
-  const res = await fetch(
-    `https://gerda.amocrm.ru/ajax/leads/${lead_id}/catalog/${AMO.CATALOG.GOODS}/elements?before_id=0&before_created_at=0&limit=50&with=catalog_element`,
-    {
-      headers: {
-        Accept: "application/json, text/javascript, */*; q=0.01",
-        Referer: `https://gerda.amocrm.ru/leads/detail/${lead_id}?tab_id=${AMO.CATALOG.GOODS}`,
-        "X-Requested-With": "XMLHttpRequest",
-      },
-    },
+  const res = await amoAjax(
+    `leads/${lead_id}/catalog/${AMO.CATALOG.GOODS}/elements?before_id=0&before_created_at=0&limit=50&with=catalog_element`,
+    `${lead_id}?tab_id=${AMO.CATALOG.GOODS}`,
   );
 
   if (!res.ok) {
@@ -145,15 +139,60 @@ export async function setLeadPrice(
 }
 
 export async function setLeadFields(lead_id: number, form: FormData) {
-  return fetch(`https://gerda.amocrm.ru/ajax/leads/detail/`, {
-    method: "POST",
-    body: form,
+  return amoAjax("leads/detail/", lead_id, form);
+}
+
+function amoAjax(path: string, lead: number | string, body?: FormData | URLSearchParams) {
+  return fetch(`https://gerda.amocrm.ru/ajax/${path}`, {
+    method: body ? "POST" : "GET",
+    body,
     headers: {
       Accept: "application/json, text/javascript, */*; q=0.01",
-      Referer: `https://gerda.amocrm.ru/leads/detail/${lead_id}`,
+      Referer: `https://gerda.amocrm.ru/leads/detail/${lead}`,
       "X-Requested-With": "XMLHttpRequest",
     },
   });
+}
+
+// amoCRM list action, scoped to a single explicit ID. Never submit the current list filter.
+export async function deleteAmoEntity(source: number, entity: "contacts" | "leads", id: number) {
+  if (!Number.isSafeInteger(id) || id <= 0 || (entity === "leads" && id !== source)) {
+    throw new Error("Неверный ID записи");
+  }
+  const action = async (method: "set" | "status", params: URLSearchParams) => {
+    const url = `v1/multiactions/${method}`;
+    const res = method === "set" ? await amoAjax(url, source, params)
+      : await amoAjax(`${url}?${params}`, source);
+    if (!res.ok) throw new Error(`http_${res.status}`);
+    const json = await res.json();
+    const body = json?.response ?? json;
+    const result = body?.multiactions?.[method];
+    if (json?.error || body?.error || result?.data?.length !== 1 || Object.keys(result.errors ?? {}).length) {
+      throw new Error("rejected");
+    }
+    return result.data[0];
+  };
+
+  const prefix = "request[multiactions][add][0]";
+  const { job_id } = await action("set", new URLSearchParams({
+    [`${prefix}[entity_type]`]: entity === "contacts" ? "1" : "2",
+    [`${prefix}[multiaction_type]`]: "4",
+    [`${prefix}[data][data][ACTION]`]: "DELETE",
+    [`${prefix}[ids][]`]: String(id),
+  }));
+  if (!job_id) throw new Error("no_job");
+  for (let i = 0; i < 10; i++) {
+    if (i) await new Promise((resolve) => setTimeout(resolve, 3000));
+    const job = await action("status", new URLSearchParams({
+      "request[multiactions][status][0][job_id]": String(job_id),
+    }));
+    if (job.job_id != null && String(job.job_id) !== String(job_id)) break;
+    if (job.status === 1 || job.status === 2) continue;
+    if (job.status === 3 && Number(job.total) === 1 && Number(job.processed_count) === 1 &&
+        !Object.keys(job.errors ?? {}).length) return;
+    break;
+  }
+  throw new Error("unconfirmed");
 }
 
 export const BACKEND_BASE_URL = process.env.BACKEND_BASE;

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -9,6 +10,12 @@ import { Amo, ApiError, AuthError, HttpError, NoContentError } from "@shevernits
 export class AmoService {
   private readonly logger = new Logger(AmoService.name);
   private instance: Amo;
+  private readonly strict = new AsyncLocalStorage<boolean>();
+
+  // Normally the SDK swallows failures after on_error. A merge must distinguish them from 204.
+  withErrors<T>(action: () => Promise<T>): Promise<T> {
+    return this.strict.run(true, action);
+  }
 
   constructor(private readonly config: ConfigService) {
     const token = JSON.parse(
@@ -35,6 +42,8 @@ export class AmoService {
         on_error: (error) => {
           if (error instanceof NoContentError) {
             return;
+          } else if (this.strict.getStore()) {
+            throw error;
           } else if (error instanceof ApiError || error instanceof AuthError) {
             this.logger.error(
               `${error.message}\n${JSON.stringify(error.response, null, 2)}`,

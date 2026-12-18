@@ -1,3 +1,4 @@
+import { ContactMergeService } from "./contact-merge.service";
 import { DbUiAuthService } from "./db-ui-auth.service";
 import { DbUiAuthGuard } from "./db-ui-auth.guard";
 import { DbUiAuthController } from "./db-ui-auth.controller";
@@ -34,6 +35,7 @@ import { DbUiService } from "./db-ui.service";
     PermitService,
     AddressSanitizerService,
     CloneLeadService,
+    ContactMergeService,
     FirstLeadInteractionService,
     PaymentCancelService,
     SmsUserScriptService,
