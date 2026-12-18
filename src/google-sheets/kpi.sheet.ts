@@ -13,23 +13,21 @@ export type KpiEntry = Partial<{
 export type KpiAddResult = { addedRows: number };
 
 export class KpiSheet {
-  private static readonly columns: Record<keyof KpiEntry, number> = {
-    kpiReachedAt: 0,
-    leadCreatedAt: 1,
-    leadId: 2,
-    responsibleUser: 3,
-    statusUser: 4,
-    kpiType: 5,
-    price: 6,
-  } as const;
-
-  private readonly columnCount = Object.keys(KpiSheet.columns).length;
+  private static readonly columns: (keyof KpiEntry)[] = [
+    "kpiReachedAt",
+    "leadCreatedAt",
+    "leadId",
+    "responsibleUser",
+    "statusUser",
+    "kpiType",
+    "price",
+  ];
 
   constructor(private sheet: GoogleSpreadsheetWorksheet) {}
 
   async addKpi(kpi: KpiEntry[]): Promise<KpiAddResult> {
     const rows = await this.sheet.addRows(
-      kpi.map((kpi) => Object.values(kpi)),
+      kpi.map((entry) => KpiSheet.columns.map((column) => entry[column] ?? "")),
       { raw: true },
     );
 

@@ -9,19 +9,15 @@ export type SpendingsEntry = Partial<{
 export type SpendingsAddResult = { addedRows: number };
 
 export class SpendingsSheet {
-  private static readonly columns: Record<keyof SpendingsEntry, number> = {
-    date: 0,
-    description: 1,
-    amount: 2,
-  } as const;
-
-  private readonly columnCount = Object.keys(SpendingsSheet.columns).length;
+  private static readonly columns: (keyof SpendingsEntry)[] = ["date", "description", "amount"];
 
   constructor(private sheet: GoogleSpreadsheetWorksheet) {}
 
   async addSpendings(spendings: SpendingsEntry[]): Promise<SpendingsAddResult> {
     const rows = await this.sheet.addRows(
-      spendings.map((spending) => Object.values(spending)),
+      spendings.map((spending) =>
+        SpendingsSheet.columns.map((column) => spending[column] ?? ""),
+      ),
       { raw: true },
     );
 
