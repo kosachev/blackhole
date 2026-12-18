@@ -1,5 +1,5 @@
 import { Body, Controller, Header, HttpCode, Ip, Post, UseFilters } from "@nestjs/common";
-import { GlobalExceptionFilter } from "../utils/global-exception.filter";
+import { GlobalExceptionFilter } from "../../../utils/global-exception.filter";
 import { DbUiAuthService } from "./db-ui-auth.service";
 
 @Controller("web/db_ui")

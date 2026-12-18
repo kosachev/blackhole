@@ -1,12 +1,12 @@
 import { BadRequestException, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { AMO } from "../amo/amo.constants";
-import { AmoService } from "../amo/amo.service";
-import { CdekService } from "../cdek/cdek.service";
+import { AMO } from "../../amo/amo.constants";
+import { AmoService } from "../../amo/amo.service";
+import { CdekService } from "../../cdek/cdek.service";
 
 import { postCalculator } from "@shevernitskiy/post-calculator";
-import { DbService } from "../db/db.service";
-import { GoogleSheetsService } from "../google-sheets/google-sheets.service";
+import { DbService } from "../../db/db.service";
+import { GoogleSheetsService } from "../../google-sheets/google-sheets.service";
 import { Cron } from "@nestjs/schedule";
 
 export type RequestDeliveryPrice = {

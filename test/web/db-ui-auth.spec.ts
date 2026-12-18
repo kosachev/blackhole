@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ConfigService } from "@nestjs/config";
-import { DbUiAuthService } from "../../src/web/db-ui-auth.service";
+import { DbUiAuthService } from "../../src/web/db-ui/auth/db-ui-auth.service";
 
 const password = "test-only-password";
 const hash = await Bun.password.hash(password);

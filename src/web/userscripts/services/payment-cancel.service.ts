@@ -4,8 +4,8 @@ import {
   InternalServerErrorException,
   Logger,
 } from "@nestjs/common";
-import { AmoService } from "../amo/amo.service";
-import { TBankService } from "../tbank/tbank.service";
+import { AmoService } from "../../../amo/amo.service";
+import { TBankService } from "../../../tbank/tbank.service";
 
 export type RequestPaymentCancel = {
   leadId: number;

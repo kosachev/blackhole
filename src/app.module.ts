@@ -19,6 +19,7 @@ import { TildaModule } from "./tilda/tilda.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
 import { TBankModule } from "./tbank/tbank.module";
 import { SmsModule } from "./sms/sms.module";
+import { RealtimeModule } from "./web/realtime/realtime.module";
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { SmsModule } from "./sms/sms.module";
     YandexMetrikaModule,
     PDFModule,
     DbModule,
+    RealtimeModule,
     GoogleSheetsModule,
     WebModule,
     PostModule,

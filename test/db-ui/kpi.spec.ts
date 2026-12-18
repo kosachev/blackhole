@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   DEFAULT_SETTINGS, dateRange, filterRows, summarize, detailCsv, summaryCsv,
   csv, validSettings, applyDedupe, dedupeMode, type KpiRow, type KpiReportRow,
-} from "../../apps/db-ui/kpi";
+} from "../../apps/db-ui/features/kpi/kpi";
 
 const settings = structuredClone(DEFAULT_SETTINGS);
 const start = Date.parse("2026-09-28T00:00:00+03:00") / 1000;

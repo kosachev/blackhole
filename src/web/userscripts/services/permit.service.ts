@@ -1,5 +1,5 @@
 import { Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
-import { AmoService } from "../amo/amo.service";
+import { AmoService } from "../../../amo/amo.service";
 import { ConfigService } from "@nestjs/config";
 
 export type RequestPermitCustomer = {

@@ -1,26 +1,26 @@
-import { ContactMergeService, type MergeRequest, type MergeResult } from "./contact-merge.service";
+import { ContactMergeService, type MergeRequest, type MergeResult } from "./services/contact-merge.service";
 import type { NodeResponse } from "@nestjs/platform-node";
 import { Readable } from "node:stream";
 import { Body, Controller, Post, Get, Query, Res, UseFilters } from "@nestjs/common";
-import { type RequestPartialReturn, PartialReturnService } from "./partial-return.service";
-import { CdekPickupService, type RequestCdekPickup } from "./cdek-pickup.service";
-import { PrintPdfService } from "./print-pdf.service";
-import { DeliveryPriceService, type RequestDeliveryPrice } from "./delivery-price.service";
-import { GlobalExceptionFilter } from "../utils/global-exception.filter";
-import { PVZPickerService, type RequestPVZPicker } from "./pvz-picker.service";
+import { type RequestPartialReturn, PartialReturnService } from "./services/partial-return.service";
+import { CdekPickupService, type RequestCdekPickup } from "./services/cdek-pickup.service";
+import { PrintPdfService } from "./services/print-pdf.service";
+import { DeliveryPriceService, type RequestDeliveryPrice } from "../shared/delivery-price.service";
+import { GlobalExceptionFilter } from "../../utils/global-exception.filter";
+import { PVZPickerService, type RequestPVZPicker } from "./services/pvz-picker.service";
 import {
   PermitService,
   type RequestPermitAuto,
   type RequestPermitCustomer,
-} from "./permit.service";
-import { AddressSanitizerService, type RequestAddressSanitizer } from "./address-sanitizer.service";
-import { CloneLeadService, type RequestCloneLead } from "./clone-lead.service";
+} from "./services/permit.service";
+import { AddressSanitizerService, type RequestAddressSanitizer } from "./services/address-sanitizer.service";
+import { CloneLeadService, type RequestCloneLead } from "./services/clone-lead.service";
 import {
   FirstLeadInteractionService,
   type RequestFirstTimeInteraction,
-} from "./first-lead-interaction.service";
-import { PaymentCancelService, type RequestPaymentCancel } from "./payment-cancel.service";
-import { SmsUserScriptService, type RequestSms } from "./sms.service";
+} from "./services/first-lead-interaction.service";
+import { PaymentCancelService, type RequestPaymentCancel } from "./services/payment-cancel.service";
+import { SmsUserScriptService, type RequestSms } from "./services/sms.service";
 
 @Controller("web")
 @UseFilters(GlobalExceptionFilter)

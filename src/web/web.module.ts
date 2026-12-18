@@ -1,32 +1,34 @@
-import { ContactMergeService } from "./contact-merge.service";
-import { DbUiAuthService } from "./db-ui-auth.service";
-import { DbUiAuthGuard } from "./db-ui-auth.guard";
-import { DbUiAuthController } from "./db-ui-auth.controller";
 import { Module } from "@nestjs/common";
-import { WebController } from "./web.controller";
-import { StaticController } from "./static.controller";
-import { PartialReturnService } from "./partial-return.service";
-import { CdekPickupService } from "./cdek-pickup.service";
-import { PrintPdfService } from "./print-pdf.service";
-import { DeliveryPriceService } from "./delivery-price.service";
-import { PVZPickerService } from "./pvz-picker.service";
-import { PermitService } from "./permit.service";
-import { AddressSanitizerService } from "./address-sanitizer.service";
 import { ConfigModule } from "@nestjs/config";
-import { CloneLeadService } from "./clone-lead.service";
-import { FirstLeadInteractionService } from "./first-lead-interaction.service";
-import { PaymentCancelService } from "./payment-cancel.service";
-import { SmsUserScriptService } from "./sms.service";
-
-import { DbUiController } from "./db-ui.controller";
-import { DbUiService } from "./db-ui.service";
+import { RealtimeModule } from "./realtime/realtime.module";
+import { DbUiAuthController } from "./db-ui/auth/db-ui-auth.controller";
+import { DbUiAuthGuard } from "./db-ui/auth/db-ui-auth.guard";
+import { DbUiAuthService } from "./db-ui/auth/db-ui-auth.service";
+import { DbUiController } from "./db-ui/db-ui.controller";
+import { DbUiRealtimeService } from "./db-ui/db-ui-realtime.service";
+import { DbUiService } from "./db-ui/db-ui.service";
+import { DeliveryPriceService } from "./shared/delivery-price.service";
+import { StaticController } from "./static/static.controller";
+import { WebController } from "./userscripts/web.controller";
+import { AddressSanitizerService } from "./userscripts/services/address-sanitizer.service";
+import { CdekPickupService } from "./userscripts/services/cdek-pickup.service";
+import { CloneLeadService } from "./userscripts/services/clone-lead.service";
+import { ContactMergeService } from "./userscripts/services/contact-merge.service";
+import { FirstLeadInteractionService } from "./userscripts/services/first-lead-interaction.service";
+import { PartialReturnService } from "./userscripts/services/partial-return.service";
+import { PaymentCancelService } from "./userscripts/services/payment-cancel.service";
+import { PermitService } from "./userscripts/services/permit.service";
+import { PrintPdfService } from "./userscripts/services/print-pdf.service";
+import { PVZPickerService } from "./userscripts/services/pvz-picker.service";
+import { SmsUserScriptService } from "./userscripts/services/sms.service";
 
 @Module({
-  imports: [ConfigModule],
+  imports: [ConfigModule, RealtimeModule],
   providers: [
     DbUiAuthService,
     DbUiAuthGuard,
     DbUiService,
+    DbUiRealtimeService,
     PartialReturnService,
     CdekPickupService,
     PrintPdfService,

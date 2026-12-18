@@ -1,7 +1,7 @@
 import { Injectable, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { DbService } from "../db/db.service";
-import { CdekDeltaService, type CdekDeltaResult } from "../cdek/cdek-delta.service";
+import { DbService } from "../../db/db.service";
+import { CdekDeltaService, type CdekDeltaResult } from "../../cdek/cdek-delta.service";
 import {
   CDEK_HANGS_CRON_KEY,
   CDEK_HANGS_LAST_RUN_KEY,
@@ -10,8 +10,8 @@ import {
   nextCronRunAt,
   normalizeStoredSettings,
   validateCdekHangsSettings,
-} from "../cdek/cdek-stuck-check.types";
-import type { KpiRow } from "../db/kpi.table";
+} from "../../cdek/cdek-stuck-check.types";
+import type { KpiRow } from "../../db/kpi.table";
 
 export type KpiReportRow = KpiRow & { latest: boolean; duplicate: boolean };
 

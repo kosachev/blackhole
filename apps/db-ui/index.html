@@ -41,6 +41,7 @@
               <button id="tab-kpi-btn" type="button" class="tab-btn active">KPI менеджеров</button>
               <button id="tab-cdek-btn" type="button" class="tab-btn">Стоимость СДЭК</button>
               <button id="tab-hangs-btn" type="button" class="tab-btn">Зависания СДЭК</button>
+              <button id="tab-demo-btn" type="button" class="tab-btn">WebSocket</button>
             </nav>
             <span id="guest-info" class="badge badge-accent" hidden></span>
           </div>
@@ -538,6 +539,42 @@
                   <button id="hangs-cron-save" type="submit" class="btn-primary">Сохранить настройки крона</button>
                 </div>
               </form>
+            </section>
+          </div>
+        </section>
+
+        <section id="tab-demo" aria-label="WebSocket" hidden>
+          <div class="stack-lg">
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Демо WebSocket</h2>
+                  <p class="muted small">
+                    Сообщения сохраняются в памяти сервера и сразу транслируются всем открытым вкладкам.
+                  </p>
+                </div>
+                <span id="demo-status" class="badge badge-neutral" role="status" aria-live="polite"></span>
+              </div>
+              <form id="demo-form" class="demo-form">
+                <input
+                  id="demo-message"
+                  type="text"
+                  maxlength="500"
+                  placeholder="Текст сообщения"
+                  autocomplete="off"
+                  required
+                />
+                <button id="demo-send" type="submit" class="btn-primary">Отправить</button>
+              </form>
+            </section>
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Сообщения</h2>
+                  <p class="muted small">Приходят по WebSocket-событию и по ответу на запрос.</p>
+                </div>
+              </div>
+              <div id="demo-messages" class="demo-messages" aria-live="polite"></div>
             </section>
           </div>
         </section>

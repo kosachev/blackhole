@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ConfigService } from "@nestjs/config";
-import { DeliveryPriceService } from "../../src/web/delivery-price.service";
+import { DeliveryPriceService } from "../../src/web/shared/delivery-price.service";
 
 function service(max: string | undefined, dbDelta: number | undefined, sheetDelta: number | undefined) {
   return new DeliveryPriceService(

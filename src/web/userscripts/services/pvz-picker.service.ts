@@ -1,7 +1,7 @@
 import { Injectable, InternalServerErrorException } from "@nestjs/common";
-import { AMO } from "../amo/amo.constants";
-import { AmoService } from "../amo/amo.service";
-import { CdekService } from "../cdek/cdek.service";
+import { AMO } from "../../../amo/amo.constants";
+import { AmoService } from "../../../amo/amo.service";
+import { CdekService } from "../../../cdek/cdek.service";
 
 export type RequestPVZPicker = {
   lead_id: number;

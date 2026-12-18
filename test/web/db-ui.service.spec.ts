@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { ConfigService } from "@nestjs/config";
-import { DbUiAuthService } from "../../src/web/db-ui-auth.service";
-import { DbUiAuthGuard, type DbUiRequest } from "../../src/web/db-ui-auth.guard";
+import { DbUiAuthService } from "../../src/web/db-ui/auth/db-ui-auth.service";
+import { DbUiAuthGuard, type DbUiRequest } from "../../src/web/db-ui/auth/db-ui-auth.guard";
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { Test } from "@nestjs/testing";
@@ -12,9 +12,9 @@ import { SalesTable } from "../../src/db/sales.table";
 import { CdekPriceTable } from "../../src/db/cdek-price.table";
 import { CdekStuckCheckService } from "../../src/cdek/cdek-stuck-check.service";
 import migration from "../../src/db/migration.sql" with { type: "text" };
-import { DbUiService } from "../../src/web/db-ui.service";
-import { DbUiController } from "../../src/web/db-ui.controller";
-import { DeliveryPriceService } from "../../src/web/delivery-price.service";
+import { DbUiService } from "../../src/web/db-ui/db-ui.service";
+import { DbUiController } from "../../src/web/db-ui/db-ui.controller";
+import { DeliveryPriceService } from "../../src/web/shared/delivery-price.service";
 
 const asRequest = (scope: { admin: boolean; users: string[] | null }) =>
   ({ dbUiScope: scope }) as unknown as DbUiRequest;
