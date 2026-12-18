@@ -8,7 +8,7 @@ import { DbService } from "../../src/db/db.service";
 import { GoogleSheetsService } from "../../src/google-sheets/google-sheets.service";
 import { MailService } from "../../src/mail/mail.service";
 import { TelegramService } from "../../src/telegram/telegram.service";
-import { DeliveryPriceService } from "../../src/web/delivery-price.service";
+import { DeliveryPriceService } from "../../src/web/shared/delivery-price.service";
 import { YandexDiskService } from "../../src/yandex-disk/yandex-disk.service";
 import { createAmoServiceMock } from "../mocks/amo.mock";
 import { createCdekServiceMock } from "../mocks/cdek.mock";

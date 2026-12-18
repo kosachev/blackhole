@@ -3,7 +3,7 @@ import {
   validCdekDeltaResponse,
   defaultCdekRange,
   type CdekDeltaResponse,
-} from "../../apps/db-ui/cdek";
+} from "../../apps/db-ui/features/cdek/cdek";
 
 const metrics = {
   dealsCount: 1,

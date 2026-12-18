@@ -4,6 +4,7 @@ import { type INestApplication } from "@nestjs/common";
 import { AMO } from "../../src/amo/amo.constants";
 import { LeadHelper } from "../../src/amo/helpers/lead.helper";
 import { LeadStatusWebhook } from "../../src/amo/webhooks/lead-status.webhook";
+// TODO(phase-2): remove CdekPriceTable import
 import { CdekPriceTable } from "../../src/db/cdek-price.table";
 import { applyMigrations, DbService } from "../../src/db/db.service";
 import { KpiTable } from "../../src/db/kpi.table";

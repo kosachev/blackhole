@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import { ContactMergeService } from "../../src/web/contact-merge.service";
+import { ContactMergeService } from "../../src/web/userscripts/services/contact-merge.service";
 import { deleteAmoEntity } from "../../apps/userscripts/common";
 
 const pair = { source: 10, target: 20 };

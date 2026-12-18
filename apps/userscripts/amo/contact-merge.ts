@@ -1,4 +1,4 @@
-import type { ContactMergeService } from "../../../src/web/contact-merge.service";
+import type { ContactMergeService } from "../../../src/web/userscripts/services/contact-merge.service";
 import { BACKEND_BASE_URL, deleteAmoEntity } from "../common";
 import { Plugin } from "./plugin";
 import { Modal } from "./modal";

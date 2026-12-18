@@ -1,4 +1,5 @@
-import { type CdekDeltaResponse, defaultCdekRange, validCdekDeltaResponse } from "./cdek";
+import { type CdekDeltaResponse, defaultCdekRange, validCdekDeltaResponse } from "./features/cdek/cdek";
+import { initDemoTab } from "./features/demo/demo";
 import {
   AMO_STATUS_PRESETS,
   amoStatusLabel,
@@ -19,7 +20,7 @@ import {
   validHangsSettingsResponse,
   validHangsUiSettings,
   validHangsWatchlist,
-} from "./hangs";
+} from "./features/hangs/hangs";
 import {
   applyDedupe,
   dateTime,
@@ -38,7 +39,8 @@ import {
   summaryCsv,
   type SummaryRow,
   validSettings,
-} from "./kpi";
+} from "./features/kpi/kpi";
+import { RealtimeClient } from "./lib/realtime";
 
 const STORAGE_KEY = "gerda.db-ui.settings.v1";
 const HANGS_STORAGE_KEY = "gerda.db-ui.cdek-hangs.v1";
@@ -81,7 +83,7 @@ let hangsWatchlist: HangsWatchLead[] = [];
 let hangsSearch = "";
 let hangsSortKey: HangsSortKey = "duration";
 let hangsSortDir: 1 | -1 = -1;
-let activeTab: "kpi" | "cdek" | "hangs" = "kpi";
+let activeTab: "kpi" | "cdek" | "hangs" | "demo" = "kpi";
 let detailSearch = "";
 let detailStage = "";
 let detailManager = "";
@@ -89,6 +91,10 @@ let detailDupsOnly = false;
 let sortKey: SortKey | "" = "";
 let sortDir: 1 | -1 = -1;
 let resetTimer: number | undefined;
+
+const realtime = new RealtimeClient({
+  onAuthError: (message) => logout(message),
+});
 
 // Theme
 function setTheme(theme: "dark" | "light") {
@@ -330,15 +336,17 @@ function renderMgrCell(row: HTMLTableRowElement, value: string) {
 }
 
 // Tabs & CDEK
-function showTab(name: "kpi" | "cdek" | "hangs") {
+function showTab(name: "kpi" | "cdek" | "hangs" | "demo") {
   if (guestMode && name !== "kpi") return;
   activeTab = name;
   el("tab-kpi").hidden = name !== "kpi";
   el("tab-cdek").hidden = name !== "cdek";
   el("tab-hangs").hidden = name !== "hangs";
+  el("tab-demo").hidden = name !== "demo";
   btn("tab-kpi-btn").classList.toggle("active", name === "kpi");
   btn("tab-cdek-btn").classList.toggle("active", name === "cdek");
   btn("tab-hangs-btn").classList.toggle("active", name === "hangs");
+  btn("tab-demo-btn").classList.toggle("active", name === "demo");
   if (name === "cdek" && !cdekLoaded && !cdekLoading) {
     const range = defaultCdekRange();
     inp("cdek-from").value = range.from;
@@ -1446,6 +1454,8 @@ function applyGuestUi(on: boolean) {
   el("tab-cdek").hidden = on || activeTab !== "cdek";
   btn("tab-hangs-btn").hidden = on;
   el("tab-hangs").hidden = on || activeTab !== "hangs";
+  btn("tab-demo-btn").hidden = on;
+  el("tab-demo").hidden = on || activeTab !== "demo";
   btn("open-settings").hidden = on;
   el("manager-filter").hidden = on;
   el("guest-info").hidden = !on;
@@ -1454,6 +1464,7 @@ function applyGuestUi(on: boolean) {
 
 function logout(message = "", clearStorage = true) {
   session++;
+  realtime.disconnect();
   token = "";
   if (clearStorage && !guestMode) {
     try {
@@ -1499,6 +1510,7 @@ function logout(message = "", clearStorage = true) {
 
 async function load() {
   if (!token) return;
+  if (realtime.status === "idle") realtime.connect(token);
   const currentSession = session;
   el("login-panel").hidden = true;
   el("workspace").hidden = false;
@@ -1671,6 +1683,7 @@ btn("reload").addEventListener("click", () => void load());
 btn("tab-kpi-btn").addEventListener("click", () => showTab("kpi"));
 btn("tab-cdek-btn").addEventListener("click", () => showTab("cdek"));
 btn("tab-hangs-btn").addEventListener("click", () => showTab("hangs"));
+btn("tab-demo-btn").addEventListener("click", () => showTab("demo"));
 el("cdek-filters").addEventListener("submit", (e) => {
   e.preventDefault();
   syncCdekPresets();
@@ -1770,4 +1783,5 @@ window.addEventListener("storage", (e) => {
 
 if (guestMode) applyGuestUi(true);
 showSettings();
+initDemoTab(realtime, { toast });
 void load();

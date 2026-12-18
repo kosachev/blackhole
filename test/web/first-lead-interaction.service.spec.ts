@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from "bun:test";
 import { AMO } from "../../src/amo/amo.constants";
 import type { AmoService } from "../../src/amo/amo.service";
 import type { UtmService } from "../../src/analytics/utm.service";
-import { FirstLeadInteractionService } from "../../src/web/first-lead-interaction.service";
+import { FirstLeadInteractionService } from "../../src/web/userscripts/services/first-lead-interaction.service";
 
 describe("FirstLeadInteractionService", () => {
   for (const userId of [AMO.USER.MANAGER1, AMO.USER.MANAGER2, AMO.USER.MANAGER3, AMO.USER.ADMIN, 999]) {

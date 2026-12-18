@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "
 import { type INestApplication } from "@nestjs/common";
 import { LeadHelper } from "../../src/amo/helpers/lead.helper";
 import { AMO } from "../../src/amo/amo.constants";
+// TODO(phase-2): remove CdekPriceTable import
 import { CdekPriceTable } from "../../src/db/cdek-price.table";
 import { applyMigrations, DbService } from "../../src/db/db.service";
 import { KpiTable } from "../../src/db/kpi.table";

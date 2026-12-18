@@ -31,6 +31,7 @@ Build the client before starting or compiling the backend, as with userscripts.
 - Data: `GET /web/db_ui/cdek-hangs`
 - Settings: `GET /web/db_ui/cdek-hangs/settings`, `PUT /web/db_ui/cdek-hangs/settings`
 - Guest link: `POST /web/db_ui/guest`
+- Realtime: `WS /web/db_ui/ws`
 
 The page calls the API on the same origin. It does not use the userscripts'
 `--backend` setting or depend on amoCRM browser globals. The HTML/login form is public; the data API requires authentication.
@@ -148,11 +149,31 @@ KPI. Share it in a private channel only, and reissue it by changing
   cells and protection against spreadsheet formulas in text fields.- The UI loads a full snapshot on open or “Обновить данные”. This deliberately
   keeps the initial API simple; larger datasets may require paged retrieval later.
 
+## WebSocket demo
+
+The `WebSocket` tab is an admin-only demonstration of the shared realtime
+mechanism in `src/web/realtime/`. The client connects to `/web/db_ui/ws`, sends the
+existing bearer token in the first `auth` message, and then uses JSON messages:
+
+- `request` with `method`/`payload` and a response matched by `id`;
+- `subscribe`/`unsubscribe` for topic events;
+- `ping` for application-level health checks.
+
+The demo stores the last 50 messages in memory, exposes `demo.history` and
+`demo.send` request methods and broadcasts new messages to subscribers of the
+`db_ui.demo` topic. Connections are authenticated with `DbUiAuthService`; guest
+scope cannot access admin-only demo methods or topics. Events are ephemeral:
+after reconnect the client requests a fresh snapshot instead of relying on
+missed events. Existing report modules do not use realtime yet.
+
 ## Extension and validation
 
-Keep future report-specific calculations in separate modules alongside `kpi.ts`.
-Add typed getters to the corresponding table facade and explicit read routes to
-a report controller; do not expose arbitrary SQL or table names from the browser.
+Keep future report-specific calculations in `features/<name>/`. Shared browser
+helpers live in `lib/`. Add typed getters to the corresponding table facade and
+explicit read routes to a report controller; do not expose arbitrary SQL or
+table names from the browser. New realtime modules register an endpoint,
+handlers and topics through `RealtimeService` and keep authorization checks in
+their own endpoint module.
 
 Run `bun run build:client` followed by
 `bun test --no-env-file ./test/db ./test/db-ui ./test/web` for focused checks.

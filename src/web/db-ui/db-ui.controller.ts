@@ -16,14 +16,14 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { CdekStuckCheckService } from "../cdek/cdek-stuck-check.service";
-import { DEFAULT_AMO_STATUSES } from "../cdek/cdek-stuck-check.types";
-import { GlobalExceptionFilter } from "../utils/global-exception.filter";
+import { CdekStuckCheckService } from "../../cdek/cdek-stuck-check.service";
+import { DEFAULT_AMO_STATUSES } from "../../cdek/cdek-stuck-check.types";
+import { GlobalExceptionFilter } from "../../utils/global-exception.filter";
 import { DbUiService } from "./db-ui.service";
-import { DeliveryPriceService } from "./delivery-price.service";
+import { DeliveryPriceService } from "../shared/delivery-price.service";
 
-import { DbUiAuthGuard, dbUiScope, type DbUiRequest } from "./db-ui-auth.guard";
-import { DbUiAuthService } from "./db-ui-auth.service";
+import { DbUiAuthGuard, dbUiScope, type DbUiRequest } from "./auth/db-ui-auth.guard";
+import { DbUiAuthService } from "./auth/db-ui-auth.service";
 
 @Controller("web/db_ui")
 @UseFilters(GlobalExceptionFilter)

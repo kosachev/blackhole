@@ -965,6 +965,51 @@ tr.duplicate:hover td {
   }
 }
 
+.demo-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.demo-form input {
+  flex: 1;
+  min-width: 0;
+}
+.demo-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 460px;
+  margin-top: 12px;
+  overflow-y: auto;
+}
+.demo-message {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.demo-message-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.demo-message-text {
+  overflow-wrap: anywhere;
+}
+#demo-status[data-state="ready"] {
+  color: var(--pos);
+  border-color: var(--accent-bd);
+  background: var(--accent-soft);
+}
+#demo-status[data-state="reconnecting"],
+#demo-status[data-state="connecting"],
+#demo-status[data-state="authenticating"] {
+  color: var(--warn);
+  border-color: var(--warn-bd);
+  background: var(--warn-soft);
+}
+
 @media (max-width: 600px) {
   .filters {
     display: grid;
