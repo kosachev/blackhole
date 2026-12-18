@@ -63,8 +63,8 @@ export class DeliveryPriceService implements OnModuleInit {
     }
   }
 
-  async onModuleInit(): Promise<void> {
-    await this.fetchCdekPriceAddition();
+  onModuleInit(): void {
+    void this.fetchCdekPriceAddition();
   }
 
   getCdekPriceAddition(): number {
