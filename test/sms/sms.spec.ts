@@ -1,7 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import { type INestApplication } from "@nestjs/common";
-import { spec } from "pactum";
 
 import { AmoService } from "../../src/amo/amo.service";
 import { DbService } from "../../src/db/db.service";
@@ -10,6 +9,7 @@ import { createTestApp } from "../helpers/create-test-app";
 
 type MockedFunction = { mock: { calls: unknown[][] } };
 
+const realFetch = globalThis.fetch;
 const BASE_URL = `http://localhost:${process.env.PORT ?? 6969}`;
 const API_URL = "https://cp.redsms.ru/api/message?fields=uuid,status,to";
 const TO = "+79152174503";
@@ -39,6 +39,14 @@ function webhookBody(params: Record<string, string | number>): string {
   return Object.entries(params)
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
     .join("&");
+}
+
+function postJson(path: string, body: unknown): Promise<Response> {
+  return realFetch(`${BASE_URL}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }
 
 function redsmsAccepted(uuid: string, status = "created"): Response {
@@ -103,11 +111,13 @@ describe("SMS e2e", () => {
       const uuid = nextUuid();
       const fetchMock = spyOn(globalThis, "fetch").mockResolvedValue(redsmsAccepted(uuid));
 
-      await spec()
-        .post(`${BASE_URL}/web/sms`)
-        .withJson({ lead_id: 1234, phone: "8 (915) 217-45-03", text: "Меховой салон GERDA" })
-        .expectStatus(201)
-        .expectJson({ uuid });
+      const res = await postJson("/web/sms", {
+        lead_id: 1234,
+        phone: "8 (915) 217-45-03",
+        text: "Меховой салон GERDA",
+      });
+      expect(res.status).toBe(201);
+      expect(await res.json()).toEqual({ uuid });
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -134,7 +144,8 @@ describe("SMS e2e", () => {
         { lead_id: 1234, phone: TO, text: "   " },
         { lead_id: 0, phone: TO, text: "text" },
       ]) {
-        await spec().post(`${BASE_URL}/web/sms`).withJson(body).expectStatus(400);
+        const res = await postJson("/web/sms", body);
+        expect(res.status).toBe(400);
       }
 
       expect(fetchMock).toHaveBeenCalledTimes(0);
@@ -144,10 +155,8 @@ describe("SMS e2e", () => {
     test("returns 500 when RED SMS rejects the request", async () => {
       spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 401 }));
 
-      await spec()
-        .post(`${BASE_URL}/web/sms`)
-        .withJson({ lead_id: 1234, phone: TO, text: "Меховой салон GERDA" })
-        .expectStatus(500);
+      const res = await postJson("/web/sms", { lead_id: 1234, phone: TO, text: "Меховой салон GERDA" });
+      expect(res.status).toBe(500);
 
       await waitNoCalls(amo.client.note.addNotes);
       expect(notes()).toHaveLength(0);
@@ -161,10 +170,8 @@ describe("SMS e2e", () => {
         }),
       );
 
-      await spec()
-        .post(`${BASE_URL}/web/sms`)
-        .withJson({ lead_id: 1234, phone: TO, text: "Меховой салон GERDA" })
-        .expectStatus(500);
+      const res = await postJson("/web/sms", { lead_id: 1234, phone: TO, text: "Меховой салон GERDA" });
+      expect(res.status).toBe(500);
 
       await waitNoCalls(amo.client.note.addNotes);
       expect(notes()).toHaveLength(0);
@@ -174,21 +181,20 @@ describe("SMS e2e", () => {
   describe("webhook", () => {
     async function send(uuid: string) {
       spyOn(globalThis, "fetch").mockResolvedValue(redsmsAccepted(uuid));
-      await spec()
-        .post(`${BASE_URL}/web/sms`)
-        .withJson({ lead_id: 1234, phone: TO, text: "Меховой салон GERDA" })
-        .expectStatus(201);
+      const res = await postJson("/web/sms", { lead_id: 1234, phone: TO, text: "Меховой салон GERDA" });
+      expect(res.status).toBe(201);
       spyOn(globalThis, "fetch").mockRestore();
     }
 
-    function webhook(params: Record<string, string | number>) {
-      return spec()
-        .post(`${BASE_URL}/sms/webhook`)
-        .withHeaders({
+    function webhook(params: Record<string, string | number>): Promise<Response> {
+      return realFetch(`${BASE_URL}/sms/webhook`, {
+        method: "POST",
+        headers: {
           "Content-Type": "application/x-www-form-urlencoded",
           "User-Agent": "REDSMS API CALLBACK",
-        })
-        .withBody(webhookBody(params));
+        },
+        body: webhookBody(params),
+      });
     }
 
     test("writes the delivery note with the operator and the delivery time", async () => {
@@ -196,7 +202,7 @@ describe("SMS e2e", () => {
       const status_time = Math.round(Date.now() / 1000) + 5;
       await send(uuid);
 
-      await webhook({
+      const res = await webhook({
         uuid,
         status: "delivered",
         status_time,
@@ -206,9 +212,9 @@ describe("SMS e2e", () => {
         operator: "МТС",
         pool_operator_name: '"Мобильные Телесистемы" ПАО',
         price: PRICE,
-      })
-        .expectStatus(200)
-        .expectBody("OK");
+      });
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe("OK");
 
       await waitCalls(amo.client.note.addNotes, 1);
       expect(notes()[0]).toMatch(/^✅ SMS: доставлено оператором МТС \(\d+с\)$/);
@@ -223,7 +229,7 @@ describe("SMS e2e", () => {
       const uuid = nextUuid();
       await send(uuid);
 
-      await webhook({
+      const res = await webhook({
         uuid,
         status: "undelivered",
         status_time: Math.round(Date.now() / 1000) + 3,
@@ -231,7 +237,8 @@ describe("SMS e2e", () => {
         to: TO,
         operator: "Ростелеком",
         price: PRICE,
-      }).expectStatus(200);
+      });
+      expect(res.status).toBe(200);
 
       await waitCalls(amo.client.note.addNotes, 1);
       expect(notes()[0]).toMatch(
@@ -252,12 +259,13 @@ describe("SMS e2e", () => {
       const uuid = nextUuid();
       await send(uuid);
 
-      await webhook({
+      const res = await webhook({
         uuid,
         status: "no_money",
         status_time: Math.round(Date.now() / 1000) + 1,
         errCode: 0,
-      }).expectStatus(200);
+      });
+      expect(res.status).toBe(200);
 
       await waitCalls(amo.client.note.addNotes, 1);
       expect(notes()[0]).toMatch(/^❌ SMS: недостаточно средств для отправки сообщения \(no_money\) \(\d+с\)$/);
@@ -273,7 +281,8 @@ describe("SMS e2e", () => {
       await send(uuid);
 
       for (const status of ["created", "progress"]) {
-        await webhook({ uuid, status, status_time: Math.round(Date.now() / 1000) }).expectStatus(200);
+        const res = await webhook({ uuid, status, status_time: Math.round(Date.now() / 1000) });
+        expect(res.status).toBe(200);
       }
 
       await waitNoCalls(amo.client.note.addNotes);
@@ -283,7 +292,9 @@ describe("SMS e2e", () => {
     });
 
     test("ignores unknown uuid", async () => {
-      await webhook({ uuid: nextUuid(), status: "delivered" }).expectStatus(200).expectBody("OK");
+      const res = await webhook({ uuid: nextUuid(), status: "delivered" });
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe("OK");
 
       await waitNoCalls(amo.client.note.addNotes);
       expect(notes()).toHaveLength(0);
@@ -302,11 +313,11 @@ describe("SMS e2e", () => {
         price: PRICE,
       };
 
-      await webhook(delivered).expectStatus(200);
+      expect((await webhook(delivered)).status).toBe(200);
       await waitCalls(amo.client.note.addNotes, 1);
       await waitCalls(googleSheets.spendings.addSpendings, 1);
 
-      await webhook(delivered).expectStatus(200);
+      expect((await webhook(delivered)).status).toBe(200);
       await new Promise((resolve) => setTimeout(resolve, 300));
 
       expect(notes()).toHaveLength(1);
