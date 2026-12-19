@@ -3,8 +3,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "
 import { type INestApplication } from "@nestjs/common";
 import { LeadHelper } from "../../src/amo/helpers/lead.helper";
 import { AMO } from "../../src/amo/amo.constants";
-// TODO(phase-2): remove CdekPriceTable import
-import { CdekPriceTable } from "../../src/db/cdek-price.table";
 import { applyMigrations, DbService } from "../../src/db/db.service";
 import { KpiTable } from "../../src/db/kpi.table";
 import { KvTable } from "../../src/db/kv.table";
@@ -66,7 +64,6 @@ describe("CDEK OrderStatusWebhook", () => {
       sales: new SalesTable(database),
       spendings: new SpendingsTable(database),
       kpi: new KpiTable(database),
-      cdekPrice: new CdekPriceTable(database),
       kv: new KvTable(database),
     } as unknown as DbService;
     googleSheets = createGoogleSheetsServiceMock();

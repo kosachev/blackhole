@@ -31,30 +31,6 @@ describe("DbService", () => {
     database.close();
   });
 
-  test("copies legacy cdek delta into kv without overwriting existing value", () => {
-    const database = new Database(":memory:");
-    applyMigrations(database, migration);
-    database.query<unknown, [number]>("INSERT INTO cdek_price (id, delta) VALUES (1, ?)").run(12.5);
-    applyMigrations(database, migration);
-
-    expect(
-      database
-        .query<{ value: string }, []>("SELECT value FROM kv WHERE key = 'cdek_delta_average'")
-        .get(),
-    ).toEqual({ value: "12.5" });
-
-    database.exec("UPDATE kv SET value = '99' WHERE key = 'cdek_delta_average'");
-    database.exec("UPDATE cdek_price SET delta = 5 WHERE id = 1");
-    applyMigrations(database, migration);
-
-    expect(
-      database
-        .query<{ value: string }, []>("SELECT value FROM kv WHERE key = 'cdek_delta_average'")
-        .get(),
-    ).toEqual({ value: "99" });
-    database.close();
-  });
-
   test("rolls back the complete migration file on failure", () => {
     const database = new Database(":memory:");
     const source = `
@@ -80,8 +56,6 @@ describe("DbService", () => {
     expect(service.sales).toBeDefined();
     expect(service.spendings).toBeDefined();
     expect(service.kpi).toBeDefined();
-    // TODO(phase-2): remove cdekPrice facade expectation
-    expect(service.cdekPrice).toBeDefined();
     expect(service.kv).toBeDefined();
     service.onModuleDestroy();
 

@@ -5,8 +5,6 @@ import { ConfigService } from "@nestjs/config";
 import { mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import migration from "./migration.sql" with { type: "text" };
-// TODO(phase-2): remove CdekPriceTable and cdekPrice wiring
-import { CdekPriceTable } from "./cdek-price.table";
 import { KpiTable } from "./kpi.table";
 import { KvTable } from "./kv.table";
 import { SalesTable } from "./sales.table";
@@ -30,7 +28,6 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
   sales!: SalesTable;
   spendings!: SpendingsTable;
   kpi!: KpiTable;
-  cdekPrice!: CdekPriceTable;
   kv!: KvTable;
 
   constructor(private readonly config: ConfigService) {}
@@ -46,7 +43,6 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     this.sales = new SalesTable(this.database);
     this.spendings = new SpendingsTable(this.database);
     this.kpi = new KpiTable(this.database);
-    this.cdekPrice = new CdekPriceTable(this.database);
     this.kv = new KvTable(this.database);
   }
 

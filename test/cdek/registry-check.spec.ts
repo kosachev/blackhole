@@ -5,8 +5,6 @@ import {
   CdekRegistryCheckService,
   CDEK_PROCESSED_REGISTRIES_KEY,
 } from "../../src/cdek/cdek-registry-check.service";
-// TODO(phase-2): remove CdekPriceTable import
-import { CdekPriceTable } from "../../src/db/cdek-price.table";
 import { applyMigrations, DbService } from "../../src/db/db.service";
 import { KpiTable } from "../../src/db/kpi.table";
 import { KvTable } from "../../src/db/kv.table";
@@ -112,7 +110,6 @@ describe("CDEK CdekRegistryCheckService", () => {
       sales: new SalesTable(database),
       spendings: new SpendingsTable(database),
       kpi: new KpiTable(database),
-      cdekPrice: new CdekPriceTable(database),
       kv: new KvTable(database),
     } as unknown as DbService;
     googleSheets = createGoogleSheetsServiceMock();
@@ -151,13 +148,13 @@ describe("CDEK CdekRegistryCheckService", () => {
 
   test("persists processed registries in kv and caps the list", async () => {
     database.exec("DELETE FROM kv;");
-    await service.writeProccessRegistriesFile([1, 2, 3]);
+    await service.writeProcessedRegistries([1, 2, 3]);
 
-    expect(await service.readProccessRegistriesFile()).toEqual([1, 2, 3]);
+    expect(await service.readProcessedRegistries()).toEqual([1, 2, 3]);
     expect(db.kv.getJson(CDEK_PROCESSED_REGISTRIES_KEY)).toEqual([1, 2, 3]);
 
-    await service.writeProccessRegistriesFile(Array.from({ length: 120 }, (_, index) => index));
-    expect(await service.readProccessRegistriesFile()).toHaveLength(100);
+    await service.writeProcessedRegistries(Array.from({ length: 120 }, (_, index) => index));
+    expect(await service.readProcessedRegistries()).toHaveLength(100);
   });
 
   test("marks a fully delivered direct order as delivered", async () => {
