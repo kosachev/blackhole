@@ -1,5 +1,4 @@
 import { BACKEND_BASE_URL } from "../common";
-
 import { Plugin } from "./plugin";
 
 export class PrintPdf extends Plugin {

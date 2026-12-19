@@ -1,8 +1,9 @@
 import { BadRequestException, Injectable, Logger } from "@nestjs/common";
+
 import { AMO } from "../../../amo/amo.constants";
 import { AmoService } from "../../../amo/amo.service";
-import { humanizeDuration, timestampToDateTimeString } from "../../../utils/timestamp.function";
 import { UtmService } from "../../../analytics/utm.service";
+import { humanizeDuration, timestampToDateTimeString } from "../../../utils/timestamp.function";
 
 export type RequestFirstTimeInteraction = {
   leadId: number;
@@ -73,8 +74,7 @@ export class FirstLeadInteractionService {
     if (data.ym_client_id) text += `\nYM ClientID: ${data.ym_client_id}`;
     if (data.source) text += `\nИсточник: ${data.source}`;
 
-    const contactIdForUpdate =
-      data.contactId ?? (target.entityType === "contacts" ? target.entityId : undefined);
+    const contactIdForUpdate = data.contactId ?? (target.entityType === "contacts" ? target.entityId : undefined);
 
     const updates: Promise<unknown>[] = [];
 

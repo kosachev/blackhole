@@ -1,19 +1,21 @@
 import "reflect-metadata";
-import { ConfigService } from "@nestjs/config";
-import { DbUiAuthService } from "../../src/web/db-ui/auth/db-ui-auth.service";
-import { DbUiAuthGuard, type DbUiRequest } from "../../src/web/db-ui/auth/db-ui-auth.guard";
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
+
+import { ConfigService } from "@nestjs/config";
 import { Test } from "@nestjs/testing";
-import { DbService, applyMigrations } from "../../src/db/db.service";
-import { KpiTable } from "../../src/db/kpi.table";
-import { KvTable } from "../../src/db/kv.table";
-import { SalesTable } from "../../src/db/sales.table";
+
 import { setCdekDeltaToKv } from "../../src/cdek/cdek-delta.types";
 import { CdekStuckCheckService } from "../../src/cdek/cdek-stuck-check.service";
+import { applyMigrations, DbService } from "../../src/db/db.service";
+import { KpiTable } from "../../src/db/kpi.table";
+import { KvTable } from "../../src/db/kv.table";
 import migration from "../../src/db/migration.sql" with { type: "text" };
-import { DbUiService } from "../../src/web/db-ui/db-ui.service";
+import { SalesTable } from "../../src/db/sales.table";
+import { DbUiAuthGuard, type DbUiRequest } from "../../src/web/db-ui/auth/db-ui-auth.guard";
+import { DbUiAuthService } from "../../src/web/db-ui/auth/db-ui-auth.service";
 import { DbUiController } from "../../src/web/db-ui/db-ui.controller";
+import { DbUiService } from "../../src/web/db-ui/db-ui.service";
 import { DeliveryPriceService } from "../../src/web/shared/delivery-price.service";
 
 const asRequest = (scope: { admin: boolean; users: string[] | null }) =>
@@ -29,7 +31,9 @@ test("web report delegates to the table getter and works with writes prohibited"
   const module = await Test.createTestingModule({
     controllers: [DbUiController],
     providers: [
-      DbUiService, DbUiAuthService, DbUiAuthGuard,
+      DbUiService,
+      DbUiAuthService,
+      DbUiAuthGuard,
       { provide: ConfigService, useValue: new ConfigService({}) },
       { provide: DbService, useValue: { kpi } },
       { provide: DeliveryPriceService, useValue: {} },
@@ -59,7 +63,9 @@ test("marks the latest record of every deal and keeps duplicates visible for the
   const module = await Test.createTestingModule({
     controllers: [DbUiController],
     providers: [
-      DbUiService, DbUiAuthService, DbUiAuthGuard,
+      DbUiService,
+      DbUiAuthService,
+      DbUiAuthGuard,
       { provide: ConfigService, useValue: new ConfigService({}) },
       { provide: DbService, useValue: { kpi } },
       { provide: DeliveryPriceService, useValue: {} },
@@ -105,7 +111,9 @@ test("cdek delta returns stored value and fresh two-month calculation", async ()
   const module = await Test.createTestingModule({
     controllers: [DbUiController],
     providers: [
-      DbUiService, DbUiAuthService, DbUiAuthGuard,
+      DbUiService,
+      DbUiAuthService,
+      DbUiAuthGuard,
       { provide: ConfigService, useValue: { get: () => "400" } },
       { provide: DbService, useValue: { kpi, sales, kv } },
       { provide: DeliveryPriceService, useValue: { getCdekPriceAddition: () => 350 } },
@@ -152,7 +160,9 @@ test("guest scope limits KPI rows and closes other report endpoints", async () =
   const module = await Test.createTestingModule({
     controllers: [DbUiController],
     providers: [
-      DbUiService, DbUiAuthService, DbUiAuthGuard,
+      DbUiService,
+      DbUiAuthService,
+      DbUiAuthGuard,
       {
         provide: ConfigService,
         useValue: new ConfigService({ DB_UI_PASSWORD_HASH: hash, DB_UI_TOKEN_SECRET: secret }),
@@ -180,8 +190,9 @@ test("guest scope limits KPI rows and closes other report endpoints", async () =
     const adminScope = auth.verify(`Bearer ${adminToken}`);
     expect(adminScope).toEqual({ admin: true, users: null });
     expect(controller.getKpi(asRequest(adminScope))).toHaveLength(3);
-    expect(controller.createGuest(asRequest(adminScope), { manager: "1110687", users: ["1110687"] }).token)
-      .toStartWith("g1.");
+    expect(controller.createGuest(asRequest(adminScope), { manager: "1110687", users: ["1110687"] }).token).toStartWith(
+      "g1.",
+    );
   } finally {
     await module.close();
     database.close();
@@ -213,7 +224,13 @@ test("cdek hangs settings persist in kv, validate 5-field cron, and reschedule s
           },
           checkNow: async (statuses: number[]) => {
             checkedStatuses = statuses;
-            return { checkedAt: 1000, amoDomain: "gerda.amocrm.ru", leads: [], skippedWithoutDate: 0, skippedLeads: [] };
+            return {
+              checkedAt: 1000,
+              amoDomain: "gerda.amocrm.ru",
+              leads: [],
+              skippedWithoutDate: 0,
+              skippedLeads: [],
+            };
           },
         },
       },

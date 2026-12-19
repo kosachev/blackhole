@@ -1,10 +1,11 @@
 import { BadRequestException, Injectable, Logger } from "@nestjs/common";
+
+import { CallRequestService } from "../amo/call-request.service";
 import { LeadCreateService, type Order } from "../amo/lead-create.service";
 import { timestampToDateString } from "../utils/timestamp.function";
-import { CallRequestService } from "../amo/call-request.service";
 
 const DELIVERY_TYPE_MAP = {
-  Самовывоз: "PICKUP",
+  "Самовывоз": "PICKUP",
   "Курьером (Московская область)": "COURIER_OUTSIDE_MKAD",
   "Курьером (в пределах МКАД)": "COURIER",
   "Экспресс по России (СДЕК)": "CDEK",

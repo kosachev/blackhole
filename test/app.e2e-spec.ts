@@ -1,9 +1,9 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import { type INestApplication } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { spec } from "pactum";
 
-import { describe, test, beforeAll, afterAll, expect } from "bun:test";
-
-import { type INestApplication } from "@nestjs/common";
 import { createTestApp } from "./helpers/create-test-app";
 
 describe("App e2e", () => {
@@ -158,10 +158,7 @@ describe("App e2e", () => {
   describe("AMO", () => {
     describe("lead-status", () => {
       test("should return 200, auto ok", async () => {
-        await spec()
-          .post(`http://localhost:${process.env.PORT}/amo/lead_status`)
-          .expectStatus(200)
-          .expectBody("OK");
+        await spec().post(`http://localhost:${process.env.PORT}/amo/lead_status`).expectStatus(200).expectBody("OK");
       });
     });
   });

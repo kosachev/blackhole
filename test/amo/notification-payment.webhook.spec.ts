@@ -1,7 +1,9 @@
 import { expect, mock, test } from "bun:test";
+
 import { ConfigService } from "@nestjs/config";
-import type { AmoService } from "../../src/amo/amo.service";
+
 import { AMO } from "../../src/amo/amo.constants";
+import type { AmoService } from "../../src/amo/amo.service";
 import type { TBankService } from "../../src/tbank/tbank.service";
 import { NotificationPaymentWebhook } from "../../src/tbank/webhooks/notification-payment.webhook";
 import type { TelegramService } from "../../src/telegram/telegram.service";
@@ -14,11 +16,13 @@ for (const status of Object.values(AMO.STATUS)) {
     const addNotes = mock(async (_entity: string, _notes: unknown) => {});
     const addTasks = mock(async (_tasks: unknown) => {});
     const textToManager = mock(async (_text: string) => {});
-    const amo = { client: {
-      lead: { getLeadById, updateLeadById },
-      note: { addNotes },
-      task: { addTasks },
-    } } as unknown as AmoService;
+    const amo = {
+      client: {
+        lead: { getLeadById, updateLeadById },
+        note: { addNotes },
+        task: { addTasks },
+      },
+    } as unknown as AmoService;
     const webhook = new NotificationPaymentWebhook(
       new ConfigService({ AMO_DOMAIN: "example.amocrm.ru" }),
       amo,
@@ -51,10 +55,12 @@ for (const status of Object.values(AMO.STATUS)) {
       { field_id: AMO.CUSTOM_FIELD.BANK_PAN, values: [{ value: "SberPay_account" }] },
     ]);
     expect(update.tags_to_add).toEqual([{ id: AMO.TAG.DELIVERY_PAID }]);
-    expect(addNotes).toHaveBeenCalledWith("leads", [expect.objectContaining({
-      entity_id: leadId,
-      params: { text: expect.stringContaining("Сумма: 30200 руб.") },
-    })]);
+    expect(addNotes).toHaveBeenCalledWith("leads", [
+      expect.objectContaining({
+        entity_id: leadId,
+        params: { text: expect.stringContaining("Сумма: 30200 руб.") },
+      }),
+    ]);
     expect(textToManager).toHaveBeenCalledWith(expect.stringContaining(`/leads/detail/${leadId}`));
     expect(addTasks).not.toHaveBeenCalled();
   });

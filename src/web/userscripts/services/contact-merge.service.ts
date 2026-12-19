@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
+
 import { ConflictException, Injectable, Logger } from "@nestjs/common";
 import type { ResponseGetContactById as Contact } from "@shevernitskiy/amo/src/api/contact/types";
 import type { ResponseGetLeadById as Lead } from "@shevernitskiy/amo/src/api/lead/types";
+
 import { AmoService } from "../../../amo/amo.service";
 
 export type MergeRequest = {
@@ -88,10 +90,7 @@ export function mergeContact(old: Contact, fresh: Contact) {
 }
 
 function verifyContact(actual: Contact, expected: ReturnType<typeof mergeContact>) {
-  check(
-    actual.name?.trim() === expected.name,
-    `ФИО контакта №${actual.id} отличается от предпросмотра.`,
-  );
+  check(actual.name?.trim() === expected.name, `ФИО контакта №${actual.id} отличается от предпросмотра.`);
   const missingTag = expected.tags.find((t) => !actual._embedded.tags?.some((a) => a.id === t.id));
   check(!missingTag, `В контакте №${actual.id} не сохранился тег №${missingTag?.id}.`);
   for (const field of expected.fields) {
@@ -101,9 +100,7 @@ function verifyContact(actual: Contact, expected: ReturnType<typeof mergeContact
     check(
       field.values.every((v) =>
         saved?.values?.some(
-          (a) =>
-            JSON.stringify(a.value) === JSON.stringify(v.value) &&
-            (!v.enum_id || a.enum_id === v.enum_id),
+          (a) => JSON.stringify(a.value) === JSON.stringify(v.value) && (!v.enum_id || a.enum_id === v.enum_id),
         ),
       ),
       `В контакте №${actual.id} не все значения поля ${label} совпадают с предпросмотром.`,
@@ -133,19 +130,13 @@ export class ContactMergeService {
         order: { param: "updated_at", type: "desc" },
         with: ["contacts"],
       });
-      const items = (page?._embedded.leads ?? []).filter(
-        (l) => l.id !== source && mergeTag(l) === tag,
-      );
+      const items = (page?._embedded.leads ?? []).filter((l) => l.id !== source && mergeTag(l) === tag);
       const main = (l: Lead) => l._embedded.contacts?.find((c) => c.is_main)?.id;
       const ids = [...new Set(items.map(main).filter(validId))];
-      const contacts = ids.length
-        ? await contact.getContacts({ filter: (f) => f.multi("id", ids), limit })
-        : null;
+      const contacts = ids.length ? await contact.getContacts({ filter: (f) => f.multi("id", ids), limit }) : null;
       return items.map((item) => {
         const customer = contacts?._embedded.contacts.find((c) => c.id === main(item));
-        const phone =
-          customer?.custom_fields_values?.find((f) => f.field_code === "PHONE")?.values?.[0]
-            ?.value ?? "";
+        const phone = customer?.custom_fields_values?.find((f) => f.field_code === "PHONE")?.values?.[0]?.value ?? "";
         return {
           id: item.id,
           name: customer?.name || item.name,
@@ -185,9 +176,7 @@ export class ContactMergeService {
       if (count > 1) issues.push(`Привязано контактов — ${count}. Должен быть только один.`);
       if (from.price) issues.push("Бюджет сделки не равен нулю.");
       if (from._embedded.catalog_elements?.length) {
-        issues.push(
-          `Есть товары или элементы каталога — ${from._embedded.catalog_elements.length}.`,
-        );
+        issues.push(`Есть товары или элементы каталога — ${from._embedded.catalog_elements.length}.`);
       }
       check(
         !issues.length,
@@ -209,14 +198,8 @@ export class ContactMergeService {
       );
     }
     check(validId(newId), `Назначьте основной контакт в исходной сделке №${source}.`);
-    check(
-      validId(oldId),
-      `В заказе №${target} нет основного контакта. Назначьте его и сохраните заказ.`,
-    );
-    check(
-      newId !== oldId,
-      `В обеих сделках уже один и тот же основной контакт №${newId}. Перенос не нужен.`,
-    );
+    check(validId(oldId), `В заказе №${target} нет основного контакта. Назначьте его и сохраните заказ.`);
+    check(newId !== oldId, `В обеих сделках уже один и тот же основной контакт №${newId}. Перенос не нужен.`);
     const ids = [oldId, newId];
     const contacts = await contact.getContacts({
       filter: (f) => f.multi("id", ids),
@@ -224,19 +207,13 @@ export class ContactMergeService {
     });
     const old = contacts?._embedded.contacts.find((c) => c.id === oldId);
     const fresh = contacts?._embedded.contacts.find((c) => c.id === newId);
-    check(
-      old && !old.is_deleted,
-      `Контакт №${oldId} из заказа №${target} удалён или недоступен. Проверьте заказ.`,
-    );
+    check(old && !old.is_deleted, `Контакт №${oldId} из заказа №${target} удалён или недоступен. Проверьте заказ.`);
     check(
       fresh && !fresh.is_deleted,
       `Контакт №${newId} из исходной сделки №${source} удалён или недоступен. Проверьте сделку.`,
     );
     const linked = old._embedded.leads?.map((l) => l.id);
-    check(
-      linked?.includes(target),
-      `У контакта №${oldId} нет связи с заказом №${target}. Обновите карточку заказа.`,
-    );
+    check(linked?.includes(target), `У контакта №${oldId} нет связи с заказом №${target}. Обновите карточку заказа.`);
     const leadIds = keepBoth ? [target] : linked.sort((a, b) => a - b);
     check(
       leadIds.every(validId),
@@ -300,10 +277,7 @@ export class ContactMergeService {
   }
 
   async execute(data: MergeRequest) {
-    check(
-      !this.busy,
-      "Уже выполняется объединение. Дождитесь его завершения и заново выберите заказ.",
-    );
+    check(!this.busy, "Уже выполняется объединение. Дождитесь его завершения и заново выберите заказ.");
     this.busy = true;
     try {
       return await this.run(data, "prepare", async (log) => {
@@ -326,10 +300,7 @@ export class ContactMergeService {
         });
         check(updated?.id === newId, `amoCRM не подтвердила обновление контакта №${newId}.`);
         const savedContact = await contact.getContactById(newId);
-        check(
-          savedContact?.id === newId,
-          `Не удалось проверить сохранённые данные контакта №${newId}.`,
-        );
+        check(savedContact?.id === newId, `Не удалось проверить сохранённые данные контакта №${newId}.`);
         verifyContact(savedContact, customer);
 
         const resultIds = {
@@ -360,8 +331,7 @@ export class ContactMergeService {
             limit: 50,
           });
           if (plan.keepBoth) {
-            const contacts = saved?._embedded.leads.find((l) => l.id === data.target)?._embedded
-              .contacts;
+            const contacts = saved?._embedded.leads.find((l) => l.id === data.target)?._embedded.contacts;
             check(
               contacts?.some((c) => c.id === oldId),
               `Не удалось подтвердить, что контакт №${oldId} остался в заказе №${data.target}.`,
@@ -370,8 +340,7 @@ export class ContactMergeService {
           const failed = batch.find(
             (id) =>
               !saved?._embedded.leads.some(
-                (l) =>
-                  l.id === id && l._embedded.contacts?.some((c) => c.id === newId && c.is_main),
+                (l) => l.id === id && l._embedded.contacts?.some((c) => c.id === newId && c.is_main),
               ),
           );
           check(
@@ -420,10 +389,7 @@ export class ContactMergeService {
         );
         log.stage = "tag";
         const result = await lead.updateLeadById(data.target, { tags_to_delete: [{ id: tag }] });
-        check(
-          result?.id === data.target,
-          `Не удалось подтвердить снятие тега «Объединить» с заказа №${data.target}.`,
-        );
+        check(result?.id === data.target, `Не удалось подтвердить снятие тега «Объединить» с заказа №${data.target}.`);
         return resultIds;
       });
     } finally {
@@ -435,8 +401,7 @@ export class ContactMergeService {
   report(data: MergeResult) {
     const { source, target, oldId, newId, count, stage, reason } = data;
     check(
-      [source, target, oldId, newId, count].every(validId) &&
-        ["done", "contacts", "leads"].includes(stage),
+      [source, target, oldId, newId, count].every(validId) && ["done", "contacts", "leads"].includes(stage),
       "Некорректный результат",
     );
     const ids = `source: ${source}, target: ${target}, old_contact_id: ${oldId}, new_contact_id: ${newId}, leads: ${count}`;
@@ -444,8 +409,7 @@ export class ContactMergeService {
       this.logger.log(`USERSCRIPT_CONTACT_MERGE, ${ids}`);
     } else {
       const code =
-        typeof reason === "string" &&
-        /^(http_\d{3}|rejected|no_job|unconfirmed|network)$/.test(reason)
+        typeof reason === "string" && /^(http_\d{3}|rejected|no_job|unconfirmed|network)$/.test(reason)
           ? reason
           : "unknown";
       this.logger.error(
@@ -455,23 +419,16 @@ export class ContactMergeService {
     return { ok: true };
   }
 
-  private async run<T>(
-    data: MergeRequest,
-    stage: string,
-    fn: (log: { stage: string; details: string }) => Promise<T>,
-  ) {
+  private async run<T>(data: MergeRequest, stage: string, fn: (log: { stage: string; details: string }) => Promise<T>) {
     const ids = `source: ${validId(data?.source) ? data.source : 0}, target: ${validId(data?.target) ? data.target : 0}`;
     const log = { stage, details: "" };
     const mode = data?.keepBoth === true ? "mode: keep_both, " : "";
     try {
       return await this.amo.withErrors(() => fn(log));
     } catch (error) {
-      const status =
-        Number(error?.response?.status) || Number(/^(\d{3}) /.exec(error?.message)?.[1]) || 0;
-      const reason =
-        error instanceof ConflictException ? error.message : amoFailure(log.stage, status);
-      const code =
-        error?.response?.["validation-errors"]?.[0]?.errors?.[0]?.code ?? error?.constructor?.name;
+      const status = Number(error?.response?.status) || Number(/^(\d{3}) /.exec(error?.message)?.[1]) || 0;
+      const reason = error instanceof ConflictException ? error.message : amoFailure(log.stage, status);
+      const code = error?.response?.["validation-errors"]?.[0]?.errors?.[0]?.code ?? error?.constructor?.name;
       this.logger.error(
         `USERSCRIPT_CONTACT_MERGE_ERROR, ${ids}, ${mode}${log.details ? log.details + ", " : ""}stage: ${log.stage}, status: ${status}, error: ${reason.replace(/\s+/g, " ")}, code: ${/^[\w.-]{1,60}$/.test(code ?? "") ? code : "-"}`,
       );

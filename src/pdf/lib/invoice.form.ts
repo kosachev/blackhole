@@ -77,15 +77,15 @@ export function fillInvoice(page: PDFPage, data: Invoice, font: PDFFont, font_bo
   const text_width = (text: string) => font.widthOfTextAtSize(text, invoice.lead.font_size);
   const max_width = page.getWidth() - invoice.lead.x * 2;
   const comment_lines = comment
-    ? `Комментарий: ${comment}`.split(/\r\n|\r|\n/).flatMap((line) =>
-        line
-          ? breakTextIntoLines(line, [" "], max_width, text_width).flatMap((part) =>
-              text_width(part) > max_width
-                ? breakTextIntoLines(part, [""], max_width, text_width)
-                : [part],
-            )
-          : [""],
-      )
+    ? `Комментарий: ${comment}`
+        .split(/\r\n|\r|\n/)
+        .flatMap((line) =>
+          line
+            ? breakTextIntoLines(line, [" "], max_width, text_width).flatMap((part) =>
+                text_width(part) > max_width ? breakTextIntoLines(part, [""], max_width, text_width) : [part],
+              )
+            : [""],
+        )
     : [];
   const comment_height = comment_lines.length * invoice.lead.line_height;
   if (comment_lines.length > 0) {
@@ -150,15 +150,17 @@ export function fillInvoice(page: PDFPage, data: Invoice, font: PDFFont, font_bo
   const name_text_width = (text: string) => font.widthOfTextAtSize(text, invoice.table.font_size);
 
   for (const [index, item] of data.goods.entries()) {
-    const name_lines = item.name.split(/\r\n|\r|\n/).flatMap((line) =>
-      line
-        ? breakTextIntoLines(line, [" "], name_width - 7, name_text_width).flatMap((part) =>
-            name_text_width(part) > name_width - 7
-              ? breakTextIntoLines(part, [""], name_width - 7, name_text_width)
-              : [part],
-          )
-        : [""],
-    );
+    const name_lines = item.name
+      .split(/\r\n|\r|\n/)
+      .flatMap((line) =>
+        line
+          ? breakTextIntoLines(line, [" "], name_width - 7, name_text_width).flatMap((part) =>
+              name_text_width(part) > name_width - 7
+                ? breakTextIntoLines(part, [""], name_width - 7, name_text_width)
+                : [part],
+            )
+          : [""],
+      );
     const row_height = name_lines.length * invoice.table.line_height;
     extra_height += row_height - invoice.table.line_height;
     drawTableLine(
@@ -179,12 +181,7 @@ export function fillInvoice(page: PDFPage, data: Invoice, font: PDFFont, font_bo
 
   // delivery line
   drawTableLine(
-    [
-      invoice.table.x,
-      top(
-        table_y + invoice.table.line_height * (data.goods.length + addition_lines) + extra_height,
-      ),
-    ],
+    [invoice.table.x, top(table_y + invoice.table.line_height * (data.goods.length + addition_lines) + extra_height)],
     [
       { width: 352, text: "Доставка", align: "right" },
       { width: 210, text: (data.delivery_cost ?? 0).toString(), align: "right" },
@@ -195,12 +192,7 @@ export function fillInvoice(page: PDFPage, data: Invoice, font: PDFFont, font_bo
   if (data.discount) {
     addition_lines++;
     drawTableLine(
-      [
-        invoice.table.x,
-        top(
-          table_y + invoice.table.line_height * (data.goods.length + addition_lines) + extra_height,
-        ),
-      ],
+      [invoice.table.x, top(table_y + invoice.table.line_height * (data.goods.length + addition_lines) + extra_height)],
       [
         { width: 352, text: "Скидка", align: "right" },
         { width: 210, text: data.discount, align: "right" },
@@ -211,12 +203,7 @@ export function fillInvoice(page: PDFPage, data: Invoice, font: PDFFont, font_bo
   // table footer
   addition_lines++;
   drawTableLine(
-    [
-      invoice.table.x,
-      top(
-        table_y + invoice.table.line_height * (data.goods.length + addition_lines) + extra_height,
-      ),
-    ],
+    [invoice.table.x, top(table_y + invoice.table.line_height * (data.goods.length + addition_lines) + extra_height)],
     [
       { width: 352, text: "ИТОГО", align: "right", bold: true },
       { width: 210, text: total.toString(), align: "right" },

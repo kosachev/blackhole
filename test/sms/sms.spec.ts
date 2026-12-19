@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { spec } from "pactum";
 
 import { type INestApplication } from "@nestjs/common";
+import { spec } from "pactum";
 
 import { AmoService } from "../../src/amo/amo.service";
 import { DbService } from "../../src/db/db.service";
@@ -42,10 +42,10 @@ function webhookBody(params: Record<string, string | number>): string {
 }
 
 function redsmsAccepted(uuid: string, status = "created"): Response {
-  return new Response(
-    JSON.stringify({ items: [{ uuid, status, to: TO }], errors: [], count: 1, success: true }),
-    { status: 200, headers: { "Content-Type": "application/json" } },
-  );
+  return new Response(JSON.stringify({ items: [{ uuid, status, to: TO }], errors: [], count: 1, success: true }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 async function waitCalls(fn: unknown, count: number, timeout = 2000): Promise<void> {
@@ -260,9 +260,7 @@ describe("SMS e2e", () => {
       }).expectStatus(200);
 
       await waitCalls(amo.client.note.addNotes, 1);
-      expect(notes()[0]).toMatch(
-        /^❌ SMS: недостаточно средств для отправки сообщения \(no_money\) \(\d+с\)$/,
-      );
+      expect(notes()[0]).toMatch(/^❌ SMS: недостаточно средств для отправки сообщения \(no_money\) \(\d+с\)$/);
 
       await waitCalls(googleSheets.spendings.addSpendings, 1);
       expect(getCalls(db.spendings.addSpendings)[0][0]).toEqual([
@@ -285,9 +283,7 @@ describe("SMS e2e", () => {
     });
 
     test("ignores unknown uuid", async () => {
-      await webhook({ uuid: nextUuid(), status: "delivered" })
-        .expectStatus(200)
-        .expectBody("OK");
+      await webhook({ uuid: nextUuid(), status: "delivered" }).expectStatus(200).expectBody("OK");
 
       await waitNoCalls(amo.client.note.addNotes);
       expect(notes()).toHaveLength(0);

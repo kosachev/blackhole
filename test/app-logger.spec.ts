@@ -1,9 +1,11 @@
 import { afterAll, afterEach, describe, expect, setSystemTime, test } from "bun:test";
-import { Logger } from "@nestjs/common";
-import type { ConfigService } from "@nestjs/config";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { Logger } from "@nestjs/common";
+import type { ConfigService } from "@nestjs/config";
+
 import { ArchiveLogsJob } from "../src/cron/jobs/archive-logs.cron";
 import { AppLogger } from "../src/utils/app-logger.service";
 
@@ -23,8 +25,7 @@ function readJsonLines(filePath: string): Record<string, any>[] {
 }
 
 describe("AppLogger", () => {
-  const originalStaticInstance = (Logger as unknown as { staticInstanceRef: unknown })
-    .staticInstanceRef;
+  const originalStaticInstance = (Logger as unknown as { staticInstanceRef: unknown }).staticInstanceRef;
   const tempDirs: string[] = [];
   const activeLoggers: AppLogger[] = [];
 
@@ -34,9 +35,12 @@ describe("AppLogger", () => {
     return dir;
   }
 
-  function createLogger(
-    options: ConstructorParameters<typeof AppLogger>[0] = {},
-  ): { logger: AppLogger; stdout: string[]; stderr: string[]; dirname: string } {
+  function createLogger(options: ConstructorParameters<typeof AppLogger>[0] = {}): {
+    logger: AppLogger;
+    stdout: string[];
+    stderr: string[];
+    dirname: string;
+  } {
     const dirname = options.dirname ?? makeTempDir();
     const stdout: string[] = [];
     const stderr: string[] = [];
@@ -217,12 +221,8 @@ describe("AppLogger", () => {
 
     const files = readdirSync(dirname).sort();
     expect(files).toEqual(["2026-12-03.log", "2026-12-04.log"]);
-    expect(readJsonLines(join(dirname, "2026-12-03.log")).map((e) => e.message)).toEqual([
-      "day-one-entry",
-    ]);
-    expect(readJsonLines(join(dirname, "2026-12-04.log")).map((e) => e.message)).toEqual([
-      "day-two-entry",
-    ]);
+    expect(readJsonLines(join(dirname, "2026-12-03.log")).map((e) => e.message)).toEqual(["day-one-entry"]);
+    expect(readJsonLines(join(dirname, "2026-12-04.log")).map((e) => e.message)).toEqual(["day-two-entry"]);
   });
 
   test("omits stack: [null] on plain errors and serializes Error objects cleanly", async () => {

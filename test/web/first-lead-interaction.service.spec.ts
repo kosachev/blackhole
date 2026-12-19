@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
+
 import { AMO } from "../../src/amo/amo.constants";
 import type { AmoService } from "../../src/amo/amo.service";
 import type { UtmService } from "../../src/analytics/utm.service";
@@ -10,11 +11,13 @@ describe("FirstLeadInteractionService", () => {
       const updateLeadById = mock(async (_id: number, _data: unknown) => {});
       const addNotes = mock(async (_entity: string, _notes: unknown) => {});
       const updateContactById = mock(async (_id: number, _data: unknown) => {});
-      const amo = { client: {
-        lead: { updateLeadById },
-        contact: { updateContactById },
-        note: { addNotes },
-      } } as unknown as AmoService;
+      const amo = {
+        client: {
+          lead: { updateLeadById },
+          contact: { updateContactById },
+          note: { addNotes },
+        },
+      } as unknown as AmoService;
       const service = new FirstLeadInteractionService(amo, {} as UtmService);
       await service.handler({
         leadId: 100,
@@ -42,11 +45,13 @@ describe("FirstLeadInteractionService", () => {
   test("supports requests without a contact ID", async () => {
     const updateLeadById = mock(async () => {});
     const updateContactById = mock(async () => {});
-    const amo = { client: {
-      lead: { updateLeadById },
-      contact: { updateContactById },
-      note: { addNotes: mock(async () => {}) },
-    } } as unknown as AmoService;
+    const amo = {
+      client: {
+        lead: { updateLeadById },
+        contact: { updateContactById },
+        note: { addNotes: mock(async () => {}) },
+      },
+    } as unknown as AmoService;
     await new FirstLeadInteractionService(amo, {} as UtmService).handler({
       leadId: 100,
       userId: AMO.USER.MANAGER1,
@@ -63,14 +68,16 @@ describe("FirstLeadInteractionService", () => {
       const updateLeadById = mock(async () => {});
       const amo = { client: { lead: { updateLeadById } } } as unknown as AmoService;
       const service = new FirstLeadInteractionService(amo, {} as UtmService);
-      await expect(service.handler({
-        leadId: 100,
-        contactId: contactId as number,
-        userId: AMO.USER.MANAGER1,
-        userName: "Test manager",
-        dateCreate: Date.now() - 60_000,
-        channel: "unknown",
-      })).rejects.toThrow("Invalid contactId");
+      await expect(
+        service.handler({
+          leadId: 100,
+          contactId: contactId as number,
+          userId: AMO.USER.MANAGER1,
+          userName: "Test manager",
+          dateCreate: Date.now() - 60_000,
+          channel: "unknown",
+        }),
+      ).rejects.toThrow("Invalid contactId");
       expect(updateLeadById).not.toHaveBeenCalled();
     });
   }
@@ -79,18 +86,17 @@ describe("FirstLeadInteractionService", () => {
     const updateLeadById = mock(async () => {});
     const updateContactById = mock(async () => {});
     const addNotes = mock(
-      async (
-        _entity: string,
-        _notes: { entity_id: number; note_type: string; params: { text: string } }[],
-      ) => {},
+      async (_entity: string, _notes: { entity_id: number; note_type: string; params: { text: string } }[]) => {},
     );
     const getLeadById = mock(async () => null);
     const getContactById = mock(async () => ({ id: 200, responsible_user_id: 0 }));
-    const amo = { client: {
-      lead: { updateLeadById, getLeadById },
-      contact: { updateContactById, getContactById },
-      note: { addNotes },
-    } } as unknown as AmoService;
+    const amo = {
+      client: {
+        lead: { updateLeadById, getLeadById },
+        contact: { updateContactById, getContactById },
+        note: { addNotes },
+      },
+    } as unknown as AmoService;
     const service = new FirstLeadInteractionService(amo, {} as UtmService);
     await service.handler({
       leadId: 200,
@@ -114,18 +120,17 @@ describe("FirstLeadInteractionService", () => {
   test("keeps the lead target for an explicit leads request when leadId equals contactId", async () => {
     const updateLeadById = mock(async () => {});
     const addNotes = mock(
-      async (
-        _entity: string,
-        _notes: { entity_id: number; note_type: string; params: { text: string } }[],
-      ) => {},
+      async (_entity: string, _notes: { entity_id: number; note_type: string; params: { text: string } }[]) => {},
     );
     const getLeadById = mock(async () => ({ id: 200 }));
     const getContactById = mock(async () => ({ id: 200 }));
-    const amo = { client: {
-      lead: { updateLeadById, getLeadById },
-      contact: { updateContactById: mock(async () => {}), getContactById },
-      note: { addNotes },
-    } } as unknown as AmoService;
+    const amo = {
+      client: {
+        lead: { updateLeadById, getLeadById },
+        contact: { updateContactById: mock(async () => {}), getContactById },
+        note: { addNotes },
+      },
+    } as unknown as AmoService;
     const service = new FirstLeadInteractionService(amo, {} as UtmService);
     await service.handler({
       leadId: 200,
@@ -146,16 +151,16 @@ describe("FirstLeadInteractionService", () => {
   test("assigns the contact to a manager and notes the contact for an explicit contacts request", async () => {
     const updateLeadById = mock(async () => {});
     const updateContactById = mock(async () => {});
-    const addNotes = mock(
-      async (_entity: string, _notes: { entity_id: number; note_type: string }[]) => {},
-    );
+    const addNotes = mock(async (_entity: string, _notes: { entity_id: number; note_type: string }[]) => {});
     const getLeadById = mock(async () => ({ id: 200 }));
     const getContactById = mock(async () => ({ id: 200, responsible_user_id: 0 }));
-    const amo = { client: {
-      lead: { updateLeadById, getLeadById },
-      contact: { updateContactById, getContactById },
-      note: { addNotes },
-    } } as unknown as AmoService;
+    const amo = {
+      client: {
+        lead: { updateLeadById, getLeadById },
+        contact: { updateContactById, getContactById },
+        note: { addNotes },
+      },
+    } as unknown as AmoService;
     const service = new FirstLeadInteractionService(amo, {} as UtmService);
     await service.handler({
       leadId: 200,
@@ -177,11 +182,13 @@ describe("FirstLeadInteractionService", () => {
   test("assigns the contact by leadId when an explicit contacts request has no contactId", async () => {
     const updateContactById = mock(async () => {});
     const addNotes = mock(async () => {});
-    const amo = { client: {
-      lead: { updateLeadById: mock(async () => {}) },
-      contact: { updateContactById, getContactById: mock(async () => ({ id: 200, responsible_user_id: 0 })) },
-      note: { addNotes },
-    } } as unknown as AmoService;
+    const amo = {
+      client: {
+        lead: { updateLeadById: mock(async () => {}) },
+        contact: { updateContactById, getContactById: mock(async () => ({ id: 200, responsible_user_id: 0 })) },
+        note: { addNotes },
+      },
+    } as unknown as AmoService;
     const service = new FirstLeadInteractionService(amo, {} as UtmService);
     await service.handler({
       leadId: 200,
@@ -199,14 +206,16 @@ describe("FirstLeadInteractionService", () => {
     const updateLeadById = mock(async () => {});
     const amo = { client: { lead: { updateLeadById } } } as unknown as AmoService;
     const service = new FirstLeadInteractionService(amo, {} as UtmService);
-    await expect(service.handler({
-      leadId: 100,
-      entityType: "companies" as never,
-      userId: AMO.USER.MANAGER1,
-      userName: "Test manager",
-      dateCreate: Date.now() - 60_000,
-      channel: "unknown",
-    })).rejects.toThrow("Invalid entityType");
+    await expect(
+      service.handler({
+        leadId: 100,
+        entityType: "companies" as never,
+        userId: AMO.USER.MANAGER1,
+        userName: "Test manager",
+        dateCreate: Date.now() - 60_000,
+        channel: "unknown",
+      }),
+    ).rejects.toThrow("Invalid entityType");
     expect(updateLeadById).not.toHaveBeenCalled();
   });
 
@@ -215,13 +224,15 @@ describe("FirstLeadInteractionService", () => {
       const updateLeadById = mock(async () => {});
       const amo = { client: { lead: { updateLeadById } } } as unknown as AmoService;
       const service = new FirstLeadInteractionService(amo, {} as UtmService);
-      await expect(service.handler({
-        leadId: leadId as number,
-        userId: AMO.USER.MANAGER1,
-        userName: "Test manager",
-        dateCreate: Date.now() - 60_000,
-        channel: "unknown",
-      })).rejects.toThrow("Invalid leadId");
+      await expect(
+        service.handler({
+          leadId: leadId as number,
+          userId: AMO.USER.MANAGER1,
+          userName: "Test manager",
+          dateCreate: Date.now() - 60_000,
+          channel: "unknown",
+        }),
+      ).rejects.toThrow("Invalid leadId");
       expect(updateLeadById).not.toHaveBeenCalled();
     });
   }

@@ -1,14 +1,12 @@
-import { convert } from "number-to-words-ru";
-
 import { Injectable, type OnModuleInit } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { convert } from "number-to-words-ru";
+
+import robotoBold from "../../assets/roboto-bold.ttf" with { type: "file" };
+import roboto from "../../assets/roboto.ttf" with { type: "file" };
+import { wordWrap } from "../utils/word-wrap.function";
 import { PDFBuilder } from "./lib/pdf-builder.lib";
 import { postMoney } from "./lib/post-money";
-
-import { wordWrap } from "../utils/word-wrap.function";
-
-import roboto from "../../assets/roboto.ttf" with { type: "file" };
-import robotoBold from "../../assets/roboto-bold.ttf" with { type: "file" };
 
 type Post7p = {
   sender?: string;
@@ -73,10 +71,7 @@ export class PDFService implements OnModuleInit {
   }
 
   async post7p(params: Post7p): Promise<Uint8Array> {
-    const sender_address = wordWrap(
-      params.sender_address ?? this.config.get<string>("OWNER_POST_ADDRESS"),
-      53,
-    );
+    const sender_address = wordWrap(params.sender_address ?? this.config.get<string>("OWNER_POST_ADDRESS"), 53);
     const recipient_address = wordWrap(params.recipient_address, 55);
 
     return this.builder.fillPost7p({
@@ -98,29 +93,23 @@ export class PDFService implements OnModuleInit {
           showNumberParts: { fractional: false },
         }).toLocaleLowerCase(),
       sum_cash_on_delivery:
-        params.sum_cash_on_delivery +
-        " " +
-        convert(params.sum_cash_on_delivery).toLocaleLowerCase(),
+        params.sum_cash_on_delivery + " " + convert(params.sum_cash_on_delivery).toLocaleLowerCase(),
     });
   }
 
   async post112p(params: Post112ep): Promise<Uint8Array> {
     return this.builder.fillPost112ep({
       ...postMoney(params.sum),
-      recipient_phone:
-        params.recipient_phone?.toString() ?? this.config.get<string>("OWNER_NOTIFICATION_PHONE"),
+      recipient_phone: params.recipient_phone?.toString() ?? this.config.get<string>("OWNER_NOTIFICATION_PHONE"),
       recipient: params.recipient ?? this.config.get<string>("OWNER_IP_NAME"),
       recipient_address: params.recipient_address ?? this.config.get<string>("OWNER_TOWN"),
-      recipient_index:
-        params.recipient_index?.toString() ?? this.config.get<string>("OWNER_POST_INDEX"),
+      recipient_index: params.recipient_index?.toString() ?? this.config.get<string>("OWNER_POST_INDEX"),
       recipient_inn: params.recipient_inn?.toString() ?? this.config.get<string>("OWNER_INN"),
       recipient_correspondent_account:
-        params.recipient_correspondent_account?.toString() ??
-        this.config.get<string>("OWNER_CORRESPONDENT_ACCOUNT"),
+        params.recipient_correspondent_account?.toString() ?? this.config.get<string>("OWNER_CORRESPONDENT_ACCOUNT"),
       recipient_bank_name: params.recipient_bank_name ?? this.config.get<string>("OWNER_BANK_NAME"),
       recipient_cheking_account:
-        params.recipient_cheking_account?.toString() ??
-        this.config.get<string>("OWNER_CHECKING_ACCOUNT"),
+        params.recipient_cheking_account?.toString() ?? this.config.get<string>("OWNER_CHECKING_ACCOUNT"),
       recipient_bik: params.recipient_bik?.toString() ?? this.config.get<string>("OWNER_BIK"),
     });
   }
@@ -144,8 +133,7 @@ export class PDFService implements OnModuleInit {
           params.sum.toString() +
           " " +
           convert(params.sum, { showNumberParts: { fractional: false } }).toLocaleLowerCase(),
-        sum_cash_on_delivery:
-          cash_on_delivery.toString() + " " + money.sum_words,
+        sum_cash_on_delivery: cash_on_delivery.toString() + " " + money.sum_words,
       }),
       this.builder.fillPost112epDoc({
         ...money,

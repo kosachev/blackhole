@@ -1,6 +1,8 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
+
 import { type INestApplication } from "@nestjs/common";
+
 import { AMO } from "../../src/amo/amo.constants";
 import { LeadHelper } from "../../src/amo/helpers/lead.helper";
 import { LeadStatusWebhook } from "../../src/amo/webhooks/lead-status.webhook";
@@ -141,11 +143,7 @@ describe("AMO LeadStatusWebhook", () => {
 
   beforeEach(() => {
     database.exec("DELETE FROM sales; DELETE FROM spendings; DELETE FROM kpi;");
-    for (const fn of [
-      googleSheets.sales.addLead,
-      googleSheets.sales.cdekFullSuccess,
-      googleSheets.kpi.addKpi,
-    ]) {
+    for (const fn of [googleSheets.sales.addLead, googleSheets.sales.cdekFullSuccess, googleSheets.kpi.addKpi]) {
       getCalls(fn).length = 0;
     }
   });
@@ -199,9 +197,7 @@ describe("AMO LeadStatusWebhook", () => {
               site: string;
             },
             []
-          >(
-            "SELECT shipping_date, status, good_sku, good_size, lead_id, cdek_number, site FROM sales ORDER BY id",
-          )
+          >("SELECT shipping_date, status, good_sku, good_size, lead_id, cdek_number, site FROM sales ORDER BY id")
           .all(),
       ).toEqual([
         {
@@ -248,11 +244,7 @@ describe("AMO LeadStatusWebhook", () => {
       expect(getCalls(googleSheets.sales.addLead)).toHaveLength(1);
       expect(database.query("SELECT status, lead_id FROM sales").all()).toHaveLength(3);
       expect(
-        database
-          .query<{ status: string; lead_id: string }, []>(
-            "SELECT DISTINCT status, lead_id FROM sales",
-          )
-          .all(),
+        database.query<{ status: string; lead_id: string }, []>("SELECT DISTINCT status, lead_id FROM sales").all(),
       ).toEqual([{ status: "Отправлено", lead_id: "1001" }]);
     });
 
@@ -341,13 +333,8 @@ describe("AMO LeadStatusWebhook", () => {
       await internals.addKpiToGoogleSheets(lead, "delivery");
 
       expect(
-        getCalls(googleSheets.kpi.addKpi).map(
-          ([entry]) => (entry as Array<Record<string, unknown>>)[0].kpiType,
-        ),
-      ).toEqual([
-        "payment",
-        "delivery",
-      ]);
+        getCalls(googleSheets.kpi.addKpi).map(([entry]) => (entry as Array<Record<string, unknown>>)[0].kpiType),
+      ).toEqual(["payment", "delivery"]);
       expect(database.query<{ kpi_type: string }, []>("SELECT kpi_type FROM kpi ORDER BY id").all()).toEqual([
         { kpi_type: "payment" },
         { kpi_type: "delivery" },
@@ -476,9 +463,7 @@ describe("AMO LeadStatusWebhook", () => {
       const googleEntry = getCalls(googleSheets.kpi.addKpi)[0][0] as Array<Record<string, unknown>>;
       expect(googleEntry).toHaveLength(1);
       expect(googleEntry[0].kpiReachedAt).toBe(stringDateTime());
-      expect(googleEntry[0].leadCreatedAt).toBe(
-        stringDateTime(new Date(+lead.data.created_at! * 1000)),
-      );
+      expect(googleEntry[0].leadCreatedAt).toBe(stringDateTime(new Date(+lead.data.created_at! * 1000)));
       expect(googleEntry[0]).toEqual({
         kpiReachedAt: stringDateTime(),
         leadCreatedAt: stringDateTime(new Date(+lead.data.created_at! * 1000)),
@@ -502,9 +487,7 @@ describe("AMO LeadStatusWebhook", () => {
               price: number;
             },
             []
-          >(
-            "SELECT kpi_reached_at, lead_created_at, lead_id, responsible_user, status_user, kpi_type, price FROM kpi",
-          )
+          >("SELECT kpi_reached_at, lead_created_at, lead_id, responsible_user, status_user, kpi_type, price FROM kpi")
           .all(),
       ).toEqual([
         {

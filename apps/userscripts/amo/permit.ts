@@ -1,6 +1,6 @@
 import { BACKEND_BASE_URL, fieldValue } from "../common";
-import { Plugin } from "./plugin";
 import { Modal } from "./modal";
+import { Plugin } from "./plugin";
 
 export class Permit extends Plugin {
   readonly BACKEND_URL = `${BACKEND_BASE_URL}/web/permit`;
@@ -149,9 +149,7 @@ export class Permit extends Plugin {
     return new Date(today.getFullYear(), today.getMonth() + 2, 0);
   }
 
-  private async sendPermit(
-    el: JQuery.ClickEvent<HTMLElement, undefined, HTMLElement, HTMLElement>,
-  ) {
+  private async sendPermit(el: JQuery.ClickEvent<HTMLElement, undefined, HTMLElement, HTMLElement>) {
     if ($(el.currentTarget).hasClass("btn-disabled")) {
       console.debug("NOT GO");
       return;

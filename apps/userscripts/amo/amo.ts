@@ -1,6 +1,6 @@
 import { FirstLeadInteraction } from "./first-lead-interaction";
-import { createNavigation } from "./navigation";
 import { Lead } from "./lead";
+import { createNavigation } from "./navigation";
 import { Pipeline } from "./pipeline";
 
 console.warn("TEMPER MONKEY SCRIPT LOADED");

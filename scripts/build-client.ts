@@ -58,7 +58,10 @@ async function buildDbUi(): Promise<string> {
   ]);
   const html = template
     .replace("<!-- APP_STYLE -->", () => `<style>${css}</style>`)
-    .replace("<!-- APP_SCRIPT -->", () => `<script type="module">${script.replaceAll("</script", "<\\/script")}</script>`);
+    .replace(
+      "<!-- APP_SCRIPT -->",
+      () => `<script type="module">${script.replaceAll("</script", "<\\/script")}</script>`,
+    );
   await Bun.write(`${OUT_DIR}/db-ui.html`, html);
   return "db-ui.html";
 }

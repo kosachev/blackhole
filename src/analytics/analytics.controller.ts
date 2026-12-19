@@ -1,4 +1,5 @@
-import { Body, Controller, Post, Get } from "@nestjs/common";
+import { Body, Controller, Get, Post } from "@nestjs/common";
+
 import { type UtmEntry, UtmService } from "./utm.service";
 
 @Controller("analytics")

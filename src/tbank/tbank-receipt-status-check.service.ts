@@ -1,11 +1,12 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { TBankService } from "./tbank.service";
-import { AmoService } from "../amo/amo.service";
-import { AMO } from "../amo/amo.constants";
-import type { GetStateResponse } from "./lib/api/payment-status";
-import type { RequestUpdateLead } from "@shevernitskiy/amo/src/api/lead/types";
-import { timestamp } from "../utils/timestamp.function";
 import { Cron } from "@nestjs/schedule";
+import type { RequestUpdateLead } from "@shevernitskiy/amo/src/api/lead/types";
+
+import { AMO } from "../amo/amo.constants";
+import { AmoService } from "../amo/amo.service";
+import { timestamp } from "../utils/timestamp.function";
+import type { GetStateResponse } from "./lib/api/payment-status";
+import { TBankService } from "./tbank.service";
 
 const STATUS_DESCRIPTION = {
   CONFIRMED: "Платеж оплачен",
@@ -40,21 +41,15 @@ export class TBankReceiptStatusCheckService {
 
       const paymentStatuses = await this.getPaymentStatuses(leads);
       const statuses = await this.getPaymentStatuses(paymentStatuses);
-      const filteredStatuses = statuses.filter(
-        (item) => item.payment.Status === "DEADLINE_EXPIRED",
-      );
+      const filteredStatuses = statuses.filter((item) => item.payment.Status === "DEADLINE_EXPIRED");
       if (filteredStatuses.length === 0) {
-        this.logger.log(
-          `leads: ${leads.length}, deadline expired payments: ${filteredStatuses.length}`,
-        );
+        this.logger.log(`leads: ${leads.length}, deadline expired payments: ${filteredStatuses.length}`);
         return;
       }
 
       await this.proccessPayments(filteredStatuses);
 
-      this.logger.log(
-        `leads: ${leads.length}, deadline expired payments: ${filteredStatuses.length}`,
-      );
+      this.logger.log(`leads: ${leads.length}, deadline expired payments: ${filteredStatuses.length}`);
     } catch (error) {
       this.logger.error(`Error in handler: ${error.message}`, error.stack);
     }
@@ -70,12 +65,10 @@ export class TBankReceiptStatusCheckService {
       .filter(
         (lead) =>
           lead.custom_fields_values.find(
-            (item) =>
-              item.field_id === AMO.CUSTOM_FIELD.BANK_STATUS && item.values?.at(0)?.value === "NEW",
+            (item) => item.field_id === AMO.CUSTOM_FIELD.BANK_STATUS && item.values?.at(0)?.value === "NEW",
           ) &&
           lead.custom_fields_values.find(
-            (item) =>
-              item.field_id === AMO.CUSTOM_FIELD.BANK_PAYMENTID && item.values?.at(0)?.value,
+            (item) => item.field_id === AMO.CUSTOM_FIELD.BANK_PAYMENTID && item.values?.at(0)?.value,
           ),
       )
       .map((lead) => ({
@@ -101,9 +94,7 @@ export class TBankReceiptStatusCheckService {
     }));
   }
 
-  async proccessPayments(
-    leads: { leadId: number; paymentId: string; payment: GetStateResponse }[],
-  ): Promise<void> {
+  async proccessPayments(leads: { leadId: number; paymentId: string; payment: GetStateResponse }[]): Promise<void> {
     const updates: RequestUpdateLead[] = [];
     const tasks: any[] = [];
     const notes: any[] = [];

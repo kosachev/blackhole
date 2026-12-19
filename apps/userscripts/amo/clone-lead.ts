@@ -1,5 +1,5 @@
-import { BACKEND_BASE_URL, contactId, deliveryType, fieldValue, mainUserId, tags } from "../common";
 import { AMO } from "../../../src/amo/amo.constants";
+import { BACKEND_BASE_URL, contactId, deliveryType, fieldValue, mainUserId, tags } from "../common";
 
 type RequestCloneLead = {
   lead_id: number;

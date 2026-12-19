@@ -1,14 +1,5 @@
 import { AMO } from "../../../src/amo/amo.constants";
-import {
-  BACKEND_BASE_URL,
-  CFV,
-  deliveryTariff,
-  fieldValue,
-  deliveryType,
-  leadGoods,
-  validateIndexCf,
-} from "../common";
-
+import { BACKEND_BASE_URL, CFV, deliveryTariff, deliveryType, fieldValue, leadGoods, validateIndexCf } from "../common";
 import { Plugin } from "./plugin";
 
 export class DeliveryPrice extends Plugin {
@@ -43,10 +34,7 @@ export class DeliveryPrice extends Plugin {
   render() {
     const delivery_type = deliveryType();
 
-    if (
-      (delivery_type === "Экспресс по России" || delivery_type === "Почта России") &&
-      validateIndexCf()
-    ) {
+    if ((delivery_type === "Экспресс по России" || delivery_type === "Почта России") && validateIndexCf()) {
       $("#delivery_price").css("display", "inherit");
     } else {
       $("#delivery_price").css("display", "none").css("color", "");

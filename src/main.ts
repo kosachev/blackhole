@@ -1,8 +1,10 @@
 import "reflect-metadata";
-import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { NestFactory } from "@nestjs/core";
 import { type NestNodeApplication, NodeAdapter } from "@nestjs/platform-node";
+
 import { AppLogger } from "./utils/app-logger.service";
 import { GlobalExceptionFilter } from "./utils/global-exception.filter";
 

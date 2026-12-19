@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import {
   AMO_STATUS_PRESETS,
   DEFAULT_HANGS_UI_SETTINGS,

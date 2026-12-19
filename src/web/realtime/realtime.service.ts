@@ -1,3 +1,7 @@
+import { randomUUID } from "node:crypto";
+import type { IncomingMessage } from "node:http";
+import type { Duplex } from "node:stream";
+
 import {
   Injectable,
   Logger,
@@ -6,10 +10,8 @@ import {
   type OnModuleDestroy,
 } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
-import { randomUUID } from "node:crypto";
-import type { IncomingMessage } from "node:http";
-import type { Duplex } from "node:stream";
-import { WebSocket, WebSocketServer, type RawData } from "ws";
+import { type RawData, WebSocket, WebSocketServer } from "ws";
+
 import type {
   RealtimeAuthenticator,
   RealtimeEndpointHandle,
@@ -27,14 +29,8 @@ const RATE_WINDOW_MS = 1000;
 const RATE_LIMIT = 100;
 
 type UpgradeServer = {
-  on(
-    event: "upgrade",
-    listener: (request: IncomingMessage, socket: Duplex, head: Buffer) => void,
-  ): unknown;
-  off(
-    event: "upgrade",
-    listener: (request: IncomingMessage, socket: Duplex, head: Buffer) => void,
-  ): unknown;
+  on(event: "upgrade", listener: (request: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown;
+  off(event: "upgrade", listener: (request: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown;
 };
 
 type HandlerEntry = {
@@ -63,9 +59,7 @@ type ClientState = {
 };
 
 @Injectable()
-export class RealtimeService
-  implements OnApplicationBootstrap, OnModuleDestroy, OnApplicationShutdown
-{
+export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy, OnApplicationShutdown {
   private readonly logger = new Logger(RealtimeService.name);
   private readonly endpoints = new Map<string, EndpointState>();
   private readonly clients = new Set<ClientState>();
@@ -132,9 +126,7 @@ export class RealtimeService
   }
 
   onApplicationBootstrap(): void {
-    const server = this.adapterHost.httpAdapter?.getHttpServer() as unknown as
-      | UpgradeServer
-      | undefined;
+    const server = this.adapterHost.httpAdapter?.getHttpServer() as unknown as UpgradeServer | undefined;
     if (!server) {
       this.logger.warn("HTTP server is unavailable; realtime is disabled");
       return;
@@ -331,11 +323,7 @@ export class RealtimeService
     }
   }
 
-  private async authenticate(
-    client: ClientState,
-    token: unknown,
-    id: string,
-  ): Promise<void> {
+  private async authenticate(client: ClientState, token: unknown, id: string): Promise<void> {
     if (typeof token !== "string" || token.length === 0 || token.length > 16000) {
       this.failAuth(client, id, 401);
       return;
@@ -387,10 +375,7 @@ export class RealtimeService
       return;
     }
     try {
-      const data = await entry.handler(
-        { scope: client.scope, connectionId: client.id },
-        message.payload,
-      );
+      const data = await entry.handler({ scope: client.scope, connectionId: client.id }, message.payload);
       if (!this.clients.has(client)) return;
       this.send(client, {
         v: PROTOCOL_VERSION,
@@ -413,11 +398,7 @@ export class RealtimeService
     }
   }
 
-  private handleSubscribe(
-    client: ClientState,
-    message: Record<string, unknown>,
-    id: string | undefined,
-  ): void {
+  private handleSubscribe(client: ClientState, message: Record<string, unknown>, id: string | undefined): void {
     if (!id) {
       this.sendError(client, undefined, "BAD_REQUEST", "Message id is required");
       return;
@@ -443,11 +424,7 @@ export class RealtimeService
     this.sendResponse(client, id, { topic: message.topic });
   }
 
-  private handleUnsubscribe(
-    client: ClientState,
-    message: Record<string, unknown>,
-    id: string | undefined,
-  ): void {
+  private handleUnsubscribe(client: ClientState, message: Record<string, unknown>, id: string | undefined): void {
     if (!id) {
       this.sendError(client, undefined, "BAD_REQUEST", "Message id is required");
       return;
@@ -464,12 +441,7 @@ export class RealtimeService
     this.send(client, { v: PROTOCOL_VERSION, id, type: "response", ok: true, data });
   }
 
-  private sendError(
-    client: ClientState,
-    id: string | undefined,
-    code: string,
-    message: string,
-  ): void {
+  private sendError(client: ClientState, id: string | undefined, code: string, message: string): void {
     this.send(client, {
       v: PROTOCOL_VERSION,
       ...(id ? { id } : {}),
@@ -484,9 +456,7 @@ export class RealtimeService
     try {
       client.socket.send(JSON.stringify(message));
     } catch (error) {
-      this.logger.debug(
-        `Realtime send error: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.debug(`Realtime send error: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 }

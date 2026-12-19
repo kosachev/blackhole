@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import type { ConfigService } from "@nestjs/config";
 
 import { StaticController } from "../../src/web/static/static.controller";

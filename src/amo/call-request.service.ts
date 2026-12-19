@@ -1,11 +1,7 @@
-import {
-  BadRequestException,
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-} from "@nestjs/common";
-import { AmoService } from "./amo.service";
+import { BadRequestException, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
+
 import { AMO } from "./amo.constants";
+import { AmoService } from "./amo.service";
 
 export type CallRequest = {
   name: string;
@@ -25,19 +21,14 @@ export class CallRequestService {
 
     const errors = this.validateRequieredFields(data);
     if (errors) {
-      this.logger.error(
-        `CALL_REQUEST, failed to create call request, validation errors: ${errors}`,
-      );
+      this.logger.error(`CALL_REQUEST, failed to create call request, validation errors: ${errors}`);
       throw new BadRequestException(errors);
     }
 
     const lead = await this.amo.client.lead.addComplex([
       {
         name: "Звонок " + data.name,
-        tags_to_add: [
-          { id: AMO.TAG.CALL_REQUEST },
-          ...(data.source === "TILDA" ? [{ id: AMO.TAG.TILDA }] : []),
-        ],
+        tags_to_add: [{ id: AMO.TAG.CALL_REQUEST }, ...(data.source === "TILDA" ? [{ id: AMO.TAG.TILDA }] : [])],
         custom_fields_values: [
           {
             field_id: AMO.CUSTOM_FIELD.COMMENT_CLIENT,
@@ -57,13 +48,12 @@ export class CallRequestService {
             },
           ],
           metadata: {
-            // @ts-ignore
             category: "forms",
             form_page: "Заказ звонка",
             form_name: "NEST",
             form_sent_at: Math.round(Date.now() / 1000),
             form_id: "69",
-          },
+          } as any,
         },
       },
     ]);

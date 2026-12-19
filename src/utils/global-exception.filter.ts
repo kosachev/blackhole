@@ -1,13 +1,5 @@
+import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, HttpStatus, Logger } from "@nestjs/common";
 import type { NodeRequest, NodeResponse } from "@nestjs/platform-node";
-
-import {
-  type ExceptionFilter,
-  Catch,
-  type ArgumentsHost,
-  HttpException,
-  HttpStatus,
-  Logger,
-} from "@nestjs/common";
 
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
@@ -40,7 +32,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     res.status(status).json({
       statusCode: status,
       ...(/^\/web\/contact_merge(?:\/|$)/.test(req.path) && status === HttpStatus.CONFLICT
-        ? { message: exception.message } : {}),
+        ? { message: exception.message }
+        : {}),
       timestamp: new Date().toISOString(),
       path: req.url,
     });

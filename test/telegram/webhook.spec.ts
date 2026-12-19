@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 import type { Server } from "node:http";
-import type { Bot } from "grammy";
-import { Test } from "@nestjs/testing";
+
 import { type NestNodeApplication, NodeAdapter } from "@nestjs/platform-node";
+import { Test } from "@nestjs/testing";
+import type { Bot } from "grammy";
+
 import { TelegramController } from "../../src/telegram/telegram.controller";
 import { TelegramService } from "../../src/telegram/telegram.service";
 

@@ -1,7 +1,8 @@
 import { Injectable, Logger } from "@nestjs/common";
+import type { RequestAddComplex } from "@shevernitskiy/amo/src/api/lead/types";
+
 import { AMO } from "../../../amo/amo.constants";
 import { AmoService } from "../../../amo/amo.service";
-import type { RequestAddComplex } from "@shevernitskiy/amo/src/api/lead/types";
 
 export type RequestCloneLead = {
   lead_id: number;
@@ -30,8 +31,7 @@ export class CloneLeadService {
 
     const request: RequestAddComplex = {
       name: `Клон сделки ${data.lead_id}`,
-      responsible_user_id:
-        data.responsible_id && data.responsible_id !== "" ? +data.responsible_id : AMO.USER.ADMIN,
+      responsible_user_id: data.responsible_id && data.responsible_id !== "" ? +data.responsible_id : AMO.USER.ADMIN,
       tags_to_add: data.tags.map((id) => ({ id })),
       _embedded: {},
     };

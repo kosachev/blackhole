@@ -4,12 +4,16 @@ export class KpiTable {
   constructor(private readonly database: Database) {}
 
   getKpi(): KpiRow[] {
-    return this.database.query<KpiRow, []>(`
+    return this.database
+      .query<KpiRow, []>(
+        `
       SELECT id, kpi_reached_at AS kpiReachedAt, lead_created_at AS leadCreatedAt,
         lead_id AS leadId, responsible_user AS responsibleUser,
         status_user AS statusUser, kpi_type AS kpiType, price
       FROM kpi ORDER BY kpi_reached_at DESC, id DESC
-    `).all();
+    `,
+      )
+      .all();
   }
 
   addKpi(kpi: KpiEntry[]): KpiAddResult {

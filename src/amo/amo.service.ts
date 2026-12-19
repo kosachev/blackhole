@@ -18,9 +18,7 @@ export class AmoService {
   }
 
   constructor(private readonly config: ConfigService) {
-    const token = JSON.parse(
-      readFileSync(resolve(process.cwd(), this.config.get<string>("AMO_TOKEN_PATH")), "utf-8"),
-    );
+    const token = JSON.parse(readFileSync(resolve(process.cwd(), this.config.get<string>("AMO_TOKEN_PATH")), "utf-8"));
 
     this.instance = new Amo(
       this.config.get<string>("AMO_DOMAIN"),
@@ -45,10 +43,7 @@ export class AmoService {
           } else if (this.strict.getStore()) {
             throw error;
           } else if (error instanceof ApiError || error instanceof AuthError) {
-            this.logger.error(
-              `${error.message}\n${JSON.stringify(error.response, null, 2)}`,
-              error.stack,
-            );
+            this.logger.error(`${error.message}\n${JSON.stringify(error.response, null, 2)}`, error.stack);
           } else if (error instanceof HttpError) {
             this.logger.error(error.message, error.stack);
           } else {

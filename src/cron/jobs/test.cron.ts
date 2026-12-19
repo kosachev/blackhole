@@ -1,4 +1,5 @@
 import { Interval } from "@nestjs/schedule";
+
 import { CronService } from "../cron.service";
 
 export class TestJob extends CronService {

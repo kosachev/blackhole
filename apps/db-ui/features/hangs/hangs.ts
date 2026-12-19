@@ -195,7 +195,11 @@ function validLeadItem(item: unknown, requireStatusDate: boolean): boolean {
 export function validHangsUiSettings(value: unknown): value is HangsUiSettings {
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
-  if (typeof record["thresholdDays"] !== "number" || !Number.isFinite(record["thresholdDays"]) || record["thresholdDays"] < 0) {
+  if (
+    typeof record["thresholdDays"] !== "number" ||
+    !Number.isFinite(record["thresholdDays"]) ||
+    record["thresholdDays"] < 0
+  ) {
     return false;
   }
   if (

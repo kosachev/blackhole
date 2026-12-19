@@ -1,12 +1,13 @@
+import { Injectable, Logger } from "@nestjs/common";
 import { Amo } from "@shevernitskiy/amo";
 import { Cdek } from "cdek";
-import { Injectable, Logger } from "@nestjs/common";
+
 import { AmoService } from "../../amo/amo.service";
-import { CdekService } from "../cdek.service";
-import { TelegramService } from "../../telegram/telegram.service";
-import { YandexDiskService } from "../../yandex-disk/yandex-disk.service";
 import { DbService } from "../../db/db.service";
 import { GoogleSheetsService } from "../../google-sheets/google-sheets.service";
+import { TelegramService } from "../../telegram/telegram.service";
+import { YandexDiskService } from "../../yandex-disk/yandex-disk.service";
+import { CdekService } from "../cdek.service";
 
 @Injectable()
 export abstract class AbstractWebhook {

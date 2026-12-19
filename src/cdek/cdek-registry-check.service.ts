@@ -1,15 +1,16 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { CdekService } from "./cdek.service";
-import { AmoService } from "../amo/amo.service";
-import { AMO } from "../amo/amo.constants";
 import { Cron } from "@nestjs/schedule";
+import type { RequestUpdateLead } from "@shevernitskiy/amo/src/api/lead/types";
+import type { RequestAddNote } from "@shevernitskiy/amo/src/api/note/types";
+import type { GetCashOnDeliveryRegistry, GetOrder } from "cdek/src/types/api/response";
+
+import { AMO } from "../amo/amo.constants";
+import { AmoService } from "../amo/amo.service";
 import { DbService } from "../db/db.service";
 import { GoogleSheetsService } from "../google-sheets/google-sheets.service";
 import { SalesSheet } from "../google-sheets/sales.sheet";
-import type { GetCashOnDeliveryRegistry, GetOrder } from "cdek/src/types/api/response";
-import type { RequestUpdateLead } from "@shevernitskiy/amo/src/api/lead/types";
-import type { RequestAddNote } from "@shevernitskiy/amo/src/api/note/types";
 import { stringDate } from "../utils/timestamp.function";
+import { CdekService } from "./cdek.service";
 
 export const CDEK_PROCESSED_REGISTRIES_KEY = "cdek_processed_registries";
 
@@ -75,9 +76,7 @@ export class CdekRegistryCheckService {
     const filteredRegistries = await this.filterProcessedRegistries(allRegistries.registries);
 
     if (!filteredRegistries.registries || filteredRegistries.registries.length === 0) {
-      this.logger.log(
-        `startDate: ${startDate.toISOString()}, daysAmount: ${daysAmount}, registries: 0`,
-      );
+      this.logger.log(`startDate: ${startDate.toISOString()}, daysAmount: ${daysAmount}, registries: 0`);
       return { startDate: startDate.toISOString(), daysAmount, registries: 0 };
     }
 
@@ -103,9 +102,7 @@ export class CdekRegistryCheckService {
   }> {
     let processedRegistries = await this.readProcessedRegistries();
 
-    registries = registries.filter(
-      (registry) => !processedRegistries.includes(registry.registry_number),
-    );
+    registries = registries.filter((registry) => !processedRegistries.includes(registry.registry_number));
 
     const newRegistries = registries.map((registry) => registry.registry_number);
     processedRegistries = [...newRegistries, ...processedRegistries];
@@ -151,9 +148,7 @@ export class CdekRegistryCheckService {
             registries.push(...data.registries);
           }
         } else {
-          errors.push(
-            `Failed to fetch registries for date: ${currentDate.toISOString()} reason: ${res.reason}`,
-          );
+          errors.push(`Failed to fetch registries for date: ${currentDate.toISOString()} reason: ${res.reason}`);
         }
       });
 
@@ -180,9 +175,7 @@ export class CdekRegistryCheckService {
 
     for (let i = 0; i < flatOrders.length; i += this.BATCH_SIZE) {
       const chunk = flatOrders.slice(i, i + this.BATCH_SIZE);
-      const promises = chunk.map((order) =>
-        this.cdek.client.getOrderByCdekNumber(+order.cdek_number),
-      );
+      const promises = chunk.map((order) => this.cdek.client.getOrderByCdekNumber(+order.cdek_number));
       const results = await Promise.allSettled(promises);
 
       results.forEach((res, index) => {
@@ -264,12 +257,7 @@ export class CdekRegistryCheckService {
         directOrders++;
 
         const paymentType = data.entity?.delivery_detail?.payment_info?.at(0)?.type;
-        const paymentTitle =
-          paymentType === "CARD"
-            ? "Оплата картой"
-            : paymentType === "CASH"
-              ? "Наличные"
-              : undefined;
+        const paymentTitle = paymentType === "CARD" ? "Оплата картой" : paymentType === "CASH" ? "Наличные" : undefined;
 
         const search = { cdekNumber: [cdek_number] };
         const update = {

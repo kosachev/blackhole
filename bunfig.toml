@@ -14,3 +14,13 @@ semi = true
 singleQuote = false
 sortImports = true
 sortPackageJson = true
+ignorePatterns = ["public/**", "data/**", ".claude/**"]
+
+[lint]
+ignorePatterns = ["public/**", "data/**"]
+
+[lint.rules]
+"@typescript-eslint/no-explicit-any" = "off"
+"eslint/no-unsafe-optional-chaining" = "off"
+"eslint/no-unused-vars" = "off"
+"no-empty" = ["warn", { allowEmptyCatch = true }]

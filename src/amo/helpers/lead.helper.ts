@@ -1,11 +1,6 @@
-import {
-  type CustomFieldsValue,
-  type Lead,
-  type Embedded,
-  type Tag,
-  Amo,
-} from "@shevernitskiy/amo";
+import { Amo, type CustomFieldsValue, type Embedded, type Lead, type Tag } from "@shevernitskiy/amo";
 import type { RequestUpdateLead } from "@shevernitskiy/amo/src/api/lead/types";
+
 import { AMO } from "../amo.constants";
 
 type Options = {
@@ -112,7 +107,6 @@ export class LeadHelper {
   }
 
   private proxify(instance: this) {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
     const handler: ProxyHandler<any> = {
       get(target, key) {
         if (typeof target[key] === "object" && target[key] !== null) {
@@ -120,11 +114,7 @@ export class LeadHelper {
         }
         if (typeof target[key] === "function") {
           return (...args: unknown[]) => {
-            if (
-              ["set", "add", "delete", "clear", "push", "pop", "shift", "unshift", "set"].includes(
-                key.toString(),
-              )
-            ) {
+            if (["set", "add", "delete", "clear", "push", "pop", "shift", "unshift", "set"].includes(key.toString())) {
               instance.to_save = true;
             }
             return target[key](...args);
@@ -163,10 +153,7 @@ export class LeadHelper {
 
     const custom_fields = new Map<number, string>(
       lead.custom_fields?.map((item: CustomFieldsValue) => {
-        if (
-          item.field_id == AMO.CUSTOM_FIELD.DELIVERY_TIME ||
-          item.id == AMO.CUSTOM_FIELD.DELIVERY_TIME
-        ) {
+        if (item.field_id == AMO.CUSTOM_FIELD.DELIVERY_TIME || item.id == AMO.CUSTOM_FIELD.DELIVERY_TIME) {
           return [
             Number(item.field_id ?? item.id!),
             LeadHelper.deliveryIntervalToString(item.values as { value: string }[]),
@@ -179,12 +166,9 @@ export class LeadHelper {
     const tags = new Set<number>(lead.tags?.map((item: Tag) => +item.id));
 
     const goods =
-      options?.load_goods && lead.id
-        ? await LeadHelper.loadGoods(lead.id, client)
-        : new Map<number, Good>();
+      options?.load_goods && lead.id ? await LeadHelper.loadGoods(lead.id, client) : new Map<number, Good>();
 
-    const contact =
-      options?.load_contact && lead.id ? await LeadHelper.loadContact(lead.id, client) : undefined;
+    const contact = options?.load_contact && lead.id ? await LeadHelper.loadContact(lead.id, client) : undefined;
 
     const old_status_id = lead.old_status_id;
     const account_id = lead.account_id;
@@ -206,20 +190,14 @@ export class LeadHelper {
   static async createFromApi(
     client: Amo,
     data: Partial<Lead> & { id: number } & {
-      _embedded?: Pick<
-        Embedded,
-        "loss_reason" | "tags" | "contacts" | "companies" | "catalog_elements"
-      >;
+      _embedded?: Pick<Embedded, "loss_reason" | "tags" | "contacts" | "companies" | "catalog_elements">;
     },
     options?: Options,
   ) {
     const custom_fields = data.custom_fields_values
       ? new Map<number, string>(
           data.custom_fields_values.map((item: CustomFieldsValue) => {
-            if (
-              item.field_id == AMO.CUSTOM_FIELD.DELIVERY_TIME ||
-              item.id == AMO.CUSTOM_FIELD.DELIVERY_TIME
-            ) {
+            if (item.field_id == AMO.CUSTOM_FIELD.DELIVERY_TIME || item.id == AMO.CUSTOM_FIELD.DELIVERY_TIME) {
               return [
                 Number(item.field_id ?? item.id!),
                 LeadHelper.deliveryIntervalToString(item.values as { value: string }[]),
@@ -272,10 +250,7 @@ export class LeadHelper {
 
     const contact = await client.contact.getContactById(contact_id);
     const custom_fields = new Map<number, string>(
-      contact.custom_fields_values?.map((item) => [
-        item.field_id ?? item.id,
-        item.values?.at(0)?.value as string,
-      ]),
+      contact.custom_fields_values?.map((item) => [item.field_id ?? item.id, item.values?.at(0)?.value as string]),
     );
 
     return {
@@ -339,16 +314,10 @@ export class LeadHelper {
   private toApi = {
     customFields: (): CustomFieldsValue[] => {
       return [...this.custom_fields.entries()]
-        .filter(
-          (item) =>
-            item[0] !== AMO.CUSTOM_FIELD.DELIVERY_TIME && item[0] !== AMO.CUSTOM_FIELD.FULLPAY,
-        )
+        .filter((item) => item[0] !== AMO.CUSTOM_FIELD.DELIVERY_TIME && item[0] !== AMO.CUSTOM_FIELD.FULLPAY)
         .map(([id, value]) => ({
           field_id: id, // field_id not id!
-          values:
-            value === undefined || value === null
-              ? null
-              : [{ value: Array.isArray(value) ? +value[0] : value }],
+          values: value === undefined || value === null ? null : [{ value: Array.isArray(value) ? +value[0] : value }],
         }));
     },
     tags: (): Pick<Tag, "id">[] => {
@@ -534,9 +503,7 @@ export class LeadHelper {
   }
 
   getDiscountMultiplyier(): number {
-    const discount = Number(
-      ((this.custom_fields.get(AMO.CUSTOM_FIELD.DISCOUNT) as string) ?? "").replaceAll("%", ""),
-    );
+    const discount = Number(((this.custom_fields.get(AMO.CUSTOM_FIELD.DISCOUNT) as string) ?? "").replaceAll("%", ""));
     return isNaN(discount) ? 1 : discount > 100 ? 1 : (100 - discount) / 100;
   }
 

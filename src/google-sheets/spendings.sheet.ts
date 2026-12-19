@@ -15,9 +15,7 @@ export class SpendingsSheet {
 
   async addSpendings(spendings: SpendingsEntry[]): Promise<SpendingsAddResult> {
     const rows = await this.sheet.addRows(
-      spendings.map((spending) =>
-        SpendingsSheet.columns.map((column) => spending[column] ?? ""),
-      ),
+      spendings.map((spending) => SpendingsSheet.columns.map((column) => spending[column] ?? "")),
       { raw: true },
     );
 

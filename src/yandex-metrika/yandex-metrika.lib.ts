@@ -22,12 +22,7 @@ export class YandexMetrikaClient {
     private readonly on_error?: (error: YandexMetrikaError) => void | Promise<void>,
   ) {}
 
-  private async request(
-    counter: number,
-    client_id_type: "CLIENT_ID" | "YCLID",
-    data: CSVData,
-    comment?: string,
-  ) {
+  private async request(counter: number, client_id_type: "CLIENT_ID" | "YCLID", data: CSVData, comment?: string) {
     try {
       const boundary = "------------------------" + Math.random().toString(36).slice(2);
 
@@ -46,7 +41,7 @@ export class YandexMetrikaClient {
       const res = await fetch(url, {
         method: "POST",
         headers: {
-          Authorization: `OAuth ${this.token}`,
+          "Authorization": `OAuth ${this.token}`,
           "Content-Type": `multipart/form-data; boundary=${boundary}`,
         },
         body: body,

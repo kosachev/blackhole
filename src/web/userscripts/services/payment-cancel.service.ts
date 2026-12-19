@@ -1,9 +1,5 @@
-import {
-  BadRequestException,
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-} from "@nestjs/common";
+import { BadRequestException, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
+
 import { AmoService } from "../../../amo/amo.service";
 import { TBankService } from "../../../tbank/tbank.service";
 
@@ -30,9 +26,7 @@ export class PaymentCancelService {
     try {
       await this.tbankService.cancelPayment(data.paymentId);
 
-      this.logger.log(
-        `USERSCRIPT_PAYMENT_CANCEL, leadId: ${data.leadId}, paymentId: ${data.paymentId}`,
-      );
+      this.logger.log(`USERSCRIPT_PAYMENT_CANCEL, leadId: ${data.leadId}, paymentId: ${data.paymentId}`);
     } catch (error) {
       this.logger.error(
         `USERSCRIPT_PAYMENT_CANCEL_ERROR, leadId: ${data.leadId}, paymentId: ${data.paymentId}, error: ${error.message}`,

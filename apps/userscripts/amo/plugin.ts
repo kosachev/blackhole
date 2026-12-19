@@ -7,7 +7,6 @@ export abstract class Plugin {
     return "";
   }
 
-
   protected addTopListButton(params: { id: string; icon: string; text: string; onClick: () => void }) {
     const toplist = $("div.card-fields__top-name-more").find("ul");
     if ($(toplist).find(`li div#${params.id}`).length === 0) {

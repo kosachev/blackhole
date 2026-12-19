@@ -1,5 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
 import { CronTime } from "cron";
+
 import { AMO } from "../amo/amo.constants";
 
 export const CDEK_HANGS_TIMEZONE = "Europe/Moscow";
@@ -78,9 +79,7 @@ export function validateFiveFieldCron(expression: string): string {
   try {
     new CronTime(trimmed, CDEK_HANGS_TIMEZONE).sendAt();
   } catch (error) {
-    throw new BadRequestException(
-      `Invalid cron expression: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    throw new BadRequestException(`Invalid cron expression: ${error instanceof Error ? error.message : String(error)}`);
   }
   return parts.join(" ");
 }
@@ -158,7 +157,8 @@ export function validateCdekHangsSettings(input: unknown): CdekHangsCronSettings
   }
   const chatIds: string[] = [];
   for (const item of body["chatIds"]) {
-    const raw = typeof item === "number" && Number.isInteger(item) ? String(item) : typeof item === "string" ? item.trim() : null;
+    const raw =
+      typeof item === "number" && Number.isInteger(item) ? String(item) : typeof item === "string" ? item.trim() : null;
     if (raw === null) {
       throw new BadRequestException("chatIds must contain numeric Telegram chat IDs");
     }
@@ -183,10 +183,7 @@ export function validateCdekHangsSettings(input: unknown): CdekHangsCronSettings
   };
 }
 
-export function normalizeStoredSettings(
-  stored: unknown,
-  defaultChatId?: string | number,
-): CdekHangsCronSettings {
+export function normalizeStoredSettings(stored: unknown, defaultChatId?: string | number): CdekHangsCronSettings {
   const defaults = defaultCdekHangsSettings(defaultChatId);
   if (!stored || typeof stored !== "object") return defaults;
   const record = stored as Record<string, unknown>;
@@ -195,7 +192,9 @@ export function normalizeStoredSettings(
       enabled: typeof record["enabled"] === "boolean" ? record["enabled"] : defaults.enabled,
       cron: typeof record["cron"] === "string" ? record["cron"] : defaults.cron,
       thresholdDays:
-        typeof record["thresholdDays"] === "number" && Number.isFinite(record["thresholdDays"]) && record["thresholdDays"] >= 0
+        typeof record["thresholdDays"] === "number" &&
+        Number.isFinite(record["thresholdDays"]) &&
+        record["thresholdDays"] >= 0
           ? record["thresholdDays"]
           : defaults.thresholdDays,
       amoStatuses: normalizeAmoStatuses(record["amoStatuses"], defaults.amoStatuses),

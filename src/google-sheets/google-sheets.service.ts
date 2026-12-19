@@ -1,11 +1,12 @@
-import { JWT } from "google-auth-library";
-import { GoogleSpreadsheet } from "google-spreadsheet";
 import { Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { JWT } from "google-auth-library";
+import { GoogleSpreadsheet } from "google-spreadsheet";
+
+import { CdekPriceSheet } from "./cdek-price.sheet";
+import { KpiSheet } from "./kpi.sheet";
 import { SalesSheet } from "./sales.sheet";
 import { SpendingsSheet } from "./spendings.sheet";
-import { KpiSheet } from "./kpi.sheet";
-import { CdekPriceSheet } from "./cdek-price.sheet";
 
 @Injectable()
 export class GoogleSheetsService implements OnModuleInit {
@@ -52,17 +53,13 @@ export class GoogleSheetsService implements OnModuleInit {
   private async init(): Promise<void> {
     await this.doc.loadInfo();
 
-    const sales = new SalesSheet(
-      this.doc.sheetsByTitle[this.config.get<string>("GOOGLE_SALES_SHEET_NAME")],
-    );
+    const sales = new SalesSheet(this.doc.sheetsByTitle[this.config.get<string>("GOOGLE_SALES_SHEET_NAME")]);
     await sales.onInit();
     this.salesSheet = sales;
     this.spendingsSheet = new SpendingsSheet(
       this.doc.sheetsByTitle[this.config.get<string>("GOOGLE_SPENDINGS_SHEET_NAME")],
     );
-    this.kpiSheet = new KpiSheet(
-      this.doc.sheetsByTitle[this.config.get<string>("GOOGLE_KPI_SHEET_NAME")],
-    );
+    this.kpiSheet = new KpiSheet(this.doc.sheetsByTitle[this.config.get<string>("GOOGLE_KPI_SHEET_NAME")]);
     this.cdekPriceSheet = new CdekPriceSheet(
       this.doc.sheetsByTitle[this.config.get<string>("GOOGLE_CDEK_PRICE_SHEET_NAME")],
     );

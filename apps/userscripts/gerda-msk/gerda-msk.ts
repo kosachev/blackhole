@@ -19,9 +19,10 @@ type Data = {
     );
     let size = "";
     if (selectedSize && selectedSize.value !== "0" && selectedSize.value !== "") {
-      size = selectedSize.tagName === "SELECT"
-        ? (selectedSize as HTMLSelectElement).selectedOptions[0]?.textContent?.trim() ?? ""
-        : (selectedSize as HTMLInputElement).labels?.[0]?.textContent?.trim() ?? "";
+      size =
+        selectedSize.tagName === "SELECT"
+          ? ((selectedSize as HTMLSelectElement).selectedOptions[0]?.textContent?.trim() ?? "")
+          : ((selectedSize as HTMLInputElement).labels?.[0]?.textContent?.trim() ?? "");
     }
 
     return {
@@ -60,20 +61,12 @@ type Data = {
 
       if (!res.ok) {
         console.error("ERROR");
-        alert(
-          `${name}\nАртикул: ${sku}\nРазмер: ${data.size ?? "-"}\nЦена: ${
-            data.price
-          }\n\nРезультат: ❌ ОШИБКА`,
-        );
+        alert(`${name}\nАртикул: ${sku}\nРазмер: ${data.size ?? "-"}\nЦена: ${data.price}\n\nРезультат: ❌ ОШИБКА`);
         return;
       }
     } catch (err) {
       console.error("ERROR", err);
-      alert(
-        `${name}\nАртикул: ${sku}\nРазмер: ${data.size ?? "-"}\nЦена: ${
-          data.price
-        }\n\nРезультат: ❌ ОШИБКА`,
-      );
+      alert(`${name}\nАртикул: ${sku}\nРазмер: ${data.size ?? "-"}\nЦена: ${data.price}\n\nРезультат: ❌ ОШИБКА`);
       return;
     }
 
@@ -112,9 +105,7 @@ type Data = {
 
     const updateSku = () => {
       const current = parseData();
-      $(".extra_fields #sku").text(
-        current.code ? generateSku(current.code, current.size) : "Не указан код товара",
-      );
+      $(".extra_fields #sku").text(current.code ? generateSku(current.code, current.size) : "Не указан код товара");
     };
 
     // Delegated events also cover size controls replaced by JoomShopping AJAX.

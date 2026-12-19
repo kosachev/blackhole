@@ -229,9 +229,7 @@ export class Receipt extends Plugin {
     const items = $("li.scan_li");
     const total = items.length;
     const ready = items.filter(".scanned").length;
-    const hasData = items
-      .toArray()
-      .some((el) => JSON.parse($(el).attr("data-barcodes") || "[]").length > 0);
+    const hasData = items.toArray().some((el) => JSON.parse($(el).attr("data-barcodes") || "[]").length > 0);
 
     $("#statTotal .stat-value").text(total);
     $("#statScanned .stat-value").text(ready);

@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import type { Server } from "node:http";
+
 import { ConfigService } from "@nestjs/config";
 import type { NestNodeApplication } from "@nestjs/platform-node";
-import type { Server } from "node:http";
 import { WebSocket as NodeWebSocket } from "ws";
-import { RealtimeService } from "../../src/web/realtime/realtime.service";
+
 import { DbUiAuthService } from "../../src/web/db-ui/auth/db-ui-auth.service";
+import { RealtimeService } from "../../src/web/realtime/realtime.service";
 import { createTestApp } from "../helpers/create-test-app";
 
 type Message = Record<string, any>;
@@ -222,9 +224,7 @@ describe("DB UI realtime", () => {
   });
 
   test("rejects cross-origin upgrades", async () => {
-    await expect(
-      connect(`${base}/web/db_ui/ws`, { origin: "https://evil.example" }),
-    ).rejects.toThrow();
+    await expect(connect(`${base}/web/db_ui/ws`, { origin: "https://evil.example" })).rejects.toThrow();
   });
 
   test("filters published topic payloads per connection scope", async () => {

@@ -41,7 +41,7 @@ jobs:
           git push origin ${{ github.ref_name }}
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile --cpu=arm64 --os=linux
+        run: bun install --frozen-lockfile
 
       - name: Build
         run: |

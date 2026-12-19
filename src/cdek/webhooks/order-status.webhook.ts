@@ -1,12 +1,12 @@
-import type { UpdateOrderStatus } from "cdek/src/types/api/webhook";
-
 import { Injectable, InternalServerErrorException } from "@nestjs/common";
 import type { EntityLink, Task } from "@shevernitskiy/amo";
-import { AbstractWebhook } from "./abstract.webhook";
+import type { UpdateOrderStatus } from "cdek/src/types/api/webhook";
+
 import { AMO } from "../../amo/amo.constants";
-import { stringDate, timestamp } from "../../utils/timestamp.function";
 import { LeadHelper } from "../../amo/helpers/lead.helper";
 import type { SalesUpdateResult } from "../../google-sheets/sales.sheet";
+import { stringDate, timestamp } from "../../utils/timestamp.function";
+import { AbstractWebhook } from "./abstract.webhook";
 
 const status_reason_code = {
   "1": " по причине неверного адреса (1)",
@@ -125,9 +125,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
           AMO.CUSTOM_FIELD.CDEK_STATUS,
           `${data.attributes.status_code}${
             data.attributes.status_reason_code ? "/" + data.attributes.status_reason_code : ""
-          }${
-            data.attributes.city_name ? ", " + data.attributes.city_name : ""
-          }, ${new Date().toLocaleString("ru-RU")}`,
+          }${data.attributes.city_name ? ", " + data.attributes.city_name : ""}, ${new Date().toLocaleString("ru-RU")}`,
         ],
       ],
     };
@@ -178,10 +176,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
           parsed.note = `✔ СДЭК${prefix}: возврат получен (4)`;
           parsed.status = AMO.STATUS.CLOSED;
           parsed.pipeline = AMO.PIPELINE.RETURN;
-          this.cancelTasksByText(
-            +data.attributes.number,
-            "Возврат выдан на доставку курьеру. Принять возврат",
-          );
+          this.cancelTasksByText(+data.attributes.number, "Возврат выдан на доставку курьеру. Принять возврат");
 
           this.cdekReturnRecieved(data.attributes.number);
           break;
@@ -251,9 +246,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
       filter: (filter) => filter.single("entity_id", lead_id),
     });
 
-    const tasks_to_close = data._embedded.tasks
-      .filter((task) => task.text === text)
-      .map((task) => task.id);
+    const tasks_to_close = data._embedded.tasks.filter((task) => task.text === text).map((task) => task.id);
 
     if (tasks_to_close.length > 0) {
       await this.amo.task.updateTasks(
@@ -363,12 +356,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
       ]),
     ]);
 
-    this.cdekPartialReturn(
-      data.attributes.number,
-      return_lead._embedded.leads[0].id.toString(),
-      successSku,
-      returnSku,
-    );
+    this.cdekPartialReturn(data.attributes.number, return_lead._embedded.leads[0].id.toString(), successSku, returnSku);
 
     this.logger.log(
       `CDEK_PARTIAL_RETURN, direct_id: ${direct_lead.id}, return_id: ${return_lead._embedded.leads[0].id}`,
@@ -396,9 +384,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
     if (!data.attributes.related_entities?.at(0)?.uuid) {
       throw new InternalServerErrorException("Not found related entity uuid in reverse order");
     }
-    const lead_by_direct_uuid = await this.getReturnLeadByCdekUUID(
-      data.attributes.related_entities[0].uuid,
-    );
+    const lead_by_direct_uuid = await this.getReturnLeadByCdekUUID(data.attributes.related_entities[0].uuid);
     if (!lead_by_direct_uuid) {
       await this.telegram.textToAdmin(
         `Для возвратного заказа сдэка ${data.attributes.cdek_number} не найдено сделок по прямом и обратному uuid`,
@@ -476,11 +462,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
     try {
       const lead = await LeadHelper.createFromId(this.amo, +leadId, { load_goods: true });
 
-      const site = lead.tags.has(AMO.TAG.SITE)
-        ? "Gerda"
-        : lead.tags.has(AMO.TAG.TILDA)
-          ? "gerdacollection"
-          : undefined;
+      const site = lead.tags.has(AMO.TAG.SITE) ? "Gerda" : lead.tags.has(AMO.TAG.TILDA) ? "gerdacollection" : undefined;
 
       const salesEntry = {
         shippingDate: stringDate(),
@@ -517,21 +499,12 @@ export class OrderStatusWebhook extends AbstractWebhook {
       ]);
 
       if (result.addedEntries > 0) {
-        this.logger.log(
-          `ADD_LEAD, leadId: ${leadId}, added entries: ${result.addedEntries}`,
-          "GoogleSheets",
-        );
+        this.logger.log(`ADD_LEAD, leadId: ${leadId}, added entries: ${result.addedEntries}`, "GoogleSheets");
       } else {
-        this.logger.warn(
-          `ADD_LEAD, leadId: ${leadId}, added entries: ${result.addedEntries}`,
-          "GoogleSheets",
-        );
+        this.logger.warn(`ADD_LEAD, leadId: ${leadId}, added entries: ${result.addedEntries}`, "GoogleSheets");
       }
     } catch (error) {
-      this.logger.error(
-        `ADD_LEAD_ERROR, leadId: ${leadId}, error: ${error.message}`,
-        "GoogleSheets",
-      );
+      this.logger.error(`ADD_LEAD_ERROR, leadId: ${leadId}, error: ${error.message}`, "GoogleSheets");
       await this.amo.note.addNotes("leads", [
         {
           entity_id: +leadId,
@@ -544,10 +517,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
     }
   }
 
-  private async cdekGoogleSheetsUpdate(
-    leadId: string,
-    operation: () => Promise<SalesUpdateResult>,
-  ): Promise<void> {
+  private async cdekGoogleSheetsUpdate(leadId: string, operation: () => Promise<SalesUpdateResult>): Promise<void> {
     try {
       const result = await operation();
 
@@ -571,10 +541,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
         "GoogleSheets",
       );
     } catch (error) {
-      this.logger.error(
-        `UPDATE_LEAD_ERROR, leadId: ${leadId}, error: ${error.message}`,
-        "GoogleSheets",
-      );
+      this.logger.error(`UPDATE_LEAD_ERROR, leadId: ${leadId}, error: ${error.message}`, "GoogleSheets");
       await this.amo.note.addNotes("leads", [
         {
           entity_id: +leadId,
@@ -589,9 +556,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
 
   private async cdekFullSuccess(leadId: string): Promise<void> {
     this.db.sales.cdekFullSuccess(leadId);
-    await this.cdekGoogleSheetsUpdate(leadId, () =>
-      this.googleSheets.sales.cdekFullSuccess(leadId),
-    );
+    await this.cdekGoogleSheetsUpdate(leadId, () => this.googleSheets.sales.cdekFullSuccess(leadId));
   }
 
   private async cdekFullReturn(leadId: string): Promise<void> {
@@ -607,13 +572,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
     paymentType?: string,
   ): Promise<void> {
     try {
-      this.db.sales.cdekPartialReturn(
-        leadId,
-        returnLeadId,
-        goodSkuSuccess,
-        goodSkuReturn,
-        paymentType,
-      );
+      this.db.sales.cdekPartialReturn(leadId, returnLeadId, goodSkuSuccess, goodSkuReturn, paymentType);
       const result = await this.googleSheets.sales.cdekPartialReturn(
         leadId,
         returnLeadId,
@@ -672,10 +631,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
     }
   }
 
-  private async cdekReturnCdekNumber(
-    returnLeadId: string,
-    returnCdekNumber: string,
-  ): Promise<void> {
+  private async cdekReturnCdekNumber(returnLeadId: string, returnCdekNumber: string): Promise<void> {
     this.db.sales.cdekReturnCdekNumber(returnLeadId, returnCdekNumber);
     await this.cdekGoogleSheetsUpdate(returnLeadId, () =>
       this.googleSheets.sales.cdekReturnCdekNumber(returnLeadId, returnCdekNumber),
@@ -684,9 +640,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
 
   private async cdekReturnRecieved(returnLeadId: string): Promise<void> {
     this.db.sales.cdekReturnRecieved(returnLeadId);
-    await this.cdekGoogleSheetsUpdate(returnLeadId, () =>
-      this.googleSheets.sales.cdekReturnRecieved(returnLeadId),
-    );
+    await this.cdekGoogleSheetsUpdate(returnLeadId, () => this.googleSheets.sales.cdekReturnRecieved(returnLeadId));
   }
 
   private async getReturnLossReason(leadId: number): Promise<number | undefined> {
@@ -695,8 +649,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
         with: ["catalog_elements", "contacts"],
       });
 
-      if (lead._embedded.tags?.find((item) => item.id === AMO.TAG.RETURN))
-        return AMO.LOSS_REASON.CDEK_RETURN;
+      if (lead._embedded.tags?.find((item) => item.id === AMO.TAG.RETURN)) return AMO.LOSS_REASON.CDEK_RETURN;
 
       if (lead._embedded.tags?.find((item) => item.id === AMO.TAG.PARTIAL_RETURN))
         return AMO.LOSS_REASON.CDEK_PARTIAL_RETURN;

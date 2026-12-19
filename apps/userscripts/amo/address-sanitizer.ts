@@ -32,9 +32,7 @@ export class AddressSanitizer extends Plugin {
 
     $(`div[data-id=${AMO.CUSTOM_FIELD.CITY}] > div`)
       .first()
-      .append(
-        `<span id="address_sanitizer_trigger" style="margin-left: 5px; cursor: pointer">⟳</span>`,
-      );
+      .append(`<span id="address_sanitizer_trigger" style="margin-left: 5px; cursor: pointer">⟳</span>`);
 
     CFV(AMO.CUSTOM_FIELD.CITY).on("input", this.render);
     CFV(AMO.CUSTOM_FIELD.CITY).on("change", this.render);
@@ -175,10 +173,7 @@ export class AddressSanitizer extends Plugin {
     if (street?.length > 0) form.append(`CFV[${AMO.CUSTOM_FIELD.STREET}]`, street);
     if (building?.length > 0) form.append(`CFV[${AMO.CUSTOM_FIELD.BUILDING}]`, building);
     if (flat?.length > 0) form.append(`CFV[${AMO.CUSTOM_FIELD.FLAT}]`, flat);
-    form.append(
-      `lead[STATUS]`,
-      $("div#card_status_view_mode[data-status-id]").attr("data-status-id"),
-    );
+    form.append(`lead[STATUS]`, $("div#card_status_view_mode[data-status-id]").attr("data-status-id"));
     form.append(`lead[PIPELINE_ID]`, $('input[name="lead[PIPELINE_ID]"]').attr("value"));
     form.append(`ID`, this.lead_id.toString());
 

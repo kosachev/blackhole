@@ -1,13 +1,11 @@
-import { Body, Controller, Logger, Post, Get, UseInterceptors, Query } from "@nestjs/common";
+import { Body, Controller, Get, Logger, Post, Query, UseInterceptors } from "@nestjs/common";
+
+import { AutoOkResponse } from "../utils/auto-ok-response.interceptor";
+import { type CdekRegistryCheckResult, CdekRegistryCheckService } from "./cdek-registry-check.service";
+import { DownloadPhotoWebhook } from "./webhooks/download-photo.webhook";
 import { OrderStatusWebhook } from "./webhooks/order-status.webhook";
 import { PrealertCloseWebhook } from "./webhooks/prealert-close.webhook";
-import { DownloadPhotoWebhook } from "./webhooks/download-photo.webhook";
 import { PrintFormWebhook } from "./webhooks/print-form.webhook";
-import { AutoOkResponse } from "../utils/auto-ok-response.interceptor";
-import {
-  type CdekRegistryCheckResult,
-  CdekRegistryCheckService,
-} from "./cdek-registry-check.service";
 
 @Controller("cdek")
 export class CdekController {

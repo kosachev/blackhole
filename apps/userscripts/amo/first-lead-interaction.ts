@@ -1,5 +1,5 @@
-import { BACKEND_BASE_URL, card, contactId, fieldValue, mainUserId } from "../common";
 import { AMO } from "../../../src/amo/amo.constants";
+import { BACKEND_BASE_URL, card, contactId, fieldValue, mainUserId } from "../common";
 
 type RequestData = {
   leadId: number;
@@ -42,11 +42,7 @@ export class FirstLeadInteraction extends Plugin {
       if (fti !== "") return;
     } else {
       const responsible_id = mainUserId();
-      if (
-        responsible_id !== "" &&
-        responsible_id !== "0" &&
-        responsible_id !== AMO.USER.ADMIN.toString()
-      ) {
+      if (responsible_id !== "" && responsible_id !== "0" && responsible_id !== AMO.USER.ADMIN.toString()) {
         return;
       }
     }
@@ -65,16 +61,12 @@ export class FirstLeadInteraction extends Plugin {
       return;
     }
 
-    const userSourceMessage = Array.from(
-      document.querySelectorAll(".feed-note__message_paragraph").values(),
-    )
+    const userSourceMessage = Array.from(document.querySelectorAll(".feed-note__message_paragraph").values())
       .find((item) => item.textContent?.match(userSourcePattern) !== null)
       ?.textContent.match(userSourcePattern);
 
-    const raw_contact_id =
-      this.entityType === "contacts" ? this.lead_id : Number(contactId().val());
-    const contact_id =
-      Number.isSafeInteger(raw_contact_id) && raw_contact_id > 0 ? raw_contact_id : undefined;
+    const raw_contact_id = this.entityType === "contacts" ? this.lead_id : Number(contactId().val());
+    const contact_id = Number.isSafeInteger(raw_contact_id) && raw_contact_id > 0 ? raw_contact_id : undefined;
     const data = {
       leadId: this.lead_id,
       ...(contact_id !== undefined ? { contactId: contact_id } : {}),

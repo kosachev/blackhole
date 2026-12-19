@@ -1,12 +1,14 @@
 import { Database } from "bun:sqlite";
-import { Glob } from "bun";
-import { Injectable, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import { mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import migration from "./migration.sql" with { type: "text" };
+
+import { Injectable, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { Glob } from "bun";
+
 import { KpiTable } from "./kpi.table";
 import { KvTable } from "./kv.table";
+import migration from "./migration.sql" with { type: "text" };
 import { SalesTable } from "./sales.table";
 import { SpendingsTable } from "./spendings.table";
 

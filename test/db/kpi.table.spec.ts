@@ -1,8 +1,9 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+
 import { applyMigrations } from "../../src/db/db.service";
-import migration from "../../src/db/migration.sql" with { type: "text" };
 import { KpiTable } from "../../src/db/kpi.table";
+import migration from "../../src/db/migration.sql" with { type: "text" };
 
 describe("KpiTable", () => {
   let database: Database;
@@ -74,8 +75,16 @@ describe("KpiTable", () => {
     const before = database.query("SELECT * FROM kpi ORDER BY id").all();
     const rows = kpi.getKpi();
     expect(rows.map((row) => row.id)).toEqual([3, 2, 1, 4]);
-    expect(rows[2]).toEqual({ id: 1, kpiReachedAt: 100, leadCreatedAt: null, leadId: "42",
-      responsibleUser: "Manager-2", statusUser: "", kpiType: "visit", price: 50000 });
+    expect(rows[2]).toEqual({
+      id: 1,
+      kpiReachedAt: 100,
+      leadCreatedAt: null,
+      leadId: "42",
+      responsibleUser: "Manager-2",
+      statusUser: "",
+      kpiType: "visit",
+      price: 50000,
+    });
     expect(rows[3].kpiReachedAt).toBeNull();
     expect(database.query("SELECT * FROM kpi ORDER BY id").all()).toEqual(before);
   });

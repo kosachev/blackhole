@@ -1,15 +1,9 @@
-import { Injectable, type MessageEvent } from "@nestjs/common";
-import {
-  watchFile,
-  unwatchFile,
-  type PathLike,
-  createReadStream,
-  readFileSync,
-  Stats,
-} from "node:fs";
+import { createReadStream, type PathLike, readFileSync, Stats, unwatchFile, watchFile } from "node:fs";
 import { resolve } from "node:path";
-import { Observable } from "rxjs";
+
+import { Injectable, type MessageEvent } from "@nestjs/common";
 import type { NodeRequest } from "@nestjs/platform-node";
+import { Observable } from "rxjs";
 
 @Injectable()
 export class LogViewerService {
@@ -23,9 +17,7 @@ export class LogViewerService {
     return new Observable<MessageEvent>((subscriber) => {
       if (preload) {
         const content = readFileSync(resolve(process.cwd(), file), { encoding: "utf8" });
-        content
-          .split("\n")
-          .forEach((line) => line.trim() !== "" && subscriber.next({ data: line }));
+        content.split("\n").forEach((line) => line.trim() !== "" && subscriber.next({ data: line }));
       }
       const listener = async (curr: Stats, prev: Stats) => {
         (await this.readNBytes(file, prev.size, curr.size))

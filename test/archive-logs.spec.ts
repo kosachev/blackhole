@@ -1,8 +1,10 @@
-import { describe, test, expect, beforeAll, afterAll, setSystemTime } from "bun:test";
-import { ArchiveLogsJob } from "../src/cron/jobs/archive-logs.cron";
-import { ConfigService } from "@nestjs/config";
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
 import fs from "node:fs/promises";
 import path from "node:path";
+
+import { ConfigService } from "@nestjs/config";
+
+import { ArchiveLogsJob } from "../src/cron/jobs/archive-logs.cron";
 
 describe("ArchiveLogsJob", () => {
   const testLogsDir = path.join(import.meta.dir, "test-logs");

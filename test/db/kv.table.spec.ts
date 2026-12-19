@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
+
 import { applyMigrations } from "../../src/db/db.service";
 import { KvTable } from "../../src/db/kv.table";
 import migration from "../../src/db/migration.sql" with { type: "text" };

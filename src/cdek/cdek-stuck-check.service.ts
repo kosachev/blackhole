@@ -1,8 +1,9 @@
-import { Injectable, Logger, Optional, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
+import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { SchedulerRegistry } from "@nestjs/schedule";
 import type { ResponseGetLeads } from "@shevernitskiy/amo/src/api/lead/types";
 import { CronJob } from "cron";
+
 import { AMO } from "../amo/amo.constants";
 import { AmoService } from "../amo/amo.service";
 import { DbService } from "../db/db.service";
@@ -141,7 +142,9 @@ export class CdekStuckCheckService implements OnApplicationBootstrap, OnModuleDe
         failedChats,
         error: failedChats.length > 0 ? `Failed chats: ${failedChats.join(", ")}` : null,
       });
-      this.logger.log(`Result: ${stuckLeads.length} stuck leads, notified ${sentCount}/${settings.chatIds.length} chats`);
+      this.logger.log(
+        `Result: ${stuckLeads.length} stuck leads, notified ${sentCount}/${settings.chatIds.length} chats`,
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.saveLastRun({
@@ -231,20 +234,18 @@ export class CdekStuckCheckService implements OnApplicationBootstrap, OnModuleDe
 
     for (const lead of rawLeads) {
       const fields = lead.custom_fields_values ?? [];
-      const trackcode = fields.find(
-        (item) => item.field_id === AMO.CUSTOM_FIELD.TRACK_NUMBER && item.values?.at(0)?.value,
-      )?.values?.at(0)?.value;
-      const deliveryType = fields.find(
-        (item) => item.field_id === AMO.CUSTOM_FIELD.DELIVERY_TYPE,
-      )?.values?.at(0)?.value;
+      const trackcode = fields
+        .find((item) => item.field_id === AMO.CUSTOM_FIELD.TRACK_NUMBER && item.values?.at(0)?.value)
+        ?.values?.at(0)?.value;
+      const deliveryType = fields
+        .find((item) => item.field_id === AMO.CUSTOM_FIELD.DELIVERY_TYPE)
+        ?.values?.at(0)?.value;
 
       if (typeof trackcode !== "string" || !trackcode || deliveryType !== "Экспресс по России") {
         continue;
       }
 
-      const cdekStatusRaw = fields.find(
-        (item) => item.field_id === AMO.CUSTOM_FIELD.CDEK_STATUS,
-      )?.values?.at(0)?.value;
+      const cdekStatusRaw = fields.find((item) => item.field_id === AMO.CUSTOM_FIELD.CDEK_STATUS)?.values?.at(0)?.value;
       const cdekStatus = typeof cdekStatusRaw === "string" ? cdekStatusRaw : "";
       const statusDate = cdekStatus ? CdekStuckCheckService.parseStatusDate(cdekStatus) : null;
 

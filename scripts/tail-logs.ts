@@ -1,5 +1,6 @@
-import { EventSource } from "eventsource";
 import { inspect } from "node:util";
+
+import { EventSource } from "eventsource";
 
 const COLORS = {
   Reset: "\x1b[0m",

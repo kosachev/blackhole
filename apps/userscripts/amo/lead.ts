@@ -1,19 +1,19 @@
-import { ContactMerge } from "./contact-merge";
 import { AMO } from "../../../src/amo/amo.constants";
-import { Plugin } from "./plugin";
-import { CdekPickup } from "./cdek-pickup";
-import { DeliveryPrice } from "./delivery-price";
-import { ParialReturn } from "./partial-return";
-import { PrintPdf } from "./print-pdf";
 import { CFV, deliveryTariff, deliveryType, validateIndexCf, validatePVZCf } from "../common";
-import { PVZPicker } from "./pvz-picker";
-import { LeadPrice } from "./lead-price";
-import { Permit } from "./permit";
 import { AddressSanitizer } from "./address-sanitizer";
-import { Modal } from "./modal";
+import { CdekPickup } from "./cdek-pickup";
 import { CloneLead } from "./clone-lead";
+import { ContactMerge } from "./contact-merge";
+import { DeliveryPrice } from "./delivery-price";
 import { FirstLeadInteraction } from "./first-lead-interaction";
+import { LeadPrice } from "./lead-price";
+import { Modal } from "./modal";
+import { ParialReturn } from "./partial-return";
 import { PaymentCancel } from "./payment-cancel";
+import { Permit } from "./permit";
+import { Plugin } from "./plugin";
+import { PrintPdf } from "./print-pdf";
+import { PVZPicker } from "./pvz-picker";
 import { Receipt } from "./receipt";
 import { Sms } from "./sms";
 
@@ -76,10 +76,7 @@ export class Lead {
       if (Number.isInteger(gmt)) {
         const localtime = new Date(Date.now() - 3 * 3600 * 1000 + gmt * 3600 * 1000);
         el.val(
-          `${gmt > 0 ? "+" + gmt : gmt} ${localtime.getHours()}:${localtime
-            .getMinutes()
-            .toString()
-            .padStart(2, "0")}`,
+          `${gmt > 0 ? "+" + gmt : gmt} ${localtime.getHours()}:${localtime.getMinutes().toString().padStart(2, "0")}`,
         );
       }
     }
@@ -97,10 +94,7 @@ export class Lead {
       const delivery_type = deliveryType();
       console.debug("VALIDATE INDEX FIELD", delivery_type);
 
-      if (
-        (delivery_type === "Экспресс по России" || delivery_type === "Почта России") &&
-        !validateIndexCf()
-      ) {
+      if ((delivery_type === "Экспресс по России" || delivery_type === "Почта России") && !validateIndexCf()) {
         CFV(AMO.CUSTOM_FIELD.INDEX).parent().parent().addClass("validation-not-valid");
       } else {
         CFV(AMO.CUSTOM_FIELD.INDEX).parent().parent().removeClass("validation-not-valid");
@@ -121,11 +115,7 @@ export class Lead {
       const delivery_tariff = deliveryTariff();
       console.debug("VALIDATE INDEX FIELD", delivery_type, delivery_tariff);
 
-      if (
-        delivery_type === "Экспресс по России" &&
-        delivery_tariff === "Склад - Склад" &&
-        !validatePVZCf()
-      ) {
+      if (delivery_type === "Экспресс по России" && delivery_tariff === "Склад - Склад" && !validatePVZCf()) {
         CFV(AMO.CUSTOM_FIELD.PVZ).parent().parent().addClass("validation-not-valid");
       } else {
         CFV(AMO.CUSTOM_FIELD.PVZ).parent().parent().removeClass("validation-not-valid");

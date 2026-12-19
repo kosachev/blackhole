@@ -1,9 +1,11 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import type { ConfigService } from "@nestjs/config";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import type { ConfigService } from "@nestjs/config";
+
 import { applyMigrations, DbService } from "../../src/db/db.service";
 import migration from "../../src/db/migration.sql" with { type: "text" };
 
@@ -20,13 +22,7 @@ describe("DbService", () => {
           "SELECT name FROM sqlite_master WHERE type = 'table' AND name != 'sqlite_sequence' ORDER BY name",
         )
         .all(),
-    ).toEqual([
-      { name: "cdek_price" },
-      { name: "kpi" },
-      { name: "kv" },
-      { name: "sales" },
-      { name: "spendings" },
-    ]);
+    ).toEqual([{ name: "cdek_price" }, { name: "kpi" }, { name: "kv" }, { name: "sales" }, { name: "spendings" }]);
 
     database.close();
   });

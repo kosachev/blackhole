@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+
 import { applyMigrations } from "../../src/db/db.service";
 import migration from "../../src/db/migration.sql" with { type: "text" };
 import { SalesTable } from "../../src/db/sales.table";
@@ -71,10 +72,7 @@ describe("SalesTable", () => {
       discount: "old",
     });
 
-    const result = sales.updateEntry(
-      { leadId: ["100"], cdekNumber: ["CDEK-200"] },
-      { price: 0, discount: "" },
-    );
+    const result = sales.updateEntry({ leadId: ["100"], cdekNumber: ["CDEK-200"] }, { price: 0, discount: "" });
 
     expect(result).toEqual({ foundEntries: 2, updatedEntries: 2 });
     expect(
@@ -98,15 +96,18 @@ describe("SalesTable", () => {
       ],
     });
 
-    expect(
-      sales.updateEntry({ leadId: ["100"], goodSku: ["TWO"] }, { status: "Доставлено" }),
-    ).toEqual({ foundEntries: 1, updatedEntries: 1 });
-    expect(
-      sales.updateEntry({ leadId: ["100"], goodSku: [] }, { status: "Возврат" }),
-    ).toEqual({ foundEntries: 0, updatedEntries: 0 });
-    expect(
-      sales.updateEntry({ goodSku: ["ONE"] }, { status: "Возврат" }),
-    ).toEqual({ foundEntries: 0, updatedEntries: 0 });
+    expect(sales.updateEntry({ leadId: ["100"], goodSku: ["TWO"] }, { status: "Доставлено" })).toEqual({
+      foundEntries: 1,
+      updatedEntries: 1,
+    });
+    expect(sales.updateEntry({ leadId: ["100"], goodSku: [] }, { status: "Возврат" })).toEqual({
+      foundEntries: 0,
+      updatedEntries: 0,
+    });
+    expect(sales.updateEntry({ goodSku: ["ONE"] }, { status: "Возврат" })).toEqual({
+      foundEntries: 0,
+      updatedEntries: 0,
+    });
   });
 
   test("returns found entries without updates for an empty update", async () => {

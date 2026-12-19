@@ -1,13 +1,20 @@
 import { describe, expect, test } from "bun:test";
+
 import { ConfigService } from "@nestjs/config";
+
 import { DbUiAuthService } from "../../src/web/db-ui/auth/db-ui-auth.service";
 
 const password = "test-only-password";
 const hash = await Bun.password.hash(password);
 const secret = "test-only-signing-secret-with-32-bytes";
-const auth = (values = {}) => new DbUiAuthService(new ConfigService({
-  DB_UI_PASSWORD_HASH: hash, DB_UI_TOKEN_SECRET: secret, ...values,
-}));
+const auth = (values = {}) =>
+  new DbUiAuthService(
+    new ConfigService({
+      DB_UI_PASSWORD_HASH: hash,
+      DB_UI_TOKEN_SECRET: secret,
+      ...values,
+    }),
+  );
 
 describe("DB UI authentication", () => {
   test("checks the password through Bun and issues tokens that survive a restart", async () => {
@@ -26,7 +33,13 @@ describe("DB UI authentication", () => {
       await expect(auth().login(value, "test-ip")).rejects.toThrow();
     }
     const { token } = await service.login(password, "test-ip");
-    for (const value of [undefined, "", token, `Bearer ${token}.extra`, `Bearer v1.${"a".repeat(43)}.${"b".repeat(43)}`]) {
+    for (const value of [
+      undefined,
+      "",
+      token,
+      `Bearer ${token}.extra`,
+      `Bearer v1.${"a".repeat(43)}.${"b".repeat(43)}`,
+    ]) {
       expect(() => service.verify(value)).toThrow();
     }
   });
@@ -37,7 +50,8 @@ describe("DB UI authentication", () => {
       { DB_UI_PASSWORD_HASH: await Bun.password.hash(password) },
       { DB_UI_PASSWORD_HASH: "" },
       { DB_UI_TOKEN_SECRET: "" },
-    ]) expect(() => auth(config).verify(`Bearer ${token}`)).toThrow();
+    ])
+      expect(() => auth(config).verify(`Bearer ${token}`)).toThrow();
     await expect(auth({ DB_UI_PASSWORD_HASH: "bad-hash" }).login(password, "test-ip")).rejects.toThrow();
   });
   test("limits attempts per IP before running another password check", async () => {
@@ -71,7 +85,8 @@ describe("DB UI authentication", () => {
   });
   test("rotating the signing secret invalidates guest links", () => {
     const token = auth().issueGuest("1109421", ["1109421"], null);
-    expect(() => auth({ DB_UI_TOKEN_SECRET: "other-test-only-signing-secret-32bytes" })
-      .verify(`Bearer ${token}`)).toThrow();
+    expect(() =>
+      auth({ DB_UI_TOKEN_SECRET: "other-test-only-signing-secret-32bytes" }).verify(`Bearer ${token}`),
+    ).toThrow();
   });
 });

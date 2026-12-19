@@ -141,9 +141,7 @@ export class SalesTable {
         }
 
         const found = this.database
-          .query<{ count: number }, string[]>(
-            `SELECT COUNT(*) AS count FROM sales WHERE ${searchSql.clause}`,
-          )
+          .query<{ count: number }, string[]>(`SELECT COUNT(*) AS count FROM sales WHERE ${searchSql.clause}`)
           .get(...searchSql.bindings);
         const foundEntries = found?.count ?? 0;
 
@@ -164,10 +162,10 @@ export class SalesTable {
           return { foundEntries, updatedEntries: 0 };
         }
 
-        const updated = this.database.run(
-          `UPDATE sales SET ${assignments.join(", ")} WHERE ${searchSql.clause}`,
-          [...updateBindings, ...searchSql.bindings],
-        );
+        const updated = this.database.run(`UPDATE sales SET ${assignments.join(", ")} WHERE ${searchSql.clause}`, [
+          ...updateBindings,
+          ...searchSql.bindings,
+        ]);
 
         return { foundEntries, updatedEntries: updated.changes };
       })
