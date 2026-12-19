@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ConfigService } from "@nestjs/config";
 
-import { StaticController } from "../../src/web/static.controller";
+import { StaticController } from "../../src/web/static/static.controller";
 
 describe("StaticController", () => {
   test("injects configured API keys into the PVZ map", () => {

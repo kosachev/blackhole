@@ -1,4 +1,4 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, type OnApplicationBootstrap } from "@nestjs/common";
 import { CdekService } from "./cdek.service";
 import { AmoService } from "../amo/amo.service";
 import { AMO } from "../amo/amo.constants";
@@ -12,8 +12,10 @@ import type { RequestAddNote } from "@shevernitskiy/amo/src/api/note/types";
 import { stringDate } from "../utils/timestamp.function";
 
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, unlink } from "node:fs/promises";
 import { resolve } from "node:path";
+
+export const CDEK_PROCESSED_REGISTRIES_KEY = "cdek_processed_registries";
 
 type FailedOrder = {
   cdek_number: string;
@@ -41,10 +43,11 @@ export type CdekRegistryCheckResult =
   | ({ startDate: string; daysAmount: number; registries: number } & ProccessOrdersResult);
 
 @Injectable()
-export class CdekRegistryCheckService {
+export class CdekRegistryCheckService implements OnApplicationBootstrap {
   private readonly BATCH_SIZE = 5;
   private readonly LOOKBACK_DAYS = 14;
   private readonly AMOUNT_DAYS = 14;
+  // TODO(phase-2): remove registries.json migration, file imports and path constants
   private readonly PROCESS_REGISTRIES_FILE = resolve(process.cwd(), "./data/registries.json");
   private readonly MAX_PROCESS_REGISTRIES_SIZE = 100;
 
@@ -56,6 +59,32 @@ export class CdekRegistryCheckService {
     private readonly db: DbService,
     private readonly googleSheets: GoogleSheetsService,
   ) {}
+
+  async onApplicationBootstrap(): Promise<void> {
+    await this.migrateProcessRegistriesFile();
+  }
+
+  // TODO(phase-2): remove file migration after registries.json check is dropped
+  private async migrateProcessRegistriesFile(): Promise<void> {
+    if (process.env.NODE_ENV === "test") return;
+    if (!existsSync(this.PROCESS_REGISTRIES_FILE)) return;
+    try {
+      const raw = await readFile(this.PROCESS_REGISTRIES_FILE, "utf8");
+      const data: unknown = JSON.parse(raw);
+      if (!Array.isArray(data) || !data.every((item) => typeof item === "number")) {
+        this.logger.error(`Invalid registries file: ${this.PROCESS_REGISTRIES_FILE}`);
+        return;
+      }
+      const stored = await this.readProccessRegistriesFile();
+      const merged = stored.length === 0 ? data : [...new Set([...stored, ...data])];
+      await this.writeProccessRegistriesFile(merged);
+      await unlink(this.PROCESS_REGISTRIES_FILE);
+    } catch (error) {
+      this.logger.error(
+        `Failed to migrate registries file: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
 
   // executes in 23:55 everyday
   @Cron("0 55 23 * * *")
@@ -381,16 +410,17 @@ export class CdekRegistryCheckService {
     };
   }
 
+  // TODO(phase-2): rename to KV-neutral methods after removing file migration
   async readProccessRegistriesFile(): Promise<number[]> {
-    if (!existsSync(this.PROCESS_REGISTRIES_FILE)) return [];
-    const data = JSON.parse(await readFile(this.PROCESS_REGISTRIES_FILE, "utf8"));
-    return data;
+    const data = this.db.kv.getJson<unknown>(CDEK_PROCESSED_REGISTRIES_KEY);
+    if (!Array.isArray(data)) return [];
+    return data.filter((item): item is number => typeof item === "number");
   }
 
   async writeProccessRegistriesFile(data: number[]): Promise<void> {
     if (data.length > this.MAX_PROCESS_REGISTRIES_SIZE) {
       data.length = this.MAX_PROCESS_REGISTRIES_SIZE;
     }
-    await writeFile(this.PROCESS_REGISTRIES_FILE, JSON.stringify(data, null, 2), "utf8");
+    this.db.kv.setJson(CDEK_PROCESSED_REGISTRIES_KEY, data);
   }
 }

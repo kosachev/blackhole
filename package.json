@@ -1,6 +1,6 @@
 {
   "name": "gerda",
-  "version": "0.2.72",
+  "version": "0.2.73",
   "description": "",
   "author": "shevernitskiy <mahahuha@ya.ru>",
   "private": true,
@@ -46,7 +46,8 @@
     "number-to-words-ru": "^2.4.1",
     "pdf-lib": "^1.17.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.15",
@@ -56,6 +57,7 @@
     "@types/jquery": "^4.0.1",
     "@types/node": "^26.4.0",
     "@types/nodemailer": "^8.0.1",
+    "@types/ws": "^8.18.2",
     "eventsource": "^5.1.1",
     "msw": "^2.15.0",
     "oxlint": "^1.80.0",

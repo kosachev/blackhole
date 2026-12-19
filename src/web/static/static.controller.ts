@@ -1,14 +1,14 @@
 import { Controller, Get, UseFilters, Header } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { GlobalExceptionFilter } from "../utils/global-exception.filter";
+import { GlobalExceptionFilter } from "../../utils/global-exception.filter";
 
-import pvz from "../../public/pvz.html" with { type: "text" };
-import yandex_logo_ru from "../../public/yandex_logo_ru.svg" with { type: "text" };
-import gerda_userscript from "../../public/gerda_userscript.js" with { type: "text" };
-import gerdacollection_userscript from "../../public/gerdacollection_userscript.js" with { type: "text" };
-import shop_userscript from "../../public/shop_userscript.js" with { type: "text" };
+import pvz from "../../../public/pvz.html" with { type: "text" };
+import yandex_logo_ru from "../../../public/yandex_logo_ru.svg" with { type: "text" };
+import gerda_userscript from "../../../public/gerda_userscript.js" with { type: "text" };
+import gerdacollection_userscript from "../../../public/gerdacollection_userscript.js" with { type: "text" };
+import shop_userscript from "../../../public/shop_userscript.js" with { type: "text" };
 
-import db_ui from "../../public/db-ui.html" with { type: "text" };
+import db_ui from "../../../public/db-ui.html" with { type: "text" };
 
 @Controller("public")
 @UseFilters(GlobalExceptionFilter)

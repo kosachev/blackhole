@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { ConfigService } from "@nestjs/config";
-import { DbUiAuthService } from "../../src/web/db-ui-auth.service";
-import { DbUiAuthGuard, type DbUiRequest } from "../../src/web/db-ui-auth.guard";
+import { DbUiAuthService } from "../../src/web/db-ui/auth/db-ui-auth.service";
+import { DbUiAuthGuard, type DbUiRequest } from "../../src/web/db-ui/auth/db-ui-auth.guard";
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { Test } from "@nestjs/testing";
@@ -9,12 +9,12 @@ import { DbService, applyMigrations } from "../../src/db/db.service";
 import { KpiTable } from "../../src/db/kpi.table";
 import { KvTable } from "../../src/db/kv.table";
 import { SalesTable } from "../../src/db/sales.table";
-import { CdekPriceTable } from "../../src/db/cdek-price.table";
+import { setCdekDeltaToKv } from "../../src/cdek/cdek-delta.types";
 import { CdekStuckCheckService } from "../../src/cdek/cdek-stuck-check.service";
 import migration from "../../src/db/migration.sql" with { type: "text" };
-import { DbUiService } from "../../src/web/db-ui.service";
-import { DbUiController } from "../../src/web/db-ui.controller";
-import { DeliveryPriceService } from "../../src/web/delivery-price.service";
+import { DbUiService } from "../../src/web/db-ui/db-ui.service";
+import { DbUiController } from "../../src/web/db-ui/db-ui.controller";
+import { DeliveryPriceService } from "../../src/web/shared/delivery-price.service";
 
 const asRequest = (scope: { admin: boolean; users: string[] | null }) =>
   ({ dbUiScope: scope }) as unknown as DbUiRequest;
@@ -91,7 +91,7 @@ test("cdek delta returns stored value and fresh two-month calculation", async ()
   applyMigrations(database, migration);
   const kpi = new KpiTable(database);
   const sales = new SalesTable(database);
-  const cdekPrice = new CdekPriceTable(database);
+  const kv = new KvTable(database);
   sales.addLead({
     shippingDate: Date.UTC(2026, 7, 20) / 1000 - 3 * 3600,
     leadId: "1",
@@ -101,13 +101,13 @@ test("cdek delta returns stored value and fresh two-month calculation", async ()
     ownerDeliveryPrice: 400,
     goods: [{ name: "Товар", price: 100 }],
   });
-  cdekPrice.setCdekDelta(12.5);
+  setCdekDeltaToKv(kv, 12.5);
   const module = await Test.createTestingModule({
     controllers: [DbUiController],
     providers: [
       DbUiService, DbUiAuthService, DbUiAuthGuard,
       { provide: ConfigService, useValue: { get: () => "400" } },
-      { provide: DbService, useValue: { kpi, sales, cdekPrice } },
+      { provide: DbService, useValue: { kpi, sales, kv } },
       { provide: DeliveryPriceService, useValue: { getCdekPriceAddition: () => 350 } },
     ],
   }).compile();

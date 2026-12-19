@@ -5,7 +5,7 @@ import {
   Logger,
 } from "@nestjs/common";
 
-import { normalizePhone, SmsService } from "../sms/sms.service";
+import { normalizePhone, SmsService } from "../../../sms/sms.service";
 
 export type RequestSms = {
   lead_id: number;

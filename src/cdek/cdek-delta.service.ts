@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger, type OnApplicationBootstrap } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
+import { setCdekDeltaToKv } from "./cdek-delta.types";
 import { DbService } from "../db/db.service";
 
 export type CdekDeltaRow = {
@@ -109,7 +110,7 @@ export class CdekDeltaService implements OnApplicationBootstrap {
     try {
       const { from, to } = CdekDeltaService.twoClosedMonthsRange();
       const result = this.getDelta(from, to);
-      this.db.cdekPrice.setCdekDelta(result.total.averageDelta);
+      setCdekDeltaToKv(this.db.kv, result.total.averageDelta);
       this.logger.log(
         `CDEK_DELTA, two closed months average updated ${result.total.averageDelta}, deals ${result.total.dealsCount}`,
       );

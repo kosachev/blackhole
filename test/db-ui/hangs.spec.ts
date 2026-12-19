@@ -11,7 +11,7 @@ import {
   validHangsSettingsResponse,
   validHangsUiSettings,
   validHangsWatchlist,
-} from "../../apps/db-ui/hangs";
+} from "../../apps/db-ui/features/hangs/hangs";
 
 describe("DB UI CDEK hangs helpers", () => {
   test("parses numeric amoCRM status IDs, CDEK codes, and Telegram chat IDs", () => {

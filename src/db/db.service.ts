@@ -5,6 +5,7 @@ import { ConfigService } from "@nestjs/config";
 import { mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import migration from "./migration.sql" with { type: "text" };
+// TODO(phase-2): remove CdekPriceTable and cdekPrice wiring
 import { CdekPriceTable } from "./cdek-price.table";
 import { KpiTable } from "./kpi.table";
 import { KvTable } from "./kv.table";

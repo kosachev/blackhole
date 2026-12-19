@@ -1,5 +1,5 @@
-import type { KpiRow } from "../../src/db/kpi.table";
-import type { KpiReportRow } from "../../src/web/db-ui.service";
+import type { KpiRow } from "../../../../src/db/kpi.table";
+import type { KpiReportRow } from "../../../../src/web/db-ui/db-ui.service";
 
 export type { KpiRow };
 export type { KpiReportRow };

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ConfigService } from "@nestjs/config";
-import { DeliveryPriceService } from "../../src/web/delivery-price.service";
+import { DeliveryPriceService } from "../../src/web/shared/delivery-price.service";
 
 function service(max: string | undefined, dbDelta: number | undefined, sheetDelta: number | undefined) {
   return new DeliveryPriceService(
@@ -9,7 +9,7 @@ function service(max: string | undefined, dbDelta: number | undefined, sheetDelt
     } as unknown as ConfigService,
     undefined as never,
     undefined as never,
-    { cdekPrice: { getCdekDelta: () => dbDelta } } as never,
+    { kv: { get: () => (dbDelta === undefined ? null : String(dbDelta)) } } as never,
     { cdekPrice: { getCdekDelta: async () => sheetDelta } } as never,
   );
 }

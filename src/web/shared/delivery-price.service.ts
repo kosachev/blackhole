@@ -1,12 +1,13 @@
 import { BadRequestException, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { AMO } from "../amo/amo.constants";
-import { AmoService } from "../amo/amo.service";
-import { CdekService } from "../cdek/cdek.service";
+import { AMO } from "../../amo/amo.constants";
+import { AmoService } from "../../amo/amo.service";
+import { getCdekDeltaFromKv } from "../../cdek/cdek-delta.types";
+import { CdekService } from "../../cdek/cdek.service";
 
 import { postCalculator } from "@shevernitskiy/post-calculator";
-import { DbService } from "../db/db.service";
-import { GoogleSheetsService } from "../google-sheets/google-sheets.service";
+import { DbService } from "../../db/db.service";
+import { GoogleSheetsService } from "../../google-sheets/google-sheets.service";
 import { Cron } from "@nestjs/schedule";
 
 export type RequestDeliveryPrice = {
@@ -63,8 +64,8 @@ export class DeliveryPriceService implements OnModuleInit {
     }
   }
 
-  async onModuleInit(): Promise<void> {
-    await this.fetchCdekPriceAddition();
+  onModuleInit(): void {
+    void this.fetchCdekPriceAddition();
   }
 
   getCdekPriceAddition(): number {
@@ -80,7 +81,7 @@ export class DeliveryPriceService implements OnModuleInit {
   @Cron("0 25 7 * * *")
   async fetchCdekPriceAddition(): Promise<void> {
     try {
-      let cdekPrice = this.db.cdekPrice.getCdekDelta();
+      let cdekPrice = getCdekDeltaFromKv(this.db.kv);
       let origin = "db";
 
       if (cdekPrice === undefined || !Number.isFinite(cdekPrice)) {

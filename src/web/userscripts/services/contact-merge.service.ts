@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { ConflictException, Injectable, Logger } from "@nestjs/common";
 import type { ResponseGetContactById as Contact } from "@shevernitskiy/amo/src/api/contact/types";
 import type { ResponseGetLeadById as Lead } from "@shevernitskiy/amo/src/api/lead/types";
-import { AmoService } from "../amo/amo.service";
+import { AmoService } from "../../../amo/amo.service";
 
 export type MergeRequest = {
   source: number;
