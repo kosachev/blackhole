@@ -12,8 +12,8 @@
         "@nestjs/schedule": "^12.0.4",
         "@pdf-lib/fontkit": "^1.1.1",
         "@shevernitskiy/amo": "^0.2.16",
-        "@shevernitskiy/post-calculator": "^0.1.3",
-        "@shevernitskiy/post-tracking": "^0.1.2",
+        "@shevernitskiy/post-calculator": "^0.2.0",
+        "@shevernitskiy/post-tracking": "^0.2.0",
         "cdek": "^2.0.0",
         "google-auth-library": "^11.0.2",
         "google-spreadsheet": "^5.3.0",
@@ -101,9 +101,9 @@
 
     "@shevernitskiy/amo": ["@shevernitskiy/amo@0.2.16", "", {}, "sha512-wXjPr0WSJnvChvgsFELSORhPAtLMrRn39Vzg31LGhn+4h2irZHDkh461rtTkJDzMU6C3ia2KCKnUVO38UlnUJQ=="],
 
-    "@shevernitskiy/post-calculator": ["@shevernitskiy/post-calculator@0.1.3", "", { "peerDependencies": { "undici": "^6.19.4" } }, "sha512-oP9UdP0sDoOHeVCEORDwafC1ikBVdfSKo2ozqfl8MhI/gzx+x6pTf40jseYi2EX/H2tTl616rU1+Yl6aBH99WA=="],
+    "@shevernitskiy/post-calculator": ["@shevernitskiy/post-calculator@0.2.0", "", {}, "sha512-XrngVvIy+9CFVY9eUe7zSkaQLwy8XtSGDFssD5pfmBdBYw8PGtM6awKRHP+h0mpN3QmtUFIKUATMiTjcStlC2A=="],
 
-    "@shevernitskiy/post-tracking": ["@shevernitskiy/post-tracking@0.1.2", "", {}, "sha512-kHAESz4XBDhbKAkZ9EcFQ3BYLKgw1Dh0qDbadxHXQusy2T4CbmBMav/veA9tlTw27s2Ato3xTRYuzca3D7prLw=="],
+    "@shevernitskiy/post-tracking": ["@shevernitskiy/post-tracking@0.2.0", "", {}, "sha512-H+hMIx0ISbyk4OLt7VMUN0fSxecVc1IKXjlYM4HJdwRo+fPqexWmpkWidckaOqQVg/+3K/ClnRRip5L8lDiZ2w=="],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
@@ -472,8 +472,6 @@
     "uid": ["uid@2.0.2", "", { "dependencies": { "@lukeed/csprng": "^1.0.0" } }, "sha512-u3xV3X7uzvi5b1MncmZo3i2Aw222Zk1keqLA1YkHldREkAhAqi65wuPfe7lHx8H/Wzy+8CE7S7uS3jekIM5s8g=="],
 
     "uint8array-extras": ["uint8array-extras@1.6.0", "", {}, "sha512-8iAasVS4wUx0gPLjH8Xtz2PeDzTSiy8QiLGu2DT3X5GU+egFEQhpnbtkehbAwjvDcxIERmCYcysiODFmE3Ud0Q=="],
-
-    "undici": ["undici@6.29.1", "", {}, "sha512-EvRlUt/QqAEvXdQeRMYUfwOQsfzpDztykrG2owGEE/rBOBoYv9uF39ZzsNDh4lTFHhTr2XOZjKkYgueD12ZmGA=="],
 
     "undici-types": ["undici-types@8.9.0", "", {}, "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="],
 
