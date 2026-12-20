@@ -1,8 +1,7 @@
-import { Bot, Api, GrammyError, HttpError } from "grammy";
-import type { Message } from "grammy/types";
-
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { Api, Bot, GrammyError, HttpError } from "grammy";
+import type { Message } from "grammy/types";
 
 @Injectable()
 export class TelegramService {

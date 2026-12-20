@@ -1,5 +1,6 @@
-import type { UpdatePrealertClosed } from "cdek/src/types/api/webhook";
 import { Injectable, NotImplementedException } from "@nestjs/common";
+import type { UpdatePrealertClosed } from "cdek/src/types/api/webhook";
+
 import { AbstractWebhook } from "./abstract.webhook";
 
 @Injectable()

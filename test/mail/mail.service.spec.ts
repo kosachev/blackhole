@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+
 import { ConfigService } from "@nestjs/config";
 import { ImapFlow } from "imapflow";
 import libmime from "libmime";
 import libqp from "libqp";
+
 import { MailService } from "../../src/mail/mail.service";
 
 describe("sent mail copies", () => {
@@ -16,15 +18,17 @@ describe("sent mail copies", () => {
     connect = spyOn(ImapFlow.prototype, "connect").mockResolvedValue();
     append = spyOn(ImapFlow.prototype, "append").mockResolvedValue(false);
     logout = spyOn(ImapFlow.prototype, "logout").mockResolvedValue();
-    service = new MailService(new ConfigService({
-      OWNER_SELLER_NAME: "Магазин GERDA",
-      MAIL_FROM: "shop@example.test",
-      MAIL_IMAP_HOST: "imap.example.test",
-      MAIL_IMAP_PORT: 993,
-      MAIL_USER: "shop@example.test",
-      MAIL_PASSWORD: "test-password",
-      MAIL_IMAP_PATH: "Sent",
-    }));
+    service = new MailService(
+      new ConfigService({
+        OWNER_SELLER_NAME: "Магазин GERDA",
+        MAIL_FROM: "shop@example.test",
+        MAIL_IMAP_HOST: "imap.example.test",
+        MAIL_IMAP_PORT: 993,
+        MAIL_USER: "shop@example.test",
+        MAIL_PASSWORD: "test-password",
+        MAIL_IMAP_PATH: "Sent",
+      }),
+    );
     sendMail = mock(async () => ({}));
     Object.assign(service, { mailer: { sendMail } });
   });
@@ -39,9 +43,10 @@ describe("sent mail copies", () => {
     for (const delivery_type of ["Экспресс по России", "Почта России"]) {
       test(`${kind}, ${delivery_type}: preserves subject, recipient and content`, async () => {
         await service[kind]({
-          email: delivery_type === "Экспресс по России"
-            ? "customer@example.test"
-            : '"Тестовый клиент" <customer@example.test>',
+          email:
+            delivery_type === "Экспресс по России"
+              ? "customer@example.test"
+              : '"Тестовый клиент" <customer@example.test>',
           order_number: "12345",
           name: "Тестовый клиент",
           address: "Тестовый адрес",
@@ -73,9 +78,10 @@ describe("sent mail copies", () => {
         expect(headers["content-type"][0]).toContain("text/html");
         const content = body.join("\r\n\r\n");
         const encoding = headers["content-transfer-encoding"][0];
-        const html = encoding === "base64"
-          ? Buffer.from(content, "base64").toString("utf8")
-          : libqp.decode(content).toString("utf8");
+        const html =
+          encoding === "base64"
+            ? Buffer.from(content, "base64").toString("utf8")
+            : libqp.decode(content).toString("utf8");
         expect(html.replace(/\r\n/g, "\n").trimEnd()).toBe(mail.html.replace(/\r\n/g, "\n").trimEnd());
         expect(logout).toHaveBeenCalledTimes(1);
       });
@@ -84,12 +90,14 @@ describe("sent mail copies", () => {
 
   test("logs out when saving the copy fails", async () => {
     append.mockRejectedValue(new Error("APPEND failed"));
-    await expect(service.imap({
-      from: "shop@example.test",
-      to: "customer@example.test",
-      subject: "Проверка",
-      html: "<p>Письмо</p>",
-    })).rejects.toThrow("APPEND failed");
+    await expect(
+      service.imap({
+        from: "shop@example.test",
+        to: "customer@example.test",
+        subject: "Проверка",
+        html: "<p>Письмо</p>",
+      }),
+    ).rejects.toThrow("APPEND failed");
     expect(logout).toHaveBeenCalledTimes(1);
   });
 });

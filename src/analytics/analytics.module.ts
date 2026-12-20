@@ -1,7 +1,8 @@
 import { Global, Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
-import { UtmService } from "./utm.service";
+
 import { AnalyticsController } from "./analytics.controller";
+import { UtmService } from "./utm.service";
 
 @Global()
 @Module({

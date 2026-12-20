@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { CdekDeltaService, type CdekDeltaRow } from "../../src/cdek/cdek-delta.service";
+
+import { type CdekDeltaRow, CdekDeltaService } from "../../src/cdek/cdek-delta.service";
 
 const MSK = 3 * 3600;
 const ts = (y: number, m: number, d: number): number => Date.UTC(y, m - 1, d) / 1000 - MSK;
@@ -46,10 +47,7 @@ describe("CdekDeltaService.calculate", () => {
     const to = ts(2026, 8, 31);
 
     const result = CdekDeltaService.calculate(
-      [
-        row({ leadId: "1", shippingDate: ts(2026, 8, 10) }),
-        row({ leadId: "1", shippingDate: ts(2026, 7, 5) }),
-      ],
+      [row({ leadId: "1", shippingDate: ts(2026, 8, 10) }), row({ leadId: "1", shippingDate: ts(2026, 7, 5) })],
       from,
       to,
     );

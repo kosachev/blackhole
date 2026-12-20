@@ -1,11 +1,12 @@
 import { Injectable } from "@nestjs/common";
-import { AbstractWebhook } from "./abstract.webhook";
+import { type EntityOperation } from "cdek/src/types/api/base";
+
+import { type SalesEntryColor, SalesSheet } from "../../google-sheets/sales.sheet";
+import { stringDate, stringDateTime } from "../../utils/timestamp.function";
+import { AMO } from "../amo.constants";
 import { LeadHelper } from "../helpers/lead.helper";
 import { generateSku } from "../helpers/sku.helper";
-import { AMO } from "../amo.constants";
-import { stringDate, stringDateTime } from "../../utils/timestamp.function";
-import { type SalesEntryColor, SalesSheet } from "../../google-sheets/sales.sheet";
-import { type EntityOperation } from "cdek/src/types/api/base";
+import { AbstractWebhook } from "./abstract.webhook";
 
 @Injectable()
 export class LeadStatusWebhook extends AbstractWebhook {
@@ -261,10 +262,7 @@ OrderId: ${payment.OrderId}
           quantity: good.quantity,
         })),
         delivery_cost: isNaN(delivery_cost) ? undefined : delivery_cost,
-        discount:
-          lead.getDiscountMultiplyier() < 1
-            ? lead.custom_fields.get(AMO.CUSTOM_FIELD.DISCOUNT)
-            : undefined,
+        discount: lead.getDiscountMultiplyier() < 1 ? lead.custom_fields.get(AMO.CUSTOM_FIELD.DISCOUNT) : undefined,
       });
 
       const yadisk_url = await this.yadisk.upload(
@@ -307,19 +305,12 @@ OrderId: ${payment.OrderId}
         recipient_index: Number(lead.custom_fields.get(AMO.CUSTOM_FIELD.INDEX)),
         recipient_phone: isNaN(phone) ? undefined : phone,
         sum: price,
-        sum_cash_on_delivery:
-          fully_paid
-            ? 0
-            : price -
-              lead.getAbsoluteDiscount() +
-              Number(
-                ((lead.custom_fields.get(AMO.CUSTOM_FIELD.DELIVERY_COST) as string) ?? "0").split(
-                  ",",
-                )[0],
-              ) -
-              Number(
-                ((lead.custom_fields.get(AMO.CUSTOM_FIELD.PREPAY) as string) ?? "0").split(",")[0],
-              ),
+        sum_cash_on_delivery: fully_paid
+          ? 0
+          : price -
+            lead.getAbsoluteDiscount() +
+            Number(((lead.custom_fields.get(AMO.CUSTOM_FIELD.DELIVERY_COST) as string) ?? "0").split(",")[0]) -
+            Number(((lead.custom_fields.get(AMO.CUSTOM_FIELD.PREPAY) as string) ?? "0").split(",")[0]),
       });
 
       const yadisk_url = await this.yadisk.upload(
@@ -338,12 +329,7 @@ OrderId: ${payment.OrderId}
   private async statusSent(lead: LeadHelper) {
     this.validation({
       lead,
-      errors: [
-        "delivery_type_exists",
-        "delivery_type_cdek_or_post",
-        "order_number_exists",
-        "track_number_exists",
-      ],
+      errors: ["delivery_type_exists", "delivery_type_cdek_or_post", "order_number_exists", "track_number_exists"],
     });
 
     if (lead.errors.length > 0 || lead.warnings.length > 0) {
@@ -404,19 +390,13 @@ OrderId: ${payment.OrderId}
       return;
     }
 
-    const [length, width, height] = this.config
-      .get<string>("CDEK_DEFAULT_PARCEL_SIZE")
-      .split("x")
-      .map(Number);
+    const [length, width, height] = this.config.get<string>("CDEK_DEFAULT_PARCEL_SIZE").split("x").map(Number);
 
     const discount = lead.getDiscountMultiplyier();
 
-    const is_pvz = [
-      "Склад - Склад",
-      "Дверь - Склад",
-      "Склад - Склад эконом",
-      "Дверь - Склад эконом",
-    ].includes((lead.custom_fields.get(AMO.CUSTOM_FIELD.DELIVERY_TARIFF) as string) ?? "");
+    const is_pvz = ["Склад - Склад", "Дверь - Склад", "Склад - Склад эконом", "Дверь - Склад эконом"].includes(
+      (lead.custom_fields.get(AMO.CUSTOM_FIELD.DELIVERY_TARIFF) as string) ?? "",
+    );
 
     try {
       const order = {
@@ -455,16 +435,12 @@ OrderId: ${payment.OrderId}
               .replaceAll("]", "")
               .trim()
           : undefined,
-        services: [
-          { code: "TRYING_ON" },
-          { code: "INSURANCE", parameter: lead.data.price.toString() },
-        ],
+        services: [{ code: "TRYING_ON" }, { code: "INSURANCE", parameter: lead.data.price.toString() }],
         packages: [
           {
             number: lead.data.id.toString(),
             weight: [...lead.goods.values()].reduce(
-              (acc, item) =>
-                acc + (item.weight ?? Number(this.config.get<number>("CDEK_DEFAULT_WEIGHT"))),
+              (acc, item) => acc + (item.weight ?? Number(this.config.get<number>("CDEK_DEFAULT_WEIGHT"))),
               0,
             ),
             length: length,
@@ -479,10 +455,7 @@ OrderId: ${payment.OrderId}
               url: this.config.get<string>("AMO_REDIRECT_URI"),
               cost: good.price,
               payment: {
-                value:
-                  Number(lead.custom_fields.get(AMO.CUSTOM_FIELD.FULLPAY) ?? "0") > 0
-                    ? 0
-                    : good.price * discount,
+                value: Number(lead.custom_fields.get(AMO.CUSTOM_FIELD.FULLPAY) ?? "0") > 0 ? 0 : good.price * discount,
               },
             })),
           },
@@ -496,15 +469,9 @@ OrderId: ${payment.OrderId}
       const res = await this.cdek.addOrder(order);
 
       if (res.requests[0].errors?.length > 0 || res.requests[0].state !== "ACCEPTED") {
-        lead.note(
-          `❌ СДЭК: ошибки при создании заказа\n${res.requests[0].errors?.map(
-            (err) => err.message,
-          )}`.trim(),
-        );
+        lead.note(`❌ СДЭК: ошибки при создании заказа\n${res.requests[0].errors?.map((err) => err.message)}`.trim());
         this.logger.error(
-          `STATUS_CDEK, lead_id: ${lead.data.id}, error: ${res.requests[0].errors?.map(
-            (err) => err.message,
-          )}`,
+          `STATUS_CDEK, lead_id: ${lead.data.id}, error: ${res.requests[0].errors?.map((err) => err.message)}`,
         );
       } else {
         lead.note(
@@ -642,10 +609,7 @@ OrderId: ${payment.OrderId}
       await this.addLeadToGoogleSheets(lead, undefined, SalesSheet.colors.lightGreen);
     } else if (deliveryType === "Авито" || deliveryType === "Почта России") {
       try {
-        this.db.sales.cdekFullSuccess(
-          lead.data.id.toString(),
-          lead.custom_fields.get(AMO.CUSTOM_FIELD.PAY_TYPE),
-        );
+        this.db.sales.cdekFullSuccess(lead.data.id.toString(), lead.custom_fields.get(AMO.CUSTOM_FIELD.PAY_TYPE));
         const result = await this.googleSheets.sales.cdekFullSuccess(
           lead.data.id.toString(),
           lead.custom_fields.get(AMO.CUSTOM_FIELD.PAY_TYPE),
@@ -678,15 +642,7 @@ OrderId: ${payment.OrderId}
     }
   }
 
-  private validation({
-    lead,
-    errors,
-    warnings,
-  }: {
-    lead: LeadHelper;
-    errors?: string[];
-    warnings?: string[];
-  }) {
+  private validation({ lead, errors, warnings }: { lead: LeadHelper; errors?: string[]; warnings?: string[] }) {
     const prepay = +lead.custom_fields.get(AMO.CUSTOM_FIELD.PREPAY);
     const paymentStatus = lead.custom_fields.get(AMO.CUSTOM_FIELD.BANK_STATUS);
 
@@ -719,9 +675,7 @@ OrderId: ${payment.OrderId}
         ["Экспресс по России", "Почта России"].includes(
           lead.custom_fields.get(AMO.CUSTOM_FIELD.DELIVERY_TYPE) as string,
         ),
-        `Оплата для типа доставки "${
-          lead.custom_fields.get(AMO.CUSTOM_FIELD.DELIVERY_TYPE) ?? ""
-        }" не требуется`,
+        `Оплата для типа доставки "${lead.custom_fields.get(AMO.CUSTOM_FIELD.DELIVERY_TYPE) ?? ""}" не требуется`,
       ],
       delivery_type_courier: [
         ["Курьером (в пределах МКАД)", "Курьером (Московская область)"].includes(
@@ -731,52 +685,22 @@ OrderId: ${payment.OrderId}
           lead.custom_fields.get(AMO.CUSTOM_FIELD.DELIVERY_TYPE) ?? ""
         }" для курьерской доставки, должен быть "Курьером (в пределах МКАД)" или "Курьером (Московская область)"`,
       ],
-      email_exists: [
-        lead.contact.custom_fields.get(AMO.CONTACT.EMAIL) ? true : false,
-        "У контакта не указан email",
-      ],
-      phone_exists: [
-        lead.contact.custom_fields.get(AMO.CONTACT.PHONE) ? true : false,
-        "У контакта не указан телефон",
-      ],
-      order_number_exists: [
-        lead.custom_fields.get(AMO.CUSTOM_FIELD.ORDER_ID) ? true : false,
-        "Не указан номер заказа",
-      ],
+      email_exists: [lead.contact.custom_fields.get(AMO.CONTACT.EMAIL) ? true : false, "У контакта не указан email"],
+      phone_exists: [lead.contact.custom_fields.get(AMO.CONTACT.PHONE) ? true : false, "У контакта не указан телефон"],
+      order_number_exists: [lead.custom_fields.get(AMO.CUSTOM_FIELD.ORDER_ID) ? true : false, "Не указан номер заказа"],
       goods_exists: [lead.goods.size > 0 ? true : false, "В сделке нет товаров"],
       name_exists: [lead.contact.name && lead.contact.name !== "", "Не указано ФИО"],
-      index_is_number: [
-        Number(lead.custom_fields.get(AMO.CUSTOM_FIELD.INDEX)) ? true : false,
-        "Некорректный индекс",
-      ],
-      index_exists: [
-        lead.custom_fields.get(AMO.CUSTOM_FIELD.INDEX) ? true : false,
-        "Не указан индекс",
-      ],
-      city_exists: [
-        lead.custom_fields.get(AMO.CUSTOM_FIELD.CITY) ? true : false,
-        "Не указан город",
-      ],
-      street_exists: [
-        lead.custom_fields.get(AMO.CUSTOM_FIELD.STREET) ? true : false,
-        "Не указана улица",
-      ],
-      building_exists: [
-        lead.custom_fields.get(AMO.CUSTOM_FIELD.BUILDING) ? true : false,
-        "Не указан дом",
-      ],
-      flat_exists: [
-        lead.custom_fields.get(AMO.CUSTOM_FIELD.FLAT) ? true : false,
-        "Не указана квартира",
-      ],
+      index_is_number: [Number(lead.custom_fields.get(AMO.CUSTOM_FIELD.INDEX)) ? true : false, "Некорректный индекс"],
+      index_exists: [lead.custom_fields.get(AMO.CUSTOM_FIELD.INDEX) ? true : false, "Не указан индекс"],
+      city_exists: [lead.custom_fields.get(AMO.CUSTOM_FIELD.CITY) ? true : false, "Не указан город"],
+      street_exists: [lead.custom_fields.get(AMO.CUSTOM_FIELD.STREET) ? true : false, "Не указана улица"],
+      building_exists: [lead.custom_fields.get(AMO.CUSTOM_FIELD.BUILDING) ? true : false, "Не указан дом"],
+      flat_exists: [lead.custom_fields.get(AMO.CUSTOM_FIELD.FLAT) ? true : false, "Не указана квартира"],
       delivery_cost_exists: [
         lead.custom_fields.get(AMO.CUSTOM_FIELD.DELIVERY_COST) ? true : false,
         "Не указана стоимость доставки",
       ],
-      prepay_valid_amount: [
-        !isNaN(prepay) && prepay > 1 && prepay < 100000,
-        "Неверная сумма предоплаты",
-      ],
+      prepay_valid_amount: [!isNaN(prepay) && prepay > 1 && prepay < 100000, "Неверная сумма предоплаты"],
       payment_status: [
         paymentStatus !== "NEW" && paymentStatus !== "CONFIRMED",
         `Для сделки уже есть ${paymentStatus === "NEW" ? "новый" : "подтвержденный"} платеж`,
@@ -796,13 +720,9 @@ OrderId: ${payment.OrderId}
       ],
       pvz_exists: [
         !(
-          [
-            "Склад - Склад",
-            "Дверь - Склад",
-            "Склад - Склад эконом",
-            "Дверь - Склад эконом",
-          ].includes((lead.custom_fields.get(AMO.CUSTOM_FIELD.DELIVERY_TARIFF) as string) ?? "") &&
-          !lead.custom_fields.get(AMO.CUSTOM_FIELD.PVZ)
+          ["Склад - Склад", "Дверь - Склад", "Склад - Склад эконом", "Дверь - Склад эконом"].includes(
+            (lead.custom_fields.get(AMO.CUSTOM_FIELD.DELIVERY_TARIFF) as string) ?? "",
+          ) && !lead.custom_fields.get(AMO.CUSTOM_FIELD.PVZ)
         ),
         "Не выбран пункт выдачи",
       ],
@@ -829,17 +749,9 @@ OrderId: ${payment.OrderId}
     }
   }
 
-  private async addLeadToGoogleSheets(
-    lead: LeadHelper,
-    status?: string,
-    color?: SalesEntryColor,
-  ): Promise<void> {
+  private async addLeadToGoogleSheets(lead: LeadHelper, status?: string, color?: SalesEntryColor): Promise<void> {
     try {
-      const site = lead.tags.has(AMO.TAG.SITE)
-        ? "Gerda"
-        : lead.tags.has(AMO.TAG.TILDA)
-          ? "gerdacollection"
-          : undefined;
+      const site = lead.tags.has(AMO.TAG.SITE) ? "Gerda" : lead.tags.has(AMO.TAG.TILDA) ? "gerdacollection" : undefined;
 
       const salesEntry = {
         shippingDate: stringDate(),
@@ -870,15 +782,9 @@ OrderId: ${payment.OrderId}
       );
 
       if (result.addedEntries > 0) {
-        this.logger.log(
-          `ADD_LEAD, leadId: ${lead.data.id}, added entries: ${result.addedEntries}`,
-          "GoogleSheets",
-        );
+        this.logger.log(`ADD_LEAD, leadId: ${lead.data.id}, added entries: ${result.addedEntries}`, "GoogleSheets");
       } else {
-        this.logger.warn(
-          `ADD_LEAD, leadId: ${lead.data.id}, added entries: ${result.addedEntries}`,
-          "GoogleSheets",
-        );
+        this.logger.warn(`ADD_LEAD, leadId: ${lead.data.id}, added entries: ${result.addedEntries}`, "GoogleSheets");
       }
     } catch (error) {
       this.logger.error(

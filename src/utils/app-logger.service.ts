@@ -1,6 +1,7 @@
 import { createWriteStream, mkdirSync, type WriteStream } from "node:fs";
 import { join } from "node:path";
 import { inspect } from "node:util";
+
 import type { LoggerService } from "@nestjs/common";
 
 export type AppLogLevel = "error" | "warn" | "info" | "verbose" | "debug";
@@ -261,12 +262,7 @@ export class AppLogger implements LoggerService {
     });
   }
 
-  private write(
-    level: AppLogLevel,
-    isError: boolean,
-    message: unknown,
-    optionalParams: unknown[],
-  ): void {
+  private write(level: AppLogLevel, isError: boolean, message: unknown, optionalParams: unknown[]): void {
     const now = new Date();
     const timestamp = now.toLocaleString("ru-RU", { timeZone: this.timeZone });
     const entry = parseArgs(isError, message, optionalParams);

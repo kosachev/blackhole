@@ -29,14 +29,17 @@ export function createNavigation(browser: Browser, pages: Pages) {
     const id = Number(match[2]);
     if (!Number.isSafeInteger(id) || id <= 0) return;
 
-    pending = browser.setTimeout(() => {
-      pending = undefined;
-      if (browser.location.pathname.replace(/\/$/, "") !== path) {
-        sync();
-        return;
-      }
-      gc.push(pages[match[1] as keyof Pages](id));
-    }, pipeline ? 1000 : 2000);
+    pending = browser.setTimeout(
+      () => {
+        pending = undefined;
+        if (browser.location.pathname.replace(/\/$/, "") !== path) {
+          sync();
+          return;
+        }
+        gc.push(pages[match[1] as keyof Pages](id));
+      },
+      pipeline ? 1000 : 2000,
+    );
   }
 
   return sync;

@@ -5,10 +5,7 @@ export type RealtimeRequestContext = {
   connectionId: string;
 };
 
-export type RealtimeRequestHandler = (
-  context: RealtimeRequestContext,
-  payload: unknown,
-) => unknown | Promise<unknown>;
+export type RealtimeRequestHandler = (context: RealtimeRequestContext, payload: unknown) => unknown | Promise<unknown>;
 
 export type RealtimeRequestHandlerOptions = {
   authorize?: (scope: unknown) => boolean;
@@ -20,11 +17,7 @@ export type RealtimeTopicOptions = {
 };
 
 export type RealtimeEndpointHandle = {
-  registerHandler(
-    method: string,
-    handler: RealtimeRequestHandler,
-    options?: RealtimeRequestHandlerOptions,
-  ): void;
+  registerHandler(method: string, handler: RealtimeRequestHandler, options?: RealtimeRequestHandlerOptions): void;
   registerTopic(topic: string, options?: RealtimeTopicOptions): void;
   publish(topic: string, data: unknown): void;
 };

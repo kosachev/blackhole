@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+
 import { applyMigrations } from "../src/db/db.service";
 import migration from "../src/db/migration.sql" with { type: "text" };
 
@@ -143,15 +144,7 @@ function date(value: string | undefined, field: string): number | null {
   }
 
   const [, day, month, year, hour = "0", minute = "0"] = match;
-  const result = new Date(
-    +year,
-    +month - 1,
-    +day,
-    +hour,
-    +minute,
-    0,
-    0,
-  );
+  const result = new Date(+year, +month - 1, +day, +hour, +minute, 0, 0);
   if (Number.isNaN(result.getTime())) {
     throw new Error(`Invalid date in ${field}: ${value}`);
   }
@@ -233,12 +226,9 @@ export async function importCsvFiles(options: ImportOptions): Promise<ImportResu
     database
       .transaction(() => {
         const existing =
-          (database.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM sales").get()
-            ?.count ?? 0) +
-          (database.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM spendings").get()
-            ?.count ?? 0) +
-          (database.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM kpi").get()?.count ??
-            0);
+          (database.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM sales").get()?.count ?? 0) +
+          (database.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM spendings").get()?.count ?? 0) +
+          (database.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM kpi").get()?.count ?? 0);
 
         if (existing > 0 && !options.replace) {
           throw new Error("Database already contains imported rows; use --replace to overwrite them");
@@ -283,9 +273,7 @@ export async function importCsvFiles(options: ImportOptions): Promise<ImportResu
           );
         }
 
-        const insertSpendings = database.prepare(
-          "INSERT INTO spendings (date, description, amount) VALUES (?, ?, ?)",
-        );
+        const insertSpendings = database.prepare("INSERT INTO spendings (date, description, amount) VALUES (?, ?, ?)");
         for (const row of spendings) {
           insertSpendings.run(row.date, row.description, row.amount);
         }

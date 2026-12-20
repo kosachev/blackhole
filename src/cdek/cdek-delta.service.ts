@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable, Logger, type OnApplicationBootstrap } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
-import { setCdekDeltaToKv } from "./cdek-delta.types";
+
 import { DbService } from "../db/db.service";
+import { setCdekDeltaToKv } from "./cdek-delta.types";
 
 export type CdekDeltaRow = {
   leadId: string;
@@ -119,11 +120,7 @@ export class CdekDeltaService implements OnApplicationBootstrap {
     }
   }
 
-  static calculate(
-    rows: CdekDeltaRow[],
-    from: number,
-    to: number = Math.floor(Date.now() / 1000),
-  ): CdekDeltaResult {
+  static calculate(rows: CdekDeltaRow[], from: number, to: number = Math.floor(Date.now() / 1000)): CdekDeltaResult {
     if (from > to) {
       throw new Error(`Invalid CDEK delta interval: from (${from}) is later than to (${to})`);
     }
@@ -148,9 +145,7 @@ export class CdekDeltaService implements OnApplicationBootstrap {
       }
 
       const shippingDate =
-        typeof row.shippingDate === "number" && Number.isFinite(row.shippingDate)
-          ? row.shippingDate
-          : null;
+        typeof row.shippingDate === "number" && Number.isFinite(row.shippingDate) ? row.shippingDate : null;
       if (shippingDate !== null && (deal.shippingDate === null || shippingDate < deal.shippingDate)) {
         deal.shippingDate = shippingDate;
       }
@@ -209,9 +204,7 @@ export class CdekDeltaService implements OnApplicationBootstrap {
     metrics.companyReturn = CdekDeltaService.roundMoney(metrics.companyReturn);
     metrics.companyTotal = CdekDeltaService.roundMoney(metrics.companyTotal);
     metrics.delta = CdekDeltaService.roundMoney(metrics.delta);
-    metrics.averageDelta = CdekDeltaService.roundMoney(
-      metrics.dealsCount ? metrics.delta / metrics.dealsCount : 0,
-    );
+    metrics.averageDelta = CdekDeltaService.roundMoney(metrics.dealsCount ? metrics.delta / metrics.dealsCount : 0);
   }
 
   private static roundMoney(value: number): number {
@@ -275,15 +268,11 @@ export class CdekDeltaService implements OnApplicationBootstrap {
     return CdekDeltaService.moscowMonthStartSec(next.year, next.month);
   }
 
-  private static shiftMonth(
-    year: number,
-    month: number,
-    offset: number,
-  ): { year: number; month: number } {
+  private static shiftMonth(year: number, month: number, offset: number): { year: number; month: number } {
     const zeroBased = year * 12 + (month - 1) + offset;
     return {
       year: Math.floor(zeroBased / 12),
-      month: ((zeroBased % 12) + 12) % 12 + 1,
+      month: (((zeroBased % 12) + 12) % 12) + 1,
     };
   }
 

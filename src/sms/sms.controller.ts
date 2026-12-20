@@ -1,7 +1,7 @@
 import { Body, Controller, Post, UseInterceptors } from "@nestjs/common";
 
 import { AutoOkResponse } from "../utils/auto-ok-response.interceptor";
-import { StatusWebhook, type RedSmsWebhookData } from "./webhooks/status.webhook";
+import { type RedSmsWebhookData, StatusWebhook } from "./webhooks/status.webhook";
 
 @Controller("sms")
 export class SmsController {

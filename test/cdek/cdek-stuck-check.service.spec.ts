@@ -1,9 +1,12 @@
 import "reflect-metadata";
 import { Database } from "bun:sqlite";
 import { describe, expect, mock, test } from "bun:test";
+
 import { ConfigService } from "@nestjs/config";
 import { SchedulerRegistry } from "@nestjs/schedule";
+
 import { AMO } from "../../src/amo/amo.constants";
+import type { AmoService } from "../../src/amo/amo.service";
 import { CdekStuckCheckService } from "../../src/cdek/cdek-stuck-check.service";
 import {
   CDEK_HANGS_CRON_KEY,
@@ -11,10 +14,9 @@ import {
   CDEK_HANGS_LAST_RUN_KEY,
 } from "../../src/cdek/cdek-stuck-check.types";
 import { applyMigrations } from "../../src/db/db.service";
+import type { DbService } from "../../src/db/db.service";
 import { KvTable } from "../../src/db/kv.table";
 import migration from "../../src/db/migration.sql" with { type: "text" };
-import type { AmoService } from "../../src/amo/amo.service";
-import type { DbService } from "../../src/db/db.service";
 import type { TelegramService } from "../../src/telegram/telegram.service";
 
 function formatRuDate(ms: number): string {

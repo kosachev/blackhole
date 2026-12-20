@@ -1,10 +1,11 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
+
 import { type INestApplication } from "@nestjs/common";
-import { LeadHelper } from "../../src/amo/helpers/lead.helper";
+
 import { AMO } from "../../src/amo/amo.constants";
-// TODO(phase-2): remove CdekPriceTable import
-import { CdekPriceTable } from "../../src/db/cdek-price.table";
+import { LeadHelper } from "../../src/amo/helpers/lead.helper";
+import { OrderStatusWebhook } from "../../src/cdek/webhooks/order-status.webhook";
 import { applyMigrations, DbService } from "../../src/db/db.service";
 import { KpiTable } from "../../src/db/kpi.table";
 import { KvTable } from "../../src/db/kv.table";
@@ -12,10 +13,9 @@ import migration from "../../src/db/migration.sql" with { type: "text" };
 import { type SalesLead, SalesTable } from "../../src/db/sales.table";
 import { SpendingsTable } from "../../src/db/spendings.table";
 import { GoogleSheetsService } from "../../src/google-sheets/google-sheets.service";
-import { OrderStatusWebhook } from "../../src/cdek/webhooks/order-status.webhook";
 import { createTestApp } from "../helpers/create-test-app";
-import { createGoogleSheetsServiceMock } from "../mocks/google-sheets.mock";
 import { order_status_factory } from "../mocks/cdek.mock";
+import { createGoogleSheetsServiceMock } from "../mocks/google-sheets.mock";
 
 type MockedFunction = { mock: { calls: unknown[][] } };
 
@@ -66,7 +66,6 @@ describe("CDEK OrderStatusWebhook", () => {
       sales: new SalesTable(database),
       spendings: new SpendingsTable(database),
       kpi: new KpiTable(database),
-      cdekPrice: new CdekPriceTable(database),
       kv: new KvTable(database),
     } as unknown as DbService;
     googleSheets = createGoogleSheetsServiceMock();
@@ -276,12 +275,7 @@ describe("CDEK OrderStatusWebhook", () => {
 
     expect(service.parse(order_status_factory(4, 20))).toStrictEqual({
       tag: [AMO.TAG.PARTIAL_RETURN],
-      custom_fields: [
-        [
-          1997433,
-          `4/20, Набережные Челны, ${new Date().toLocaleString("ru-RU")}`,
-        ],
-      ],
+      custom_fields: [[1997433, `4/20, Набережные Челны, ${new Date().toLocaleString("ru-RU")}`]],
       note: "✔ СДЭК: частичный выкуп товаров адресатом (4/20)",
     });
     expect(handlePartialReturn).toHaveBeenCalledTimes(1);
@@ -304,10 +298,7 @@ describe("CDEK OrderStatusWebhook", () => {
     expect(getCalls(googleSheets.sales.cdekPartialReturn)).toEqual(expected);
     expect(
       database
-        .query<
-          { good_sku: string; status: string; return_lead_id: string; payment_type: string },
-          []
-        >(
+        .query<{ good_sku: string; status: string; return_lead_id: string; payment_type: string }, []>(
           "SELECT good_sku, status, return_lead_id, payment_type FROM sales ORDER BY good_sku",
         )
         .all(),

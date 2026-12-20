@@ -1,9 +1,10 @@
-import { Test, type TestingModule } from "@nestjs/testing";
 import { type NestNodeApplication, NodeAdapter } from "@nestjs/platform-node";
-import { AppModule } from "../../src/app.module";
+import { Test, type TestingModule } from "@nestjs/testing";
+
 import { AmoService } from "../../src/amo/amo.service";
-import { CdekService } from "../../src/cdek/cdek.service";
+import { AppModule } from "../../src/app.module";
 import { CdekWebhookCheckService } from "../../src/cdek/cdek-webhook-check.service";
+import { CdekService } from "../../src/cdek/cdek.service";
 import { DbService } from "../../src/db/db.service";
 import { GoogleSheetsService } from "../../src/google-sheets/google-sheets.service";
 import { MailService } from "../../src/mail/mail.service";

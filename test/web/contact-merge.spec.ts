@@ -1,6 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
-import { ContactMergeService } from "../../src/web/userscripts/services/contact-merge.service";
+
 import { deleteAmoEntity } from "../../apps/userscripts/common";
+import { ContactMergeService } from "../../src/web/userscripts/services/contact-merge.service";
 
 const pair = { source: 10, target: 20 };
 
@@ -57,9 +58,7 @@ function setup() {
         return { id };
       }),
       getContactById: mock(async (id: number) =>
-        id === 1
-          ? saved
-          : { ...old, _embedded: { tags, leads: unlinked ? [] : old._embedded.leads } },
+        id === 1 ? saved : { ...old, _embedded: { tags, leads: unlinked ? [] : old._embedded.leads } },
       ),
     },
     talk: { getTalks: mock() },
@@ -188,9 +187,7 @@ describe("contact merge", () => {
     const { service, client } = setup();
     for (const keepBoth of [true, false]) {
       const { revision } = await service.preview({ ...pair, keepBoth });
-      await expect(service.execute({ ...pair, keepBoth: !keepBoth, revision })).rejects.toThrow(
-        "изменились",
-      );
+      await expect(service.execute({ ...pair, keepBoth: !keepBoth, revision })).rejects.toThrow("изменились");
     }
     expect(client.contact.updateContactById).not.toHaveBeenCalled();
   });
@@ -381,9 +378,7 @@ describe("contact merge", () => {
     client.link.deleteLinksByEntityType.mockRejectedValueOnce({
       response: { status: 403, detail: "private" },
     });
-    await expect(execute()).rejects.toThrow(
-      /открепить старый контакт.*проверки прав.*Удаление не запускали/s,
-    );
+    await expect(execute()).rejects.toThrow(/открепить старый контакт.*проверки прав.*Удаление не запускали/s);
     expect(client.lead.updateLeadById).not.toHaveBeenCalled();
     expect(JSON.stringify(logger.error.mock.calls)).not.toContain("private");
   });

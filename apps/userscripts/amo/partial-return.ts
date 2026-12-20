@@ -7,8 +7,8 @@ type Good = {
   quantity: number;
   price: number;
 };
-import { Plugin } from "./plugin";
 import { Modal } from "./modal";
+import { Plugin } from "./plugin";
 
 export class ParialReturn extends Plugin {
   readonly BACKEND_URL = `${BACKEND_BASE_URL}/web/partial_return`;
@@ -146,10 +146,7 @@ export class ParialReturn extends Plugin {
     }
   }
 
-
-  private async sendPartialReturn(
-    el: JQuery.ClickEvent<HTMLElement, undefined, HTMLElement, HTMLElement>,
-  ) {
+  private async sendPartialReturn(el: JQuery.ClickEvent<HTMLElement, undefined, HTMLElement, HTMLElement>) {
     if ($(el.currentTarget).hasClass("btn-disabled")) {
       console.debug("NOT GO");
       return;

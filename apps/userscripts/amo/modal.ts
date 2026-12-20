@@ -14,7 +14,10 @@ export class Modal {
   private title: string | undefined;
   private menu: MenuParams | undefined;
 
-  constructor(private tag: string, params?: InitParams) {
+  constructor(
+    private tag: string,
+    params?: InitParams,
+  ) {
     this.width = params?.width ?? 500;
     this.title = params?.title;
     this.menu = params?.menu;

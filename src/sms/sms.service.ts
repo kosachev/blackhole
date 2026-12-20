@@ -100,21 +100,25 @@ export class SmsService {
         method: "POST",
         signal: AbortSignal.timeout(15000),
         headers: {
-          login: this.login,
+          "login": this.login,
           ts,
-          secret: createHash("md5").update(ts + this.apiKey).digest("hex"),
+          "secret": createHash("md5")
+            .update(ts + this.apiKey)
+            .digest("hex"),
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ route: "sms", from: this.from, to, text }),
       });
     } catch (error) {
-      throw new Error(`REDSMS: нет ответа от сервиса, ${error.message}`);
+      throw new Error(`REDSMS: нет ответа от сервиса, ${error.message}`, { cause: error });
     }
 
     const body = await res.json().catch(() => null);
 
     if (!res.ok) {
-      throw new Error(HTTP_ERROR[res.status as keyof typeof HTTP_ERROR] ?? `REDSMS отклонил запрос (HTTP ${res.status})`);
+      throw new Error(
+        HTTP_ERROR[res.status as keyof typeof HTTP_ERROR] ?? `REDSMS отклонил запрос (HTTP ${res.status})`,
+      );
     }
 
     if (!body || body.success !== true) {
@@ -129,9 +133,7 @@ export class SmsService {
 
     this.setSmsToLead({ leadId, uuid: item.uuid, ts: Date.now() });
 
-    this.logger.log(
-      `USERSCRIPT_SMS, lead_id: ${leadId}, uuid: ${item.uuid}, to: ${to}, status: ${item.status}`,
-    );
+    this.logger.log(`USERSCRIPT_SMS, lead_id: ${leadId}, uuid: ${item.uuid}, to: ${to}, status: ${item.status}`);
 
     return item.uuid;
   }

@@ -2,9 +2,9 @@ import { Injectable, Logger } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
 import type { Task } from "@shevernitskiy/amo";
 
-import { AmoService } from "./amo.service";
-import { AMO } from "./amo.constants";
 import { timestamp } from "../utils/timestamp.function";
+import { AMO } from "./amo.constants";
+import { AmoService } from "./amo.service";
 
 @Injectable()
 export class VisitReminderService {
@@ -23,9 +23,8 @@ export class VisitReminderService {
     const tasks: Partial<Task>[] = [];
 
     for (const lead of leads._embedded.leads) {
-      const visit_ts = lead.custom_fields_values?.find(
-        (item) => item.field_id === AMO.CUSTOM_FIELD.DATE,
-      )?.values[0].value;
+      const visit_ts = lead.custom_fields_values?.find((item) => item.field_id === AMO.CUSTOM_FIELD.DATE)?.values[0]
+        .value;
 
       if (!visit_ts || isNaN(Number(visit_ts))) continue;
 

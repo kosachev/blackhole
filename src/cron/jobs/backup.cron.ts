@@ -1,13 +1,17 @@
-import { $ } from "bun";
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Cron } from "@nestjs/schedule";
+import { $ } from "bun";
+
 import { DbService } from "../../db/db.service";
 import { CronService } from "../cron.service";
 
 @Injectable()
 export class BackupJob extends CronService {
-  constructor(config: ConfigService, private readonly db: DbService) {
+  constructor(
+    config: ConfigService,
+    private readonly db: DbService,
+  ) {
     super(config);
   }
 

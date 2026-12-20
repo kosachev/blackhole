@@ -1,9 +1,10 @@
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { TBank } from "./lib/tbank";
-import type { InitPaymentResponse } from "./lib/api/make-payment";
+
 import type { CancelPaymentResponse } from "./lib/api/cancel-payment";
+import type { InitPaymentResponse } from "./lib/api/make-payment";
 import type { GetStateResponse } from "./lib/api/payment-status";
+import { TBank } from "./lib/tbank";
 
 @Injectable()
 export class TBankService {
@@ -23,11 +24,7 @@ export class TBankService {
     return this.client.client.checkToken(data);
   }
 
-  initPayment(data: {
-    orderId: string;
-    amount: number;
-    description: string;
-  }): Promise<InitPaymentResponse> {
+  initPayment(data: { orderId: string; amount: number; description: string }): Promise<InitPaymentResponse> {
     const date = new Date(Date.now() + 2.7e8); // дата через 3 дня
 
     return this.client.makePayment.initPayment({

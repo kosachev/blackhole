@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+
 import { applyMigrations } from "../../src/db/db.service";
 import migration from "../../src/db/migration.sql" with { type: "text" };
 import { SpendingsTable } from "../../src/db/spendings.table";

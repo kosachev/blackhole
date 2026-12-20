@@ -72,9 +72,7 @@ export class StatusWebhook {
 
       this.sms.deleteSmsToLead(uuid);
 
-      this.logger.log(
-        `REDSMS_WEBHOOK, lead_id: ${sms.leadId}, uuid: ${uuid}, status: ${status}, note: ${text}`,
-      );
+      this.logger.log(`REDSMS_WEBHOOK, lead_id: ${sms.leadId}, uuid: ${uuid}, status: ${status}, note: ${text}`);
     } catch (error) {
       this.logger.error(
         `REDSMS_WEBHOOK_ERROR, lead_id: ${sms.leadId}, uuid: ${uuid}, status: ${status}, error: ${error.message}`,
@@ -89,14 +87,9 @@ export class StatusWebhook {
     const description = `СМС ${operator}`.trim();
 
     try {
-      this.db.spendings.addSpendings([
-        { date: Math.floor(date.getTime() / 1000), description, amount },
-      ]);
+      this.db.spendings.addSpendings([{ date: Math.floor(date.getTime() / 1000), description, amount }]);
     } catch (error) {
-      this.logger.error(
-        `REDSMS_SPENDINGS_DB_ERROR, description: ${description}, error: ${error.message}`,
-        error.stack,
-      );
+      this.logger.error(`REDSMS_SPENDINGS_DB_ERROR, description: ${description}, error: ${error.message}`, error.stack);
     }
 
     await this.googleSheets.spendings

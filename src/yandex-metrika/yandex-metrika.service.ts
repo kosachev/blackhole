@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { YandexMetrikaClient, type CSVData } from "./yandex-metrika.lib";
+
+import { type CSVData, YandexMetrikaClient } from "./yandex-metrika.lib";
 
 @Injectable()
 export class YandexMetrikaService {

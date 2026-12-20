@@ -1,7 +1,7 @@
-import { type Bot, webhookCallback } from "grammy";
-import type { NodeRequest } from "@nestjs/platform-node";
-
 import { Controller, Post, Req } from "@nestjs/common";
+import type { NodeRequest } from "@nestjs/platform-node";
+import { type Bot, webhookCallback } from "grammy";
+
 import { TelegramService } from "./telegram.service";
 
 const createWebhookHandler = (bot: Bot) => webhookCallback(bot, "express");

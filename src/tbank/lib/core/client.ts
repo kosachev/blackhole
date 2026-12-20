@@ -46,10 +46,7 @@ export class Client {
           ? await res.json()
           : ((await res.text()) ?? "");
 
-      throw new TBankApiError(
-        endpoint,
-        `API request error: ${res.status}, ${JSON.stringify(data)}`,
-      );
+      throw new TBankApiError(endpoint, `API request error: ${res.status}, ${JSON.stringify(data)}`);
     }
 
     const data = await res.json();

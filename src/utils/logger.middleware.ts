@@ -26,12 +26,16 @@ export class LoggerMiddleware implements NestMiddleware {
     res.on("finish", () => {
       const dbUi = /^\/web\/db_ui(?:\/|$)/i.test(req.path);
       const dbUiPage = /^\/public\/db-ui\.html$/i.test(req.path);
-      const headers = Object.fromEntries(Object.entries(req.headers).map(([key, value]) => [
-        key,
-        ["authorization", "cookie"].includes(key.toLowerCase())
-          ? "[redacted]"
-          : typeof value === "string" ? value.replaceAll('"', "") : value,
-      ]));
+      const headers = Object.fromEntries(
+        Object.entries(req.headers).map(([key, value]) => [
+          key,
+          ["authorization", "cookie"].includes(key.toLowerCase())
+            ? "[redacted]"
+            : typeof value === "string"
+              ? value.replaceAll('"', "")
+              : value,
+        ]),
+      );
       this.logger.debug({
         data: {
           request: {
@@ -39,7 +43,7 @@ export class LoggerMiddleware implements NestMiddleware {
             originalUrl: dbUiPage ? req.path : req.originalUrl,
             headers,
             ip: req.ip,
-            body: dbUi ? "[redacted]" : req.body ?? null,
+            body: dbUi ? "[redacted]" : (req.body ?? null),
           },
           response: {
             statusCode: res.statusCode,

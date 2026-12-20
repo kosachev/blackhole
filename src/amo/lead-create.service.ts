@@ -1,19 +1,11 @@
-import {
-  BadRequestException,
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-} from "@nestjs/common";
+import { BadRequestException, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { TelegramService } from "../telegram/telegram.service";
-import type {
-  RequestAddCatalogElement,
-  RequestUpdateCatalogElement,
-} from "@shevernitskiy/amo/src/api/catalog/types";
+import type { RequestAddCatalogElement, RequestUpdateCatalogElement } from "@shevernitskiy/amo/src/api/catalog/types";
 import type { CustomFieldsValue, Tag } from "@shevernitskiy/amo/src/typings/entities";
 
-import { AmoService } from "./amo.service";
+import { TelegramService } from "../telegram/telegram.service";
 import { AMO } from "./amo.constants";
+import { AmoService } from "./amo.service";
 
 export type Good = {
   name: string;
@@ -215,12 +207,7 @@ export class LeadCreateService {
                     tz: data.client.tz,
                     client_city: data.location?.city,
                     client_address:
-                      [
-                        data.location?.street,
-                        data.location?.house,
-                        data.location?.apartment,
-                        data.location?.zip,
-                      ]
+                      [data.location?.street, data.location?.house, data.location?.apartment, data.location?.zip]
                         .filter(Boolean)
                         .join(", ") ?? "",
                   }),

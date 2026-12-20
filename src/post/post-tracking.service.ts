@@ -2,10 +2,11 @@ import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Cron } from "@nestjs/schedule";
 import type { Task } from "@shevernitskiy/amo";
-import { PostTracking, type TrackingHistory } from "@shevernitskiy/post-tracking";
 import type { RequestAddNote } from "@shevernitskiy/amo/src/api/note/types";
-import { AmoService } from "../amo/amo.service";
+import { PostTracking, type TrackingHistory } from "@shevernitskiy/post-tracking";
+
 import { AMO } from "../amo/amo.constants";
+import { AmoService } from "../amo/amo.service";
 import { timestamp } from "../utils/timestamp.function";
 
 type ParsedHistories = {
@@ -88,15 +89,11 @@ export class PostTrackingService {
 
     await Promise.all(promises);
 
-    this.logger.log(
-      `Result: ${to_update.notes.length} notes, ${to_update.delivered.length} delivered`,
-    );
+    this.logger.log(`Result: ${to_update.notes.length} notes, ${to_update.delivered.length} delivered`);
   }
 
   // fetch leads with status AMO.STATUS.SENT, delivery type "Почта России" and existing trackcode
-  private async getLeadsInPostDelivery(): Promise<
-    { lead_id: number; trackcode: number; status_id: number }[]
-  > {
+  private async getLeadsInPostDelivery(): Promise<{ lead_id: number; trackcode: number; status_id: number }[]> {
     const leads = await this.amo.client.lead.getLeads({
       filter: (f) =>
         f.statuses([
@@ -113,9 +110,7 @@ export class PostTrackingService {
             (item) => item.field_id === AMO.CUSTOM_FIELD.TRACK_NUMBER && item.values?.at(0)?.value,
           ) &&
           lead.custom_fields_values.find(
-            (item) =>
-              item.field_id === AMO.CUSTOM_FIELD.DELIVERY_TYPE &&
-              item.values?.at(0)?.value === "Почта России",
+            (item) => item.field_id === AMO.CUSTOM_FIELD.DELIVERY_TYPE && item.values?.at(0)?.value === "Почта России",
           ),
       )
       .map((lead) => ({

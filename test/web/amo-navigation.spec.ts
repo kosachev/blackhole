@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { createNavigation } from "../../apps/userscripts/amo/navigation";
 
 function setup() {
@@ -73,7 +74,12 @@ test("rechecks the URL when the timer fires before the next DOM mutation", () =>
 test("ignores unsupported cards and invalid IDs after leaving a deal", () => {
   const { visit, tick, events } = setup();
   visit("/leads/detail/111");
-  for (const path of ["/companies/detail/222", "/contacts/detail/0", "/leads/detail/new", "/leads/detail/9007199254740992"]) {
+  for (const path of [
+    "/companies/detail/222",
+    "/contacts/detail/0",
+    "/leads/detail/new",
+    "/leads/detail/9007199254740992",
+  ]) {
     visit(path);
     tick();
   }

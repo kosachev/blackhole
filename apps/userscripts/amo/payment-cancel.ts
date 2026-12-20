@@ -1,6 +1,5 @@
 import { AMO } from "../../../src/amo/amo.constants";
 import { BACKEND_BASE_URL, CFV, fieldValue } from "../common";
-
 import { Plugin } from "./plugin";
 
 export class PaymentCancel extends Plugin {
@@ -12,9 +11,7 @@ export class PaymentCancel extends Plugin {
 
     $(`div[data-id=${AMO.CUSTOM_FIELD.BANK_STATUS}] > div`)
       .first()
-      .append(
-        `<span id="payment_cancel" style="margin-left: 5px; cursor: pointer" title="Отменить платеж">✖</span>`,
-      );
+      .append(`<span id="payment_cancel" style="margin-left: 5px; cursor: pointer" title="Отменить платеж">✖</span>`);
 
     CFV(AMO.CUSTOM_FIELD.BANK_STATUS).on("change", this.render);
     CFV(AMO.CUSTOM_FIELD.BANK_PAYMENTID).on("change", this.render);

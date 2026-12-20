@@ -1,13 +1,14 @@
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+
 import {
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Injectable,
   ServiceUnavailableException,
   UnauthorizedException,
-  HttpException,
-  HttpStatus,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { LRUCache } from "lru-cache";
 
 export type DbUiScope = { admin: boolean; users: string[] | null };
@@ -58,8 +59,9 @@ export class DbUiAuthService {
       throw new BadRequestException("Invalid guest manager");
     }
     const list = this.guestUsers(users, () => new BadRequestException("Invalid guest users"));
-    const payload = Buffer.from(JSON.stringify({ m: manager.trim(), u: list, s: settings ?? null }), "utf8")
-      .toString("base64url");
+    const payload = Buffer.from(JSON.stringify({ m: manager.trim(), u: list, s: settings ?? null }), "utf8").toString(
+      "base64url",
+    );
     if (payload.length > GUEST_PAYLOAD_LIMIT) throw new BadRequestException("Guest payload is too large");
     const signature = createHmac("sha256", secret).update(`${GUEST_DOMAIN}${payload}`).digest("base64url");
     return `${GUEST_PREFIX}${payload}.${signature}`;
@@ -88,8 +90,11 @@ export class DbUiAuthService {
     const [payload, signature] = parts;
     const expected = createHmac("sha256", secret).update(`${GUEST_DOMAIN}${payload}`).digest();
     const actual = Buffer.from(signature, "base64url");
-    if (actual.toString("base64url") !== signature || actual.length !== expected.length ||
-      !timingSafeEqual(expected, actual)) {
+    if (
+      actual.toString("base64url") !== signature ||
+      actual.length !== expected.length ||
+      !timingSafeEqual(expected, actual)
+    ) {
       throw new UnauthorizedException();
     }
     let data: unknown;

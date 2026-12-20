@@ -1,14 +1,14 @@
 import { BadRequestException, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { Cron } from "@nestjs/schedule";
+import { postCalculator } from "@shevernitskiy/post-calculator";
+
 import { AMO } from "../../amo/amo.constants";
 import { AmoService } from "../../amo/amo.service";
 import { getCdekDeltaFromKv } from "../../cdek/cdek-delta.types";
 import { CdekService } from "../../cdek/cdek.service";
-
-import { postCalculator } from "@shevernitskiy/post-calculator";
 import { DbService } from "../../db/db.service";
 import { GoogleSheetsService } from "../../google-sheets/google-sheets.service";
-import { Cron } from "@nestjs/schedule";
 
 export type RequestDeliveryPrice = {
   lead_id: number;
@@ -104,17 +104,12 @@ export class DeliveryPriceService implements OnModuleInit {
   async cdekDelivery(data: RequestDeliveryPrice) {
     const total_price = data.goods.reduce((acc, curr) => acc + curr.price * curr.quantity, 0);
     const total_weight = data.goods.reduce(
-      (acc, curr) =>
-        acc + curr.quantity * (curr.weight ?? this.config.get<number>("CDEK_DEFAULT_WEIGHT")),
+      (acc, curr) => acc + curr.quantity * (curr.weight ?? this.config.get<number>("CDEK_DEFAULT_WEIGHT")),
       0,
     );
-    const insurance =
-      Math.round(total_price * this.config.get<number>("CDEK_INSURANCE") * 100) / 100; // 0.75% rounded to 2 decimals
+    const insurance = Math.round(total_price * this.config.get<number>("CDEK_INSURANCE") * 100) / 100; // 0.75% rounded to 2 decimals
 
-    const [length, width, height] = this.config
-      .get<string>("CDEK_DEFAULT_PARCEL_SIZE")
-      .split("x")
-      .map(Number);
+    const [length, width, height] = this.config.get<string>("CDEK_DEFAULT_PARCEL_SIZE").split("x").map(Number);
 
     const tariff = this.parseTariff(data.delivery_tariff);
     const cdekPriceAddition = this.getCdekPriceAddition();
@@ -156,7 +151,7 @@ export class DeliveryPriceService implements OnModuleInit {
 
     const promises: unknown[] = [];
     const picked_tariff = res.tariff_codes?.find((item) => item.tariff_code === tariff);
-    let message = "";
+    let message: string;
 
     if (tariff && picked_tariff) {
       const total = this.ceilToTens(picked_tariff.delivery_sum + insurance + cdekPriceAddition);
@@ -248,8 +243,7 @@ export class DeliveryPriceService implements OnModuleInit {
   async postDelivery(data: RequestDeliveryPrice) {
     const total_price = data.goods.reduce((acc, curr) => acc + curr.price * curr.quantity, 0);
     const total_weight = data.goods.reduce(
-      (acc, curr) =>
-        acc + curr.quantity * (curr.weight ?? this.config.get<number>("POST_DEFAULT_WEIGHT")),
+      (acc, curr) => acc + curr.quantity * (curr.weight ?? this.config.get<number>("POST_DEFAULT_WEIGHT")),
       0,
     );
 

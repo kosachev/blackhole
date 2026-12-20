@@ -4,9 +4,7 @@ export class KvTable {
   constructor(private readonly database: Database) {}
 
   get(key: string): string | null {
-    const row = this.database
-      .query<{ value: string }, [string]>("SELECT value FROM kv WHERE key = ?")
-      .get(key);
+    const row = this.database.query<{ value: string }, [string]>("SELECT value FROM kv WHERE key = ?").get(key);
     return row?.value ?? null;
   }
 

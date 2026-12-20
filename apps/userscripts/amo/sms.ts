@@ -1,8 +1,7 @@
 import { AMO } from "../../../src/amo/amo.constants";
 import { BACKEND_BASE_URL, fieldValue } from "../common";
-
-import { Plugin } from "./plugin";
 import { Modal } from "./modal";
+import { Plugin } from "./plugin";
 
 type Template = {
   name: string;
@@ -165,9 +164,7 @@ export class Sms extends Plugin {
       button.type = "button";
       button.className = "btn btn-default sms_template";
       button.textContent = template.name;
-      button.title = template.payment
-        ? "Подставить ссылку из Банк → PaymentURL текущей сделки"
-        : template.text!;
+      button.title = template.payment ? "Подставить ссылку из Банк → PaymentURL текущей сделки" : template.text!;
       button.onclick = () => this.applyTemplate(template);
       $("#smsTemplates").append(button);
     });
@@ -184,9 +181,7 @@ export class Sms extends Plugin {
     const value = fieldValue(AMO.CUSTOM_FIELD.BANK_PAYMENTURL).trim();
 
     if (!value) {
-      throw new Error(
-        "В этой сделке не заполнено поле «Банк → PaymentURL». Текст сообщения не изменён.",
-      );
+      throw new Error("В этой сделке не заполнено поле «Банк → PaymentURL». Текст сообщения не изменён.");
     }
 
     let url: URL | undefined;
@@ -196,14 +191,7 @@ export class Sms extends Plugin {
       url = undefined;
     }
 
-    if (
-      !url ||
-      url.protocol !== "https:" ||
-      !url.hostname ||
-      url.username ||
-      url.password ||
-      /\s/.test(value)
-    ) {
+    if (!url || url.protocol !== "https:" || !url.hostname || url.username || url.password || /\s/.test(value)) {
       throw new Error(
         "В поле «Банк → PaymentURL» должна быть полная ссылка на оплату, начинающаяся с https://. Текст сообщения не изменён.",
       );

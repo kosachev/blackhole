@@ -151,11 +151,7 @@ export class SalesSheet {
     const rows = await this.sheet.addRows(request, { raw: true });
     await this.onInit();
 
-    for (
-      let rowIndex = rows[0].rowNumber - 1;
-      rowIndex < rows[rows.length - 1].rowNumber;
-      rowIndex++
-    ) {
+    for (let rowIndex = rows[0].rowNumber - 1; rowIndex < rows[rows.length - 1].rowNumber; rowIndex++) {
       for (let colIndex = 0; colIndex < this.columnCount; colIndex++) {
         this.sheet.getCell(rowIndex, colIndex).clearAllFormatting();
         if (lead.color) {
@@ -219,30 +215,21 @@ export class SalesSheet {
       const leadIdCell = this.sheet.getCell(rowIndex, SalesSheet.columns.leadId);
       const returnLeadIdCell = this.sheet.getCell(rowIndex, SalesSheet.columns.returnLeadId);
       const cdekNumberCell = this.sheet.getCell(rowIndex, SalesSheet.columns.cdekNumber);
-      const returnCdekNumberCell = this.sheet.getCell(
-        rowIndex,
-        SalesSheet.columns.returnCdekNumber,
-      );
+      const returnCdekNumberCell = this.sheet.getCell(rowIndex, SalesSheet.columns.returnCdekNumber);
 
       if (
-        (search.leadId &&
-          leadIdCell.value &&
-          search.leadId.includes(leadIdCell.value.toString())) ||
+        (search.leadId && leadIdCell.value && search.leadId.includes(leadIdCell.value.toString())) ||
         (search.returnLeadId &&
           returnLeadIdCell.value &&
           search.returnLeadId.includes(returnLeadIdCell.value.toString())) ||
-        (search.cdekNumber &&
-          cdekNumberCell.value &&
-          search.cdekNumber.includes(cdekNumberCell.value.toString())) ||
+        (search.cdekNumber && cdekNumberCell.value && search.cdekNumber.includes(cdekNumberCell.value.toString())) ||
         (search.returnCdekNumber &&
           returnCdekNumberCell.value &&
           search.returnCdekNumber.includes(returnCdekNumberCell.value.toString()))
       ) {
         if (search.goodSku !== undefined) {
           if (
-            !search.goodSku.includes(
-              this.sheet.getCell(rowIndex, SalesSheet.columns.goodSku).value?.toString() || "",
-            )
+            !search.goodSku.includes(this.sheet.getCell(rowIndex, SalesSheet.columns.goodSku).value?.toString() || "")
           ) {
             continue;
           }
@@ -292,14 +279,12 @@ export class SalesSheet {
         }
 
         if (update.customerDeliveryPrice) {
-          this.sheet.getCell(rowIndex, SalesSheet.columns.customerDeliveryPrice).value =
-            update.customerDeliveryPrice;
+          this.sheet.getCell(rowIndex, SalesSheet.columns.customerDeliveryPrice).value = update.customerDeliveryPrice;
           updated = true;
         }
 
         if (update.ownerDeliveryPrice) {
-          this.sheet.getCell(rowIndex, SalesSheet.columns.ownerDeliveryPrice).value =
-            update.ownerDeliveryPrice;
+          this.sheet.getCell(rowIndex, SalesSheet.columns.ownerDeliveryPrice).value = update.ownerDeliveryPrice;
           updated = true;
         }
 
@@ -335,20 +320,17 @@ export class SalesSheet {
         }
 
         if (update.returnCdekNumber) {
-          this.sheet.getCell(rowIndex, SalesSheet.columns.returnCdekNumber).value =
-            update.returnCdekNumber;
+          this.sheet.getCell(rowIndex, SalesSheet.columns.returnCdekNumber).value = update.returnCdekNumber;
           updated = true;
         }
 
         if (update.closedByRegister) {
-          this.sheet.getCell(rowIndex, SalesSheet.columns.closedByRegister).value =
-            update.closedByRegister;
+          this.sheet.getCell(rowIndex, SalesSheet.columns.closedByRegister).value = update.closedByRegister;
           updated = true;
         }
 
         if (update.returnClosedByRegister) {
-          this.sheet.getCell(rowIndex, SalesSheet.columns.returnClosedByRegister).value =
-            update.returnClosedByRegister;
+          this.sheet.getCell(rowIndex, SalesSheet.columns.returnClosedByRegister).value = update.returnClosedByRegister;
           updated = true;
         }
 

@@ -1,7 +1,8 @@
 import { Global, Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
-import { TildaService } from "./tilda.service";
+
 import { TildaController } from "./tilda.controller";
+import { TildaService } from "./tilda.service";
 
 @Global()
 @Module({

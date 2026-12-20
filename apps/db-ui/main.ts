@@ -6,8 +6,8 @@ import {
   type CdekHangsCheckResponse,
   type CdekHangsSettingsResponse,
   type CdekSkippedLead,
-  type CdekStuckLead,
   cdekStatusLabel,
+  type CdekStuckLead,
   DEFAULT_HANGS_UI_SETTINGS,
   filterHangsLeads,
   type HangsUiSettings,
@@ -495,9 +495,9 @@ function appendHangsLeadCells(row: HTMLTableRowElement, lead: HangsWatchLead, no
   idSub.textContent = `#${lead.leadId}`;
   leadTd.append(idSub);
 
-  row.insertCell().append(
-    badge(amoStatusLabel(lead.statusId), lead.statusId === 30999157 ? "badge-warn" : "badge-neutral"),
-  );
+  row
+    .insertCell()
+    .append(badge(amoStatusLabel(lead.statusId), lead.statusId === 30999157 ? "badge-warn" : "badge-neutral"));
 
   const trackTd = row.insertCell();
   const trackLink = document.createElement("a");
@@ -764,7 +764,7 @@ function renderHangsReport() {
       case "statusDate":
         return (a.statusDate - b.statusDate) * hangsSortDir;
       case "duration":
-        return ((now - a.statusDate) - (now - b.statusDate)) * hangsSortDir;
+        return (now - a.statusDate - (now - b.statusDate)) * hangsSortDir;
     }
   });
 
@@ -821,7 +821,8 @@ async function runHangsCheck() {
     if (currentSession !== session) return;
     hangsCheckResult = data;
     renderHangsReport();
-    el("hangs-status").textContent = `Проверено ${dateTime(Math.floor(data.checkedAt / 1000))} МСК · в доставке: ${data.leads.length} · без даты: ${data.skippedLeads.length}`;
+    el("hangs-status").textContent =
+      `Проверено ${dateTime(Math.floor(data.checkedAt / 1000))} МСК · в доставке: ${data.leads.length} · без даты: ${data.skippedLeads.length}`;
   } catch (err) {
     if (currentSession !== session) return;
     hangsError(err instanceof Error ? err.message : "Ошибка выполнения проверки.");
@@ -924,7 +925,7 @@ async function saveHangsCronSettings() {
   try {
     const res = await fetch("/web/db_ui/cdek-hangs/settings", {
       method: "PUT",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
       body: JSON.stringify({ enabled, cron, thresholdDays, amoStatuses, cdekStatuses, chatIds }),
       cache: "no-store",
       signal: AbortSignal.timeout(30000),
@@ -1712,7 +1713,8 @@ inp("hangs-search").addEventListener("input", () => {
   if (hangsCheckResult) renderHangsReport();
 });
 el("hangs-head").addEventListener("click", (e) => {
-  const key = (e.target as HTMLElement).closest<HTMLButtonElement>(".sort-btn")?.dataset.sort as HangsSortKey | undefined;
+  const key = (e.target as HTMLElement).closest<HTMLButtonElement>(".sort-btn")?.dataset.sort as
+    HangsSortKey | undefined;
   if (!key) return;
   if (hangsSortKey !== key) {
     hangsSortKey = key;

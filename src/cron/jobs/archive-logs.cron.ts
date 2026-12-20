@@ -2,6 +2,7 @@ import { readdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
 import { Cron } from "@nestjs/schedule";
+
 import { CronService } from "../cron.service";
 
 export class ArchiveLogsJob extends CronService {

@@ -1,7 +1,7 @@
-import { ConfigService } from "@nestjs/config";
 import { Injectable } from "@nestjs/common";
-import { ImapFlow } from "imapflow";
+import { ConfigService } from "@nestjs/config";
 import Handlebars from "handlebars";
+import { ImapFlow } from "imapflow";
 import nodemailer from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
 
@@ -104,8 +104,8 @@ export class MailService {
       throw new Error("Нет товаров в заказе");
     }
 
-    let discount_type: "percent" | "fixed" = "fixed";
-    let discount_value = 0;
+    let discount_type: "percent" | "fixed";
+    let discount_value: number;
     if (params.discount?.includes("%")) {
       discount_type = "percent";
       discount_value = Number(params.discount.replaceAll("%", ""));
@@ -130,10 +130,7 @@ export class MailService {
         ? params.total_price * (1 - discount_value / 100)
         : params.total_price - discount_value;
 
-    const template =
-      params.delivery_type === "Экспресс по России"
-        ? "./invoice-cdek-v2.hbs"
-        : "./invoice-post-v2.hbs";
+    const template = params.delivery_type === "Экспресс по России" ? "./invoice-cdek-v2.hbs" : "./invoice-post-v2.hbs";
 
     const mail = {
       from: `"${this.config.get("OWNER_SELLER_NAME")}" <${this.config.get("MAIL_FROM")}>`,
@@ -175,9 +172,7 @@ export class MailService {
 
   async orderSend(params: OrderSendParams) {
     const template =
-      params.delivery_type === "Экспресс по России"
-        ? "./order-cdek-send-v2.hbs"
-        : "./order-post-send-v2.hbs";
+      params.delivery_type === "Экспресс по России" ? "./order-cdek-send-v2.hbs" : "./order-post-send-v2.hbs";
 
     const mail = {
       from: `"${this.config.get("OWNER_SELLER_NAME")}" <${this.config.get("MAIL_FROM")}>`,

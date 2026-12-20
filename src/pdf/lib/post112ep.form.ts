@@ -1,6 +1,5 @@
-import { type Form } from "./pdf-builder.lib";
-
 import form112ep from "../../../assets/form112ep.pdf" with { type: "file" };
+import { type Form } from "./pdf-builder.lib";
 
 export type Post112ep = Partial<{
   sum: string;

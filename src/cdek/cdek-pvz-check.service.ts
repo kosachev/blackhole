@@ -1,8 +1,9 @@
 import { Injectable } from "@nestjs/common";
-import { CdekService } from "./cdek.service";
-import { AmoService } from "../amo/amo.service";
-import { AMO } from "../amo/amo.constants";
 import { Cron } from "@nestjs/schedule";
+
+import { AMO } from "../amo/amo.constants";
+import { AmoService } from "../amo/amo.service";
+import { CdekService } from "./cdek.service";
 
 @Injectable()
 export class CdekPvzCheckService {
@@ -69,24 +70,19 @@ export class CdekPvzCheckService {
           ) &&
           lead.custom_fields_values.find(
             (item) =>
-              item.field_id === AMO.CUSTOM_FIELD.DELIVERY_TYPE &&
-              item.values?.at(0)?.value === "Экспресс по России",
+              item.field_id === AMO.CUSTOM_FIELD.DELIVERY_TYPE && item.values?.at(0)?.value === "Экспресс по России",
           ),
       )
       .map((lead) => ({
         lead_id: lead.id,
-        uuid: lead.custom_fields_values
-          .find((item) => item.field_id === AMO.CUSTOM_FIELD.CDEK_UUID)
-          ?.values?.at(0)?.value as string,
+        uuid: lead.custom_fields_values.find((item) => item.field_id === AMO.CUSTOM_FIELD.CDEK_UUID)?.values?.at(0)
+          ?.value as string,
       }));
 
     return active_leads;
   }
 
-  private async getLastStatus(
-    lead_id: number,
-    uuid: string,
-  ): Promise<{ lead_id: number; code: string; date: Date }> {
+  private async getLastStatus(lead_id: number, uuid: string): Promise<{ lead_id: number; code: string; date: Date }> {
     const res = await this.cdek.client.getOrderByUUID(uuid);
     return {
       lead_id,

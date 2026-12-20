@@ -1,5 +1,6 @@
 import { Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
 import type { EntityLink } from "@shevernitskiy/amo";
+
 import { AMO } from "../../../amo/amo.constants";
 import { AmoService } from "../../../amo/amo.service";
 
@@ -104,9 +105,7 @@ export class PartialReturnService {
       },
     }));
 
-    const direct_track = data.custom_fields.find(
-      (item) => item.field_id === AMO.CUSTOM_FIELD.TRACK_NUMBER,
-    ).value;
+    const direct_track = data.custom_fields.find((item) => item.field_id === AMO.CUSTOM_FIELD.TRACK_NUMBER).value;
 
     await Promise.all([
       this.amo.client.link.deleteLinksByEntityId(data.lead_id, "leads", return_goods_links),
@@ -134,8 +133,6 @@ export class PartialReturnService {
       ]),
     ]);
 
-    this.logger.log(
-      `USERSCRIPT_PARTIAL_RETURN, direct_id: ${data.lead_id}, return_id: ${return_lead_id}`,
-    );
+    this.logger.log(`USERSCRIPT_PARTIAL_RETURN, direct_id: ${data.lead_id}, return_id: ${return_lead_id}`);
   }
 }

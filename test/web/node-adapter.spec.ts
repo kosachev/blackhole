@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { mkdir, rm, writeFile } from "node:fs/promises";
+import type { Server } from "node:http";
 import { join } from "node:path";
+
 import { Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { NestNodeApplication } from "@nestjs/platform-node";
-import type { Server } from "node:http";
+
 import { YandexDiskService } from "../../src/yandex-disk/yandex-disk.service";
 import { createTestApp } from "../helpers/create-test-app";
 
@@ -143,9 +145,7 @@ describe("Node adapter", () => {
       try {
         await fetch(`${base}/public/db-ui.html`, { method: "HEAD" });
         await Bun.sleep(100);
-        const headCalls = debug.mock.calls.filter(
-          ([entry]) => entry?.data?.request?.method === "HEAD",
-        );
+        const headCalls = debug.mock.calls.filter(([entry]) => entry?.data?.request?.method === "HEAD");
         expect(headCalls).toHaveLength(0);
       } finally {
         debug.mockRestore();
@@ -162,10 +162,9 @@ describe("Node adapter", () => {
       await writeFile(path, "adapter-sse-line\n");
       const controller = new AbortController();
       try {
-        const res = await fetch(
-          `${base}/log_viewer/tail?file=${encodeURIComponent(file)}&preload=true`,
-          { signal: controller.signal },
-        );
+        const res = await fetch(`${base}/log_viewer/tail?file=${encodeURIComponent(file)}&preload=true`, {
+          signal: controller.signal,
+        });
         expect(res.status).toBe(200);
         expect(res.headers.get("content-type")).toContain("text/event-stream");
         const reader = res.body!.getReader();

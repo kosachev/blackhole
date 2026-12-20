@@ -386,9 +386,15 @@
                         <th><button type="button" class="sort-btn" data-sort="leadId">Сделка</button></th>
                         <th><button type="button" class="sort-btn" data-sort="statusId">Статус amoCRM</button></th>
                         <th><button type="button" class="sort-btn" data-sort="trackcode">Трек СДЭК</button></th>
-                        <th><button type="button" class="sort-btn" data-sort="cdekStatus">Последний статус СДЭК</button></th>
-                        <th><button type="button" class="sort-btn" data-sort="statusDate">Дата статуса (МСК)</button></th>
-                        <th class="number"><button type="button" class="sort-btn num" data-sort="duration">Висит</button></th>
+                        <th>
+                          <button type="button" class="sort-btn" data-sort="cdekStatus">Последний статус СДЭК</button>
+                        </th>
+                        <th>
+                          <button type="button" class="sort-btn" data-sort="statusDate">Дата статуса (МСК)</button>
+                        </th>
+                        <th class="number">
+                          <button type="button" class="sort-btn num" data-sort="duration">Висит</button>
+                        </th>
                       </tr>
                     </thead>
                     <tbody id="hangs-body"></tbody>
@@ -481,8 +487,8 @@
                 <div>
                   <h2>Уведомления по расписанию (Cron &rarr; Telegram)</h2>
                   <p class="muted small">
-                    Настройки сохраняются на сервере в БД. Отправка в Telegram выполняется только по крону в часовом поясе
-                    Europe/Moscow.
+                    Настройки сохраняются на сервере в БД. Отправка в Telegram выполняется только по крону в часовом
+                    поясе Europe/Moscow.
                   </p>
                 </div>
                 <span id="hangs-cron-meta" class="muted small"></span>
@@ -527,11 +533,7 @@
 
                 <label class="field">
                   <span>Telegram Chat ID (через запятую или с новой строки, поддерживаются ID групп с «-»)</span>
-                  <textarea
-                    id="hangs-cron-chats"
-                    rows="2"
-                    placeholder="123456789, -100987654321"
-                  ></textarea>
+                  <textarea id="hangs-cron-chats" rows="2" placeholder="123456789, -100987654321"></textarea>
                 </label>
 
                 <div class="row-between">

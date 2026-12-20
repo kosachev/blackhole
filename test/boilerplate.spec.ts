@@ -1,10 +1,11 @@
-import { describe, test, beforeAll, afterAll } from "bun:test";
+import { afterAll, beforeAll, describe, test } from "bun:test";
 
 import { type INestApplication } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
 import { NodeAdapter } from "@nestjs/platform-node";
-import { AppModule } from "../src/app.module";
+import { Test } from "@nestjs/testing";
+
 import { AmoService } from "../src/amo/amo.service";
+import { AppModule } from "../src/app.module";
 
 describe("Boilerplate", () => {
   let app: INestApplication;

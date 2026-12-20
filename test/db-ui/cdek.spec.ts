@@ -1,9 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import {
-  validCdekDeltaResponse,
-  defaultCdekRange,
-  type CdekDeltaResponse,
-} from "../../apps/db-ui/features/cdek/cdek";
+
+import { type CdekDeltaResponse, defaultCdekRange, validCdekDeltaResponse } from "../../apps/db-ui/features/cdek/cdek";
 
 const metrics = {
   dealsCount: 1,

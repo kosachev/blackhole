@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
+
 import { RealtimeService } from "../realtime/realtime.service";
 import type { RealtimeEndpointHandle } from "../realtime/realtime.types";
 import { DbUiAuthService, type DbUiScope } from "./auth/db-ui-auth.service";
@@ -23,9 +24,7 @@ export class DbUiRealtimeService {
     realtime: RealtimeService,
     private readonly auth: DbUiAuthService,
   ) {
-    this.endpoint = realtime.registerEndpoint(DB_UI_REALTIME_PATH, (token) =>
-      this.auth.verify(`Bearer ${token}`),
-    );
+    this.endpoint = realtime.registerEndpoint(DB_UI_REALTIME_PATH, (token) => this.auth.verify(`Bearer ${token}`));
     const adminOnly = (scope: unknown) => (scope as DbUiScope).admin === true;
     this.endpoint.registerTopic(DB_UI_DEMO_TOPIC, { authorize: adminOnly });
     this.endpoint.registerHandler("demo.history", () => [...this.messages], {

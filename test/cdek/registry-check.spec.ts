@@ -1,12 +1,9 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+
 import { type INestApplication } from "@nestjs/common";
-import {
-  CdekRegistryCheckService,
-  CDEK_PROCESSED_REGISTRIES_KEY,
-} from "../../src/cdek/cdek-registry-check.service";
-// TODO(phase-2): remove CdekPriceTable import
-import { CdekPriceTable } from "../../src/db/cdek-price.table";
+
+import { CDEK_PROCESSED_REGISTRIES_KEY, CdekRegistryCheckService } from "../../src/cdek/cdek-registry-check.service";
 import { applyMigrations, DbService } from "../../src/db/db.service";
 import { KpiTable } from "../../src/db/kpi.table";
 import { KvTable } from "../../src/db/kv.table";
@@ -73,9 +70,7 @@ function orderFixture(options: OrderFixtureOptions): OrdersMap {
           payment: { value: 5000 },
           weight: 500,
           amount: item.amount,
-          ...(item.deliveryAmount === undefined
-            ? {}
-            : { delivery_amount: item.deliveryAmount }),
+          ...(item.deliveryAmount === undefined ? {} : { delivery_amount: item.deliveryAmount }),
         })),
       },
     ],
@@ -112,7 +107,6 @@ describe("CDEK CdekRegistryCheckService", () => {
       sales: new SalesTable(database),
       spendings: new SpendingsTable(database),
       kpi: new KpiTable(database),
-      cdekPrice: new CdekPriceTable(database),
       kv: new KvTable(database),
     } as unknown as DbService;
     googleSheets = createGoogleSheetsServiceMock();
@@ -140,10 +134,7 @@ describe("CDEK CdekRegistryCheckService", () => {
 
   function rows(): SalesRow[] {
     return database
-      .query<
-        SalesRow,
-        []
-      >(
+      .query<SalesRow, []>(
         "SELECT id, good_sku, status, cdek_number, return_cdek_number, owner_delivery_price, owner_return_delivery_price, closed_by_register, return_closed_by_register, payment_type FROM sales ORDER BY id",
       )
       .all();
@@ -151,13 +142,13 @@ describe("CDEK CdekRegistryCheckService", () => {
 
   test("persists processed registries in kv and caps the list", async () => {
     database.exec("DELETE FROM kv;");
-    await service.writeProccessRegistriesFile([1, 2, 3]);
+    await service.writeProcessedRegistries([1, 2, 3]);
 
-    expect(await service.readProccessRegistriesFile()).toEqual([1, 2, 3]);
+    expect(await service.readProcessedRegistries()).toEqual([1, 2, 3]);
     expect(db.kv.getJson(CDEK_PROCESSED_REGISTRIES_KEY)).toEqual([1, 2, 3]);
 
-    await service.writeProccessRegistriesFile(Array.from({ length: 120 }, (_, index) => index));
-    expect(await service.readProccessRegistriesFile()).toHaveLength(100);
+    await service.writeProcessedRegistries(Array.from({ length: 120 }, (_, index) => index));
+    expect(await service.readProcessedRegistries()).toHaveLength(100);
   });
 
   test("marks a fully delivered direct order as delivered", async () => {
@@ -261,9 +252,7 @@ describe("CDEK CdekRegistryCheckService", () => {
       goods: [{ name: "Платье: M", sku: "DRESS-M", price: 2500 }],
     });
 
-    await service.proccessOrders(
-      orderFixture({ cdekNumber: "555", senderCompany: "ООО СДЭК" }),
-    );
+    await service.proccessOrders(orderFixture({ cdekNumber: "555", senderCompany: "ООО СДЭК" }));
 
     expect(rows().map((row) => row.status)).toEqual(["Ждем возврат"]);
   });
@@ -276,9 +265,7 @@ describe("CDEK CdekRegistryCheckService", () => {
       goods: [{ name: "Платье: M", sku: "DRESS-M", price: 2500 }],
     });
 
-    const result = await service.proccessOrders(
-      orderFixture({ cdekNumber: "666", recipientName: "СДЭК" }),
-    );
+    const result = await service.proccessOrders(orderFixture({ cdekNumber: "666", recipientName: "СДЭК" }));
 
     expect(result.courierPickups).toBe(1);
     expect(result.googleSheetsSpendingAddings).toBe(1);
@@ -300,9 +287,7 @@ describe("CDEK CdekRegistryCheckService", () => {
       goods: [{ name: "Платье: M", sku: "DRESS-M", price: 2500 }],
     });
 
-    const result = await service.proccessOrders(
-      orderFixture({ cdekNumber: "777", withoutCompany: true }),
-    );
+    const result = await service.proccessOrders(orderFixture({ cdekNumber: "777", withoutCompany: true }));
 
     expect(result.directOrders).toBe(1);
     expect(rows().map((row) => row.status)).toEqual(["Доставлено"]);

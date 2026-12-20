@@ -1,8 +1,9 @@
 import { Injectable, Logger, type OnModuleInit } from "@nestjs/common";
-import { CdekService } from "./cdek.service";
-import { Cron } from "@nestjs/schedule";
-import { TelegramService } from "../telegram/telegram.service";
 import { ConfigService } from "@nestjs/config";
+import { Cron } from "@nestjs/schedule";
+
+import { TelegramService } from "../telegram/telegram.service";
+import { CdekService } from "./cdek.service";
 
 @Injectable()
 export class CdekWebhookCheckService implements OnModuleInit {

@@ -1,4 +1,4 @@
-import { type ExecutionContext, createParamDecorator } from "@nestjs/common";
+import { createParamDecorator, type ExecutionContext } from "@nestjs/common";
 import type { NodeRequest } from "@nestjs/platform-node";
 
 export const FetchRequest = createParamDecorator((_data: never, ctx: ExecutionContext) => {

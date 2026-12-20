@@ -1,7 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import { AbstractWebhook } from "./abstract.webhook";
-import { LeadHelper } from "../helpers/lead.helper";
+
 import { AMO } from "../amo.constants";
+import { LeadHelper } from "../helpers/lead.helper";
+import { AbstractWebhook } from "./abstract.webhook";
 
 @Injectable()
 export class LeadAddWebhook extends AbstractWebhook {
@@ -22,10 +23,7 @@ export class LeadAddWebhook extends AbstractWebhook {
     }
 
     const deliveryType = lead.custom_fields.get(AMO.CUSTOM_FIELD.DELIVERY_TYPE) || "не указан";
-    const deliveryTypeHtml = deliveryType
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;");
+    const deliveryTypeHtml = deliveryType.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
     message += `\n\nТип доставки: ${deliveryTypeHtml}`;
 
     await Promise.all([this.telegram.textToAdmin(message), this.telegram.textToManager(message)]);

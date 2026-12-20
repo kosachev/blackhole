@@ -1,7 +1,7 @@
 import type { ContactMergeService } from "../../../src/web/userscripts/services/contact-merge.service";
 import { BACKEND_BASE_URL, deleteAmoEntity } from "../common";
-import { Plugin } from "./plugin";
 import { Modal } from "./modal";
+import { Plugin } from "./plugin";
 
 type Preview = Awaited<ReturnType<ContactMergeService["preview"]>>;
 type Candidate = Awaited<ReturnType<ContactMergeService["candidates"]>>[number];
@@ -79,17 +79,13 @@ export class ContactMerge extends Plugin {
         cache: "no-store",
         redirect: "error",
       }).catch(() => {
-        throw new Error(
-          "Нет связи с сервером объединения. Проверьте подключение к сети." + noConfirmation,
-        );
+        throw new Error("Нет связи с сервером объединения. Проверьте подключение к сети." + noConfirmation);
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result) {
-        const message =
-          response.status === 409 && typeof result?.message === "string" && result.message;
+        const message = response.status === 409 && typeof result?.message === "string" && result.message;
         throw new Error(
-          message ||
-            `Сервер объединения не вернул ожидаемый ответ (HTTP ${response.status}).${noConfirmation}`,
+          message || `Сервер объединения не вернул ожидаемый ответ (HTTP ${response.status}).${noConfirmation}`,
         );
       }
       return result;
@@ -112,22 +108,14 @@ export class ContactMerge extends Plugin {
                 ? `Перенос в заказ №${orderId} не начат`
                 : "Не удалось загрузить заказы",
           ),
-          $("<div>").text(
-            error instanceof Error ? error.message : "Не удалось получить ответ от amoCRM.",
-          ),
+          $("<div>").text(error instanceof Error ? error.message : "Не удалось получить ответ от amoCRM."),
         );
         root.find(".modal-heading").after(alert);
         const actions = $('<div class="modal-footer">').appendTo(alert);
         if (!transferring) {
-          actions.append(
-            $('<button class="modal-retry">Повторить проверку</button>').on("click", () => run(fn)),
-          );
+          actions.append($('<button class="modal-retry">Повторить проверку</button>').on("click", () => run(fn)));
         } else {
-          actions.append(
-            $('<button class="btn btn-default">Закрыть</button>').on("click", () =>
-              this.modal.close(),
-            ),
-          );
+          actions.append($('<button class="btn btn-default">Закрыть</button>').on("click", () => this.modal.close()));
         }
         if (orderId && !keepBoth && !deleting) {
           const target = orderId;
@@ -198,12 +186,8 @@ export class ContactMerge extends Plugin {
         stage = "leads";
         await deleteAmoEntity(source, stage, source);
       } catch (error) {
-        const reason = /^(http_\d{3}|rejected|no_job|unconfirmed)$/.test(error?.message)
-          ? error.message
-          : "network";
-        await report(stage, reason).catch(() =>
-          console.error("USERSCRIPT_CONTACT_MERGE_ERROR", source, target, stage),
-        );
+        const reason = /^(http_\d{3}|rejected|no_job|unconfirmed)$/.test(error?.message) ? error.message : "network";
+        await report(stage, reason).catch(() => console.error("USERSCRIPT_CONTACT_MERGE_ERROR", source, target, stage));
         const details =
           {
             http_401: "Обновите страницу и проверьте вход в amoCRM.",
@@ -217,11 +201,9 @@ export class ContactMerge extends Plugin {
           stage === "contacts"
             ? `Проверьте, удалён ли старый контакт №${plan.oldId}. Удаление исходной сделки №${source} не запускали.`
             : `Старый контакт №${plan.oldId} удалён. Проверьте, удалена ли исходная сделка №${source}.`;
-        throw new Error(`Данные перенесены. ${details}\n${state}\nНе повторяйте объединение.`);
+        throw new Error(`Данные перенесены. ${details}\n${state}\nНе повторяйте объединение.`, { cause: error });
       }
-      await report("done").catch(() =>
-        console.error("USERSCRIPT_CONTACT_MERGE_REPORT_ERROR", source, target),
-      );
+      await report("done").catch(() => console.error("USERSCRIPT_CONTACT_MERGE_REPORT_ERROR", source, target));
       if (!this.disposed) window.location.href = `/leads/detail/${target}`;
     };
     const preview = async (target: number, preserve = false) => {
@@ -235,33 +217,22 @@ export class ContactMerge extends Plugin {
       keepBoth = preserve;
       if (!preserve) previous = undefined;
       const plan: Preview = await request("/preview", { source, target, keepBoth, previous });
-      if (plan.keepBoth !== keepBoth)
-        throw new Error("Сервер не подтвердил способ переноса. Обновите страницу.");
+      if (plan.keepBoth !== keepBoth) throw new Error("Сервер не подтвердил способ переноса. Обновите страницу.");
       const { customer, leadIds, newId, oldId } = plan;
-      heading(
-        keepBoth ? "Сохранить оба контакта" : "Проверьте контакт",
-        `Шаг 2 из 2 · Заказ №${target}`,
-      );
+      heading(keepBoth ? "Сохранить оба контакта" : "Проверьте контакт", `Шаг 2 из 2 · Заказ №${target}`);
       const info = $('<div class="cm-person">').appendTo(root);
       info.append(
         $("<b>").text(customer.name),
-        $('<div class="modal-muted">').text(
-          `Контакт №${newId} станет основным · Сделок:\u00a0${leadIds.length}`,
-        ),
+        $('<div class="modal-muted">').text(`Контакт №${newId} станет основным · Сделок:\u00a0${leadIds.length}`),
       );
       const fields = $('<div class="cm-fields">').appendTo(info);
       const row = (label: string, value: string) => {
         fields.append(
-          $('<div class="cm-field">').append(
-            $('<span class="modal-muted">').text(label),
-            $("<span>").text(value),
-          ),
+          $('<div class="cm-field">').append($('<span class="modal-muted">').text(label), $("<span>").text(value)),
         );
       };
       for (const field of customer.fields) {
-        const values = field.values.map(({ value }) =>
-          typeof value === "object" ? JSON.stringify(value) : value,
-        );
+        const values = field.values.map(({ value }) => (typeof value === "object" ? JSON.stringify(value) : value));
         row(field.field_name || `Поле №${field.field_id}`, values.join(", "));
       }
       if (customer.tags.length) row("Теги", customer.tags.map((t) => t.name).join(", "));
@@ -329,9 +300,7 @@ export class ContactMerge extends Plugin {
             $(el).toggle(matches);
           });
           const id = Number(query);
-          empty
-            .text(query ? "Совпадений в списке нет" : "Нет других заказов с тегом «Объединить»")
-            .toggle(!visible);
+          empty.text(query ? "Совпадений в списке нет" : "Нет других заказов с тегом «Объединить»").toggle(!visible);
           list.toggle(visible > 0);
           direct.hide().off("click");
           if (

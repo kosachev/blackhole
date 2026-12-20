@@ -1,7 +1,7 @@
-import { BACKEND_BASE_URL, fieldValue } from "../common";
 import { AMO } from "../../../src/amo/amo.constants";
-import { Plugin } from "./plugin";
+import { BACKEND_BASE_URL, fieldValue } from "../common";
 import { Modal } from "./modal";
+import { Plugin } from "./plugin";
 
 const defaultPickupTime = [
   { min: 9, max: 9, default: 9, can_choose: false },
@@ -12,8 +12,6 @@ const defaultPickupTime = [
   { min: 11, max: 15, default: 15, can_choose: true },
   { min: 11, max: 11, default: 11, can_choose: false },
 ];
-
-
 
 export class CdekPickup extends Plugin {
   readonly BACKEND_URL = `${BACKEND_BASE_URL}/web/cdek_pickup`;
@@ -46,7 +44,7 @@ export class CdekPickup extends Plugin {
 
   private render() {
     this.errors = this.validatePreload();
-    let content = "";
+    let content: string;
 
     if (this.errors.length > 0) {
       content = `<ul>${this.errors.map((e) => "<li>❌ " + e + "</li>").join("")}</ul>`;
@@ -70,18 +68,19 @@ export class CdekPickup extends Plugin {
       <div class="form-group">
         <label for="cdekPickupDate">Дата:</label>
         <input type="date" id="cdekPickupDate" class="form-control datetime_input" name="cdekPickupDate" value="${this.formatDate(
-        min_date,
-      )}" min="${this.formatDate(min_date)}" max="${this.formatDate(
-        max_date,
-      )}" required /><span class="validity"></span>
+          min_date,
+        )}" min="${this.formatDate(min_date)}" max="${this.formatDate(
+          max_date,
+        )}" required /><span class="validity"></span>
       </div>
       <div class="form-group">
         <label for="cdekPickupTime">Время:</label>
         <input type="time" id="cdekPickupTime" class="form-control datetime_input" name="cdekPickupTime" value="${hours.default
           .toString()
           .padStart(2, "0")}:00" min="${hours.min.toString().padStart(2, "0")}:00" max="${hours.max
-            .toString()
-            .padStart(2, "0")}:00" step="3600" required ${hours.can_choose ? "" : "readonly"
+          .toString()
+          .padStart(2, "0")}:00" step="3600" required ${
+          hours.can_choose ? "" : "readonly"
         }/><span class="validity"></span>
       </div>
       </form>`;
@@ -132,10 +131,7 @@ export class CdekPickup extends Plugin {
     if (valid) {
       $("button#cdekPickupButtonGo").attr("class", "btn btn-primary");
     } else {
-      $("button#cdekPickupButtonGo").attr(
-        "class",
-        "btn btn-disabled",
-      );
+      $("button#cdekPickupButtonGo").attr("class", "btn btn-disabled");
     }
 
     return valid;
@@ -166,14 +162,10 @@ export class CdekPickup extends Plugin {
     return defaultPickupTime[date.getDay()];
   }
 
-
   private validatePreload(): string[] {
     const errors: string[] = [];
 
-    if (
-      !fieldValue(AMO.CUSTOM_FIELD.TRACK_NUMBER) ||
-      fieldValue(AMO.CUSTOM_FIELD.TRACK_NUMBER) === ""
-    ) {
+    if (!fieldValue(AMO.CUSTOM_FIELD.TRACK_NUMBER) || fieldValue(AMO.CUSTOM_FIELD.TRACK_NUMBER) === "") {
       errors.push("Отсутствует трек-код");
     }
     if (!fieldValue(AMO.CUSTOM_FIELD.CDEK_UUID) || fieldValue(AMO.CUSTOM_FIELD.CDEK_UUID) === "") {
@@ -189,9 +181,7 @@ export class CdekPickup extends Plugin {
     return errors;
   }
 
-  private async sendCdekPickup(
-    el: JQuery.ClickEvent<HTMLElement, undefined, HTMLElement, HTMLElement>,
-  ) {
+  private async sendCdekPickup(el: JQuery.ClickEvent<HTMLElement, undefined, HTMLElement, HTMLElement>) {
     if ($(el.currentTarget).hasClass("btn-disabled")) {
       console.debug("NOT GO");
       return;

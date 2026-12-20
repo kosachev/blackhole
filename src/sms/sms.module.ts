@@ -1,8 +1,8 @@
 import { Global, Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 
-import { SmsService } from "./sms.service";
 import { SmsController } from "./sms.controller";
+import { SmsService } from "./sms.service";
 import { StatusWebhook } from "./webhooks/status.webhook";
 
 @Global()

@@ -28,7 +28,7 @@ export class AddressSanitizerService {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Token ${this.config.get<string>("DADATA_API_KEY")}`,
+          "Authorization": `Token ${this.config.get<string>("DADATA_API_KEY")}`,
           "X-Secret": this.config.get<string>("DADATA_SECRET_KEY"),
         },
         body: JSON.stringify([data.query]),
@@ -38,23 +38,18 @@ export class AddressSanitizerService {
 
       const result = {
         index: parsed_data.postal_code ?? "",
-        city: parsed_data.city
-          ? (parsed_data.city_type ? parsed_data.city_type + ". " : "") + parsed_data.city
-          : "",
+        city: parsed_data.city ? (parsed_data.city_type ? parsed_data.city_type + ". " : "") + parsed_data.city : "",
         street: parsed_data.street
           ? (parsed_data.street_type ? parsed_data.street_type + ". " : "") + parsed_data.street
           : "",
         building: parsed_data.house
           ? (parsed_data.house_type ? parsed_data.house_type + ". " : "") + parsed_data.house
           : "",
-        flat: parsed_data.flat
-          ? (parsed_data.flat_type ? parsed_data.flat_type + ". " : "") + parsed_data.flat
-          : "",
+        flat: parsed_data.flat ? (parsed_data.flat_type ? parsed_data.flat_type + ". " : "") + parsed_data.flat : "",
       };
 
       if (parsed_data.region_type_full === "город" && result.city === "") {
-        result.city =
-          (parsed_data.region_type ? parsed_data.region_type + ". " : "") + parsed_data.region;
+        result.city = (parsed_data.region_type ? parsed_data.region_type + ". " : "") + parsed_data.region;
       }
 
       if (result.city === "" && parsed_data.settlement) {
@@ -70,8 +65,7 @@ export class AddressSanitizerService {
       }
 
       if (parsed_data.block) {
-        result.building +=
-          " " + (parsed_data.block_type ? parsed_data.block_type + ". " : "") + parsed_data.block;
+        result.building += " " + (parsed_data.block_type ? parsed_data.block_type + ". " : "") + parsed_data.block;
       }
 
       return result;

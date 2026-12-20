@@ -51,7 +51,6 @@ export function mainUserId(): string {
   return responsibleId().val()?.toString() ?? "";
 }
 
-
 export function tags(): number[] {
   return $("#add_tags li.js-multisuggest-item")
     .map((_, el) => Number($(el).attr("data-id")))
@@ -85,17 +84,14 @@ export async function leadGoods(lead_id: number): Promise<Good[]> {
     id: item.to_entity_id,
     name: item._embedded.catalog_element.name,
     quantity: item.metadata.quantity,
-    price: +item._embedded.catalog_element.custom_fields.find(
-      (field) => field.id === AMO.CATALOG.CUSTOM_FIELD.PRICE,
-    )?.values[0].value,
+    price: +item._embedded.catalog_element.custom_fields.find((field) => field.id === AMO.CATALOG.CUSTOM_FIELD.PRICE)
+      ?.values[0].value,
     weight: strToNumOrUndefined(
-      item._embedded.catalog_element.custom_fields.find(
-        (field) => field.id === AMO.CATALOG.CUSTOM_FIELD.WEIGHT,
-      )?.values[0].value,
+      item._embedded.catalog_element.custom_fields.find((field) => field.id === AMO.CATALOG.CUSTOM_FIELD.WEIGHT)
+        ?.values[0].value,
     ),
-    sku: item._embedded.catalog_element.custom_fields.find(
-      (field) => field.id === AMO.CATALOG.CUSTOM_FIELD.SKU,
-    )?.values[0].value,
+    sku: item._embedded.catalog_element.custom_fields.find((field) => field.id === AMO.CATALOG.CUSTOM_FIELD.SKU)
+      ?.values[0].value,
   }));
 }
 
@@ -107,20 +103,13 @@ function strToNumOrUndefined(str?: string): number | undefined {
 }
 
 export function leadDiscount(price: number): number {
-  let abs_discount = 0;
   let discount = $('div[data-id="1376070"]').find("button").text().trim() ?? "0";
 
   if (discount === "Выбрать") {
     discount = "0";
   }
 
-  if (discount.includes("%")) {
-    abs_discount = price * (+discount.replace("%", "") / 100);
-  } else {
-    abs_discount = +discount;
-  }
-
-  return abs_discount;
+  return discount.includes("%") ? price * (+discount.replace("%", "") / 100) : +discount;
 }
 
 export async function setLeadPrice(
@@ -147,8 +136,8 @@ function amoAjax(path: string, lead: number | string, body?: FormData | URLSearc
     method: body ? "POST" : "GET",
     body,
     headers: {
-      Accept: "application/json, text/javascript, */*; q=0.01",
-      Referer: `https://gerda.amocrm.ru/leads/detail/${lead}`,
+      "Accept": "application/json, text/javascript, */*; q=0.01",
+      "Referer": `https://gerda.amocrm.ru/leads/detail/${lead}`,
       "X-Requested-With": "XMLHttpRequest",
     },
   });
@@ -161,8 +150,7 @@ export async function deleteAmoEntity(source: number, entity: "contacts" | "lead
   }
   const action = async (method: "set" | "status", params: URLSearchParams) => {
     const url = `v1/multiactions/${method}`;
-    const res = method === "set" ? await amoAjax(url, source, params)
-      : await amoAjax(`${url}?${params}`, source);
+    const res = method === "set" ? await amoAjax(url, source, params) : await amoAjax(`${url}?${params}`, source);
     if (!res.ok) throw new Error(`http_${res.status}`);
     const json = await res.json();
     const body = json?.response ?? json;
@@ -174,22 +162,33 @@ export async function deleteAmoEntity(source: number, entity: "contacts" | "lead
   };
 
   const prefix = "request[multiactions][add][0]";
-  const { job_id } = await action("set", new URLSearchParams({
-    [`${prefix}[entity_type]`]: entity === "contacts" ? "1" : "2",
-    [`${prefix}[multiaction_type]`]: "4",
-    [`${prefix}[data][data][ACTION]`]: "DELETE",
-    [`${prefix}[ids][]`]: String(id),
-  }));
+  const { job_id } = await action(
+    "set",
+    new URLSearchParams({
+      [`${prefix}[entity_type]`]: entity === "contacts" ? "1" : "2",
+      [`${prefix}[multiaction_type]`]: "4",
+      [`${prefix}[data][data][ACTION]`]: "DELETE",
+      [`${prefix}[ids][]`]: String(id),
+    }),
+  );
   if (!job_id) throw new Error("no_job");
   for (let i = 0; i < 10; i++) {
     if (i) await new Promise((resolve) => setTimeout(resolve, 3000));
-    const job = await action("status", new URLSearchParams({
-      "request[multiactions][status][0][job_id]": String(job_id),
-    }));
+    const job = await action(
+      "status",
+      new URLSearchParams({
+        "request[multiactions][status][0][job_id]": String(job_id),
+      }),
+    );
     if (job.job_id != null && String(job.job_id) !== String(job_id)) break;
     if (job.status === 1 || job.status === 2) continue;
-    if (job.status === 3 && Number(job.total) === 1 && Number(job.processed_count) === 1 &&
-        !Object.keys(job.errors ?? {}).length) return;
+    if (
+      job.status === 3 &&
+      Number(job.total) === 1 &&
+      Number(job.processed_count) === 1 &&
+      !Object.keys(job.errors ?? {}).length
+    )
+      return;
     break;
   }
   throw new Error("unconfirmed");

@@ -1,4 +1,3 @@
-import { EventSource } from "eventsource";
 import { inspect } from "node:util";
 
 const COLORS = {
@@ -51,14 +50,13 @@ if (!host || host === "") {
   process.exit(1);
 }
 
-console.log("Connecting to:", `${host}/log_viewer/tail${file ?? ""}`);
+const url = `${host}/log_viewer/tail${file ?? ""}`;
+console.log("Connecting to:", url);
 
-const source = new EventSource(`${host}/log_viewer/tail${file ?? ""}`);
-
-source.onmessage = (ev) => {
+function handleMessage(raw: string) {
   try {
-    if (!ev.data || ev.data.trim() === "") return;
-    const data = JSON.parse(ev.data);
+    if (!raw || raw.trim() === "") return;
+    const data = JSON.parse(raw);
     if (level(data.level)[0] >= current_level) {
       console.log(
         `${data.timestamp} %s${data.level.toUpperCase()}%s [%s${data.context}%s] ${data.message ? data.message : ""}`,
@@ -75,15 +73,42 @@ source.onmessage = (ev) => {
       }
     }
   } catch (err) {
-    console.error("JSON.parse error", ev.data, err);
-    return;
+    console.error("JSON.parse error", raw, err);
   }
-};
+}
 
-source.onerror = (err) => {
+async function tail() {
+  const res = await fetch(url, { headers: { Accept: "text/event-stream" } });
+  if (!res.ok || !res.body) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split(/\r?\n\r?\n/);
+    buffer = frames.pop() ?? "";
+    for (const frame of frames) {
+      const dataLines = frame
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => line.slice(5).replace(/^ /, ""));
+      if (dataLines.length > 0) {
+        handleMessage(dataLines.join("\n"));
+      }
+    }
+  }
+}
+
+tail().catch((err) => {
   console.error("Host closed connection", err);
   process.exit(1);
-};
+});
 
 function level(level: string): [number, string] {
   switch (level) {

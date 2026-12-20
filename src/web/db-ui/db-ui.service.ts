@@ -1,7 +1,7 @@
 import { Injectable, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { DbService } from "../../db/db.service";
-import { CdekDeltaService, type CdekDeltaResult } from "../../cdek/cdek-delta.service";
+
+import { type CdekDeltaResult, CdekDeltaService } from "../../cdek/cdek-delta.service";
 import { getCdekDeltaFromKv } from "../../cdek/cdek-delta.types";
 import {
   CDEK_HANGS_CRON_KEY,
@@ -12,6 +12,7 @@ import {
   normalizeStoredSettings,
   validateCdekHangsSettings,
 } from "../../cdek/cdek-stuck-check.types";
+import { DbService } from "../../db/db.service";
 import type { KpiRow } from "../../db/kpi.table";
 
 export type KpiReportRow = KpiRow & { latest: boolean; duplicate: boolean };
@@ -46,7 +47,10 @@ export class DbUiService {
     return users ? flagged.filter((row) => users.includes(row.responsibleUser)) : flagged;
   }
 
-  getCdekDelta(fromDate?: string, toDate?: string): {
+  getCdekDelta(
+    fromDate?: string,
+    toDate?: string,
+  ): {
     storedDelta: number | null;
     calculation: CdekDeltaResult;
   } {
@@ -56,11 +60,7 @@ export class DbUiService {
         : CdekDeltaService.dayRange(fromDate ?? "", toDate ?? "");
     return {
       storedDelta: getCdekDeltaFromKv(this.db.kv) ?? null,
-      calculation: CdekDeltaService.calculate(
-        this.db.sales.findByShippingDateRange(from, to),
-        from,
-        to,
-      ),
+      calculation: CdekDeltaService.calculate(this.db.sales.findByShippingDateRange(from, to), from, to),
     };
   }
 

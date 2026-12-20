@@ -1,6 +1,5 @@
 import { AMO } from "../../../src/amo/amo.constants";
 import { CFV, leadDiscount, leadGoods, setLeadPrice } from "../common";
-
 import { Plugin } from "./plugin";
 
 export class LeadPrice extends Plugin {
@@ -40,9 +39,7 @@ export class LeadPrice extends Plugin {
     let total_with_discount = total - discount;
     if (total_with_discount < 0) total_with_discount = 0;
     if (total_with_discount !== price) {
-      console.debug(
-        `Price total (${total_with_discount}) and lead price (${price}) differs -> need update`,
-      );
+      console.debug(`Price total (${total_with_discount}) and lead price (${price}) differs -> need update`);
       const status = $("div#card_status_view_mode[data-status-id]").attr("data-status-id");
       const pipeline = $('input[name="lead[PIPELINE_ID]"]').attr("value");
       await setLeadPrice(lead_id, pipeline, status, total_with_discount);
@@ -114,13 +111,10 @@ export class LeadPrice extends Plugin {
         }
       });
 
-      linked_lists_observer.observe(
-        $("div.card-fields__linked-block.js-linked_elements_wrapper").get(0),
-        {
-          childList: true,
-          subtree: false,
-        },
-      );
+      linked_lists_observer.observe($("div.card-fields__linked-block.js-linked_elements_wrapper").get(0), {
+        childList: true,
+        subtree: false,
+      });
 
       this.obervers.push(linked_lists_observer);
     }

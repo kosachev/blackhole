@@ -1,6 +1,7 @@
 import { Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
-import { AmoService } from "../../../amo/amo.service";
 import { ConfigService } from "@nestjs/config";
+
+import { AmoService } from "../../../amo/amo.service";
 
 export type RequestPermitCustomer = {
   lead_id: number;
@@ -79,13 +80,7 @@ export class PermitService {
     }
   }
 
-  async permitCustomer({
-    lead_id: _,
-    date,
-    first,
-    middle,
-    last,
-  }: RequestPermitCustomer): Promise<void> {
+  async permitCustomer({ lead_id: _, date, first, middle, last }: RequestPermitCustomer): Promise<void> {
     const [year, month, day] = date.split("-");
     const today_date = today();
 
@@ -445,14 +440,7 @@ Content-Disposition: form-data; name="DXScript"
     await this.newOrderRequest(body, session_id, "----WebKitFormBoundaryjBIZrp196wUWad2e");
   }
 
-  private async permitAuto({
-    date,
-    first,
-    middle,
-    last,
-    model,
-    code,
-  }: RequestPermitAuto): Promise<void> {
+  private async permitAuto({ date, first, middle, last, model, code }: RequestPermitAuto): Promise<void> {
     const [year, month, day] = date.split("-");
     const today_date = today();
 
@@ -829,20 +817,20 @@ Content-Disposition: form-data; name="DXScript"
       method: "POST",
       signal: AbortSignal.timeout(10000),
       headers: {
-        Cookie: session_id,
-        Accept:
+        "Cookie": session_id,
+        "Accept":
           "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
         "Accept-Encoding": "gzip, deflate, br, zstd",
         "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
-        Authorization: this.auth,
+        "Authorization": this.auth,
         "Cache-Control": "no-cache",
-        Connection: "keep-alive",
+        "Connection": "keep-alive",
         "Content-Length": Buffer.byteLength(body).toString(),
         "Content-Type": `multipart/form-data; boundary=${boundary}`,
-        Host: "my.7811178.ru",
-        Origin: "https://my.7811178.ru",
-        Pragma: "no-cache",
-        Referer: "https://my.7811178.ru/new_order.aspx",
+        "Host": "my.7811178.ru",
+        "Origin": "https://my.7811178.ru",
+        "Pragma": "no-cache",
+        "Referer": "https://my.7811178.ru/new_order.aspx",
         "Sec-Fetch-Dest": "document",
         "Sec-Fetch-Mode": "navigate",
         "Sec-Fetch-Site": "same-origin",

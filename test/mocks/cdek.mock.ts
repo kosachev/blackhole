@@ -1,5 +1,6 @@
-import { type UpdateOrderStatus } from "cdek/src/types/api/webhook";
 import { mock } from "bun:test";
+
+import { type UpdateOrderStatus } from "cdek/src/types/api/webhook";
 
 export const createCdekServiceMock = () => ({
   client: {
@@ -27,10 +28,7 @@ export const order_status_static: UpdateOrderStatus = {
   },
 } as UpdateOrderStatus;
 
-export function order_status_factory(
-  status_code: number,
-  status_reason_code?: number,
-): UpdateOrderStatus {
+export function order_status_factory(status_code: number, status_reason_code?: number): UpdateOrderStatus {
   return {
     type: "ORDER_STATUS",
     date_time: "2020-09-07T16:24:56+0700",

@@ -1,26 +1,24 @@
-import { ContactMergeService, type MergeRequest, type MergeResult } from "./services/contact-merge.service";
-import type { NodeResponse } from "@nestjs/platform-node";
 import { Readable } from "node:stream";
-import { Body, Controller, Post, Get, Query, Res, UseFilters } from "@nestjs/common";
-import { type RequestPartialReturn, PartialReturnService } from "./services/partial-return.service";
-import { CdekPickupService, type RequestCdekPickup } from "./services/cdek-pickup.service";
-import { PrintPdfService } from "./services/print-pdf.service";
-import { DeliveryPriceService, type RequestDeliveryPrice } from "../shared/delivery-price.service";
+
+import { Body, Controller, Get, Post, Query, Res, UseFilters } from "@nestjs/common";
+import type { NodeResponse } from "@nestjs/platform-node";
+
 import { GlobalExceptionFilter } from "../../utils/global-exception.filter";
-import { PVZPickerService, type RequestPVZPicker } from "./services/pvz-picker.service";
-import {
-  PermitService,
-  type RequestPermitAuto,
-  type RequestPermitCustomer,
-} from "./services/permit.service";
+import { DeliveryPriceService, type RequestDeliveryPrice } from "../shared/delivery-price.service";
 import { AddressSanitizerService, type RequestAddressSanitizer } from "./services/address-sanitizer.service";
+import { CdekPickupService, type RequestCdekPickup } from "./services/cdek-pickup.service";
 import { CloneLeadService, type RequestCloneLead } from "./services/clone-lead.service";
+import { ContactMergeService, type MergeRequest, type MergeResult } from "./services/contact-merge.service";
 import {
   FirstLeadInteractionService,
   type RequestFirstTimeInteraction,
 } from "./services/first-lead-interaction.service";
+import { PartialReturnService, type RequestPartialReturn } from "./services/partial-return.service";
 import { PaymentCancelService, type RequestPaymentCancel } from "./services/payment-cancel.service";
-import { SmsUserScriptService, type RequestSms } from "./services/sms.service";
+import { PermitService, type RequestPermitAuto, type RequestPermitCustomer } from "./services/permit.service";
+import { PrintPdfService } from "./services/print-pdf.service";
+import { PVZPickerService, type RequestPVZPicker } from "./services/pvz-picker.service";
+import { type RequestSms, SmsUserScriptService } from "./services/sms.service";
 
 @Controller("web")
 @UseFilters(GlobalExceptionFilter)
@@ -53,7 +51,6 @@ export class WebController {
   @Get("print_pdf")
   async printPdf(@Query("url") url: string, @Res() response: NodeResponse) {
     const stream = await this.print_pdf.handler(url);
-    // @ts-ignore stream is iterator for sure
     const readable = Readable.from(stream);
     response.set({ "Content-Type": "application/pdf" });
     readable.pipe(response);

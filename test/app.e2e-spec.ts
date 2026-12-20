@@ -1,10 +1,20 @@
-import { ConfigService } from "@nestjs/config";
-import { spec } from "pactum";
-
-import { describe, test, beforeAll, afterAll, expect } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { type INestApplication } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+
 import { createTestApp } from "./helpers/create-test-app";
+
+function request(path: string, options: { method?: string; token?: string; body?: unknown } = {}): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (options.token) headers["Authorization"] = `Bearer ${options.token}`;
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  return fetch(`http://localhost:${process.env.PORT}${path}`, {
+    method: options.method ?? "GET",
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+}
 
 describe("App e2e", () => {
   let app: INestApplication;
@@ -25,68 +35,60 @@ describe("App e2e", () => {
 
   describe("DB UI", () => {
     test("requires authentication for KPI data", async () => {
-      await spec().get(`http://localhost:${process.env.PORT}/web/db_ui/kpi`).expectStatus(401);
+      expect((await request("/web/db_ui/kpi")).status).toBe(401);
     });
 
     test("returns KPI data after login with caching disabled", async () => {
-      const response = await spec()
-        .post(`http://localhost:${process.env.PORT}/web/db_ui/login`)
-        .withBody({ password: "test-only-password" })
-        .expectStatus(200)
-        .expectHeader("cache-control", "no-store");
-      await spec()
-        .get(`http://localhost:${process.env.PORT}/web/db_ui/kpi`)
-        .withHeaders("Authorization", `Bearer ${response.body.token}`)
-        .expectStatus(200)
-        .expectHeader("cache-control", "no-store")
-        .expectJson([]);
+      const response = await request("/web/db_ui/login", {
+        method: "POST",
+        body: { password: "test-only-password" },
+      });
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      const { token } = (await response.json()) as { token: string };
+      const kpi = await request("/web/db_ui/kpi", { token });
+      expect(kpi.status).toBe(200);
+      expect(kpi.headers.get("cache-control")).toBe("no-store");
+      expect(await kpi.json()).toEqual([]);
     });
 
     test("has no write route for KPI data", async () => {
-      await spec()
-        .post(`http://localhost:${process.env.PORT}/web/db_ui/kpi`)
-        .withBody({ price: 999 })
-        .expectStatus(404);
+      expect((await request("/web/db_ui/kpi", { method: "POST", body: { price: 999 } })).status).toBe(404);
     });
 
     test("issues guest links that only read the manager's KPI rows", async () => {
-      const login = await spec()
-        .post(`http://localhost:${process.env.PORT}/web/db_ui/login`)
-        .withBody({ password: "test-only-password" })
-        .expectStatus(200);
-      const guest = await spec()
-        .post(`http://localhost:${process.env.PORT}/web/db_ui/guest`)
-        .withHeaders("Authorization", `Bearer ${login.body.token}`)
-        .withBody({ manager: "1109421", users: ["1109421", "Manager-1"], settings: null })
-        .expectStatus(200);
-      expect(guest.body.token).toStartWith("g1.");
-      await spec()
-        .get(`http://localhost:${process.env.PORT}/web/db_ui/kpi`)
-        .withHeaders("Authorization", `Bearer ${guest.body.token}`)
-        .expectStatus(200)
-        .expectJson([]);
-      await spec()
-        .get(`http://localhost:${process.env.PORT}/web/db_ui/cdek-delta`)
-        .withHeaders("Authorization", `Bearer ${guest.body.token}`)
-        .expectStatus(403);
-      await spec()
-        .get(`http://localhost:${process.env.PORT}/web/db_ui/cdek-hangs`)
-        .withHeaders("Authorization", `Bearer ${guest.body.token}`)
-        .expectStatus(403);
-      await spec()
-        .get(`http://localhost:${process.env.PORT}/web/db_ui/cdek-hangs/settings`)
-        .withHeaders("Authorization", `Bearer ${guest.body.token}`)
-        .expectStatus(403);
-      await spec()
-        .put(`http://localhost:${process.env.PORT}/web/db_ui/cdek-hangs/settings`)
-        .withHeaders("Authorization", `Bearer ${guest.body.token}`)
-        .withBody({})
-        .expectStatus(403);
-      await spec()
-        .post(`http://localhost:${process.env.PORT}/web/db_ui/guest`)
-        .withHeaders("Authorization", `Bearer ${guest.body.token}`)
-        .withBody({ manager: "1109421", users: ["1109421"] })
-        .expectStatus(403);
+      const loginRes = await request("/web/db_ui/login", {
+        method: "POST",
+        body: { password: "test-only-password" },
+      });
+      expect(loginRes.status).toBe(200);
+      const login = (await loginRes.json()) as { token: string };
+      const guestRes = await request("/web/db_ui/guest", {
+        method: "POST",
+        token: login.token,
+        body: { manager: "1109421", users: ["1109421", "Manager-1"], settings: null },
+      });
+      expect(guestRes.status).toBe(200);
+      const guest = (await guestRes.json()) as { token: string };
+      expect(guest.token).toStartWith("g1.");
+      const kpi = await request("/web/db_ui/kpi", { token: guest.token });
+      expect(kpi.status).toBe(200);
+      expect(await kpi.json()).toEqual([]);
+      expect((await request("/web/db_ui/cdek-delta", { token: guest.token })).status).toBe(403);
+      expect((await request("/web/db_ui/cdek-hangs", { token: guest.token })).status).toBe(403);
+      expect((await request("/web/db_ui/cdek-hangs/settings", { token: guest.token })).status).toBe(403);
+      expect(
+        (await request("/web/db_ui/cdek-hangs/settings", { method: "PUT", token: guest.token, body: {} })).status,
+      ).toBe(403);
+      expect(
+        (
+          await request("/web/db_ui/guest", {
+            method: "POST",
+            token: guest.token,
+            body: { manager: "1109421", users: ["1109421"] },
+          })
+        ).status,
+      ).toBe(403);
     });
   });
 
@@ -158,10 +160,9 @@ describe("App e2e", () => {
   describe("AMO", () => {
     describe("lead-status", () => {
       test("should return 200, auto ok", async () => {
-        await spec()
-          .post(`http://localhost:${process.env.PORT}/amo/lead_status`)
-          .expectStatus(200)
-          .expectBody("OK");
+        const res = await request("/amo/lead_status", { method: "POST" });
+        expect(res.status).toBe(200);
+        expect(await res.text()).toBe("OK");
       });
     });
   });

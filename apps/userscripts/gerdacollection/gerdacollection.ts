@@ -10,22 +10,15 @@ type TildaProduct = {
 };
 
 function parseData(): TildaProduct {
-  const price = +document
-    .querySelector("div.js-product-price")
-    ?.getAttribute("data-product-price-def");
+  const price = +document.querySelector("div.js-product-price")?.getAttribute("data-product-price-def");
 
   return {
     name: document.querySelector('h1[itemprop="name"]')?.textContent?.trim() ?? "",
-    sku:
-      document
-        .querySelector(".t-store__prod-popup__sku .js-store-prod-sku")
-        ?.textContent?.trim() ?? "",
+    sku: document.querySelector(".t-store__prod-popup__sku .js-store-prod-sku")?.textContent?.trim() ?? "",
     price: isNaN(price) ? 0 : price,
 
     size:
-      // @ts-ignore
-      document.querySelector('label.t-product__option-item_active input[name="Размер"]')?.value ??
-      "",
+      document.querySelector<HTMLInputElement>('label.t-product__option-item_active input[name="Размер"]')?.value ?? "",
   };
 }
 
@@ -75,9 +68,7 @@ function addButton() {
     }
   });
 
-  const addToBasket = document.querySelector(
-    'div.t-store__prod-popup__btn-wrapper[tt="Добавить в корзину"]',
-  );
+  const addToBasket = document.querySelector('div.t-store__prod-popup__btn-wrapper[tt="Добавить в корзину"]');
 
   if (addToBasket) {
     addToBasket.appendChild(button);
@@ -87,21 +78,14 @@ function addButton() {
 async function sendData(): Promise<void> {
   console.debug("SEND DATA", tildaProduct);
 
-  if (
-    !tildaProduct.sku ||
-    !tildaProduct.name ||
-    isNaN(tildaProduct.price) ||
-    tildaProduct.price === 0
-  ) {
+  if (!tildaProduct.sku || !tildaProduct.name || isNaN(tildaProduct.price) || tildaProduct.price === 0) {
     alert(tildaProductToString(tildaProduct, false));
     return;
   }
 
   const product = {
     ...tildaProduct,
-    name: tildaProduct.size
-      ? `${tildaProduct.name} размер: ${tildaProduct.size}`
-      : tildaProduct.name,
+    name: tildaProduct.size ? `${tildaProduct.name} размер: ${tildaProduct.size}` : tildaProduct.name,
   };
 
   try {
@@ -136,8 +120,8 @@ function tildaProductToString({ name, sku, price }: TildaProduct, result?: boole
     result === false
       ? "\n\nРезультат: ❌ ОШИБКА"
       : result === true
-      ? "\n\nРезультат: ✅ УСПЕШНО\n\nАртикул скопирован в буфер обмена"
-      : ""
+        ? "\n\nРезультат: ✅ УСПЕШНО\n\nАртикул скопирован в буфер обмена"
+        : ""
   }`;
 }
 

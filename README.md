@@ -7,7 +7,7 @@ Backend service for automating e-commerce processes. The primary goal is to inte
 - **Runtime:** [Bun](https://bun.sh/)
 - **Framework:** [Nest.JS](https://nestjs.com/) (v11+)
 - **Language:** TypeScript
-- **Linter:** [Oxlint](https://github.com/oxc-project/oxlint)
+- **Formatter / Linter:** [Bun](https://bun.sh/) (`bun fmt`, `bun lint`)
 
 ## Key Integrations
 
@@ -49,7 +49,9 @@ bun run start:prod
 
 ### Useful Commands
 
-- `bun run lint` — fast code checking via oxlint.
+- `bun run fmt` — format code via `bun fmt`.
+- `bun run lint` — check and auto-fix code via `bun lint`.
+- `bun run typecheck` — type check via `bun check`.
 - `bun run test:all` — run all tests.
 - `bun run build:client` — build client-side scripts.
 - `bun run tail` — view real-time logs.

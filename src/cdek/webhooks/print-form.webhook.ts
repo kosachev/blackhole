@@ -1,5 +1,6 @@
-import type { UpdatePrintForm } from "cdek/src/types/api/webhook";
 import { Injectable } from "@nestjs/common";
+import type { UpdatePrintForm } from "cdek/src/types/api/webhook";
+
 import { AbstractWebhook } from "./abstract.webhook";
 
 @Injectable()

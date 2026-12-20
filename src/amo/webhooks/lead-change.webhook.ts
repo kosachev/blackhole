@@ -1,7 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import { AbstractWebhook } from "./abstract.webhook";
-import { LeadHelper } from "../helpers/lead.helper";
+
 import { AMO } from "../amo.constants";
+import { LeadHelper } from "../helpers/lead.helper";
+import { AbstractWebhook } from "./abstract.webhook";
 
 @Injectable()
 export class LeadChangeWebhook extends AbstractWebhook {
@@ -26,9 +27,7 @@ export class LeadChangeWebhook extends AbstractWebhook {
     const total_price = lead.totalPrice() - abs_discount;
     if (lead.data.price !== total_price) {
       lead.data.price = total_price;
-      lead.note(
-        `Цена изменена: ${total_price}₽${abs_discount > 0 ? " (" + abs_discount + "₽ скидка)" : ""}`,
-      );
+      lead.note(`Цена изменена: ${total_price}₽${abs_discount > 0 ? " (" + abs_discount + "₽ скидка)" : ""}`);
     }
   }
 }

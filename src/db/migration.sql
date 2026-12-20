@@ -58,9 +58,3 @@ CREATE TABLE IF NOT EXISTS kv (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
-
--- TODO(phase-2): remove cdek_price copy and table
-INSERT OR IGNORE INTO kv (key, value)
-SELECT 'cdek_delta_average', CAST(delta AS TEXT)
-FROM cdek_price
-WHERE id = 1;
