@@ -39,7 +39,6 @@
     "google-auth-library": "^11.0.2",
     "google-spreadsheet": "^5.3.0",
     "grammy": "^1.46.0",
-    "handlebars": "^4.7.9",
     "imapflow": "^1.7.6",
     "lru-cache": "^11.5.2",
     "nodemailer": "^9.0.6",

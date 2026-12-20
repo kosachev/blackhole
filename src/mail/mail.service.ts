@@ -1,15 +1,14 @@
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import Handlebars from "handlebars";
 import { ImapFlow } from "imapflow";
 import nodemailer from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
 
-import invoiceCdekV2 from "../../templates/invoice-cdek-v2.hbs" with { type: "text" };
-import invoicePostV2 from "../../templates/invoice-post-v2.hbs" with { type: "text" };
-import orderCdekSendV2 from "../../templates/order-cdek-send-v2.hbs" with { type: "text" };
-import orderPostSendV2 from "../../templates/order-post-send-v2.hbs" with { type: "text" };
-import prepaymentConfirmV2 from "../../templates/prepayment-confirm-v2.hbs" with { type: "text" };
+import { renderInvoiceCdekV2 } from "./templates/invoice-cdek-v2";
+import { renderInvoicePostV2 } from "./templates/invoice-post-v2";
+import { renderOrderCdekSendV2 } from "./templates/order-cdek-send-v2";
+import { renderOrderPostSendV2 } from "./templates/order-post-send-v2";
+import { renderPrepaymentConfirmV2 } from "./templates/prepayment-confirm-v2";
 
 type InvoiceParams = {
   name: string;
@@ -46,18 +45,9 @@ type OrderSendParams = {
 
 @Injectable()
 export class MailService {
-  private templates: Map<string, HandlebarsTemplateDelegate<any>>;
   private mailer: nodemailer.Transporter;
 
   constructor(private config: ConfigService) {
-    this.templates = new Map<string, HandlebarsTemplateDelegate<any>>([
-      ["./invoice-cdek-v2.hbs", Handlebars.compile(invoiceCdekV2)],
-      ["./invoice-post-v2.hbs", Handlebars.compile(invoicePostV2)],
-      ["./order-cdek-send-v2.hbs", Handlebars.compile(orderCdekSendV2)],
-      ["./order-post-send-v2.hbs", Handlebars.compile(orderPostSendV2)],
-      ["./prepayment-confirm-v2.hbs", Handlebars.compile(prepaymentConfirmV2)],
-    ]);
-
     this.mailer = nodemailer.createTransport({
       host: this.config.get<string>("MAIL_HOST"),
       port: this.config.get<number>("MAIL_PORT"),
@@ -130,27 +120,32 @@ export class MailService {
         ? params.total_price * (1 - discount_value / 100)
         : params.total_price - discount_value;
 
-    const template = params.delivery_type === "Экспресс по России" ? "./invoice-cdek-v2.hbs" : "./invoice-post-v2.hbs";
+    const templateParams = {
+      name: params.name,
+      address: params.address,
+      phone: params.phone,
+      email: params.email,
+      delivery_type: params.delivery_type,
+      order_number: params.order_number,
+      goods: goods,
+      total_price: params.total_price,
+      discount: params.discount,
+      discounted_price: discounted_price,
+      prepayment: params.prepayment,
+      PaymentURL: params.PaymentURL,
+      is_gerdacollection: params.is_gerdacollection || false,
+    };
+
+    const html =
+      params.delivery_type === "Экспресс по России"
+        ? renderInvoiceCdekV2(templateParams)
+        : renderInvoicePostV2(templateParams);
 
     const mail = {
       from: `"${this.config.get("OWNER_SELLER_NAME")}" <${this.config.get("MAIL_FROM")}>`,
       to: params.email,
       subject: "Реквизиты для оплаты заказа №" + params.order_number,
-      html: this.templates.get(template)({
-        name: params.name,
-        address: params.address,
-        phone: params.phone,
-        email: params.email,
-        delivery_type: params.delivery_type,
-        order_number: params.order_number,
-        goods: goods,
-        total_price: params.total_price,
-        discount: params.discount,
-        discounted_price: discounted_price,
-        prepayment: params.prepayment,
-        PaymentURL: params.PaymentURL,
-        is_gerdacollection: params.is_gerdacollection || false,
-      }),
+      html,
     };
 
     await Promise.all([this.mailer.sendMail(mail), this.imap(mail)]);
@@ -161,7 +156,7 @@ export class MailService {
       from: `"${this.config.get("OWNER_SELLER_NAME")}" <${this.config.get("MAIL_FROM")}>`,
       to: params.email,
       subject: "Оплата заказа №" + params.order_number,
-      html: this.templates.get("./prepayment-confirm-v2.hbs")({
+      html: renderPrepaymentConfirmV2({
         order_number: params.order_number,
         is_gerdacollection: params.is_gerdacollection || false,
       }),
@@ -171,19 +166,24 @@ export class MailService {
   }
 
   async orderSend(params: OrderSendParams) {
-    const template =
-      params.delivery_type === "Экспресс по России" ? "./order-cdek-send-v2.hbs" : "./order-post-send-v2.hbs";
+    const html =
+      params.delivery_type === "Экспресс по России"
+        ? renderOrderCdekSendV2({
+            order_number: params.order_number,
+            track_code: params.track_code,
+            is_gerdacollection: params.is_gerdacollection || false,
+          })
+        : renderOrderPostSendV2({
+            order_number: params.order_number,
+            track_code: params.track_code,
+            is_gerdacollection: params.is_gerdacollection || false,
+          });
 
     const mail = {
       from: `"${this.config.get("OWNER_SELLER_NAME")}" <${this.config.get("MAIL_FROM")}>`,
       to: params.email,
       subject: "Заказ №" + params.order_number + " отправлен",
-      html: this.templates.get(template)({
-        order_number: params.order_number,
-        track_code: params.track_code,
-        delivery_type: params.delivery_type,
-        is_gerdacollection: params.is_gerdacollection || false,
-      }),
+      html,
     };
 
     await Promise.all([this.mailer.sendMail(mail), this.imap(mail)]);

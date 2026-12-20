@@ -1,4 +1,19 @@
-<html lang="ru">
+import { escapeHtml } from "./escape-html";
+
+export type OrderCdekSendV2Params = {
+  order_number: string;
+  track_code: string;
+  is_gerdacollection: boolean;
+};
+
+export function renderOrderCdekSendV2(params: OrderCdekSendV2Params): string {
+  const shopLink = params.is_gerdacollection
+    ? `            <a href="https://gerdacollection.ru?utm_source=invoicemail" target="_blank">gerdacollection.ru</a><br />
+`
+    : `            <a href="https://gerda.msk.ru?utm_source=invoicemail" target="_blank">gerda.msk.ru</a><br />
+`;
+
+  return `<html lang="ru">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -88,20 +103,21 @@
   <body>
     <div class="container">
       <div class="header">
-        <h1>Заказ {{order_number}} отправлен</h1>
+        <h1>Заказ ${escapeHtml(params.order_number)} отправлен</h1>
       </div>
       <div class="payment-notice">
-        Ваш заказ №{{order_number}}
+        Ваш заказ №${escapeHtml(params.order_number)}
         был отправлен, и скоро будет у вас!
         <br />
         Отправляем вам трек-номер
-        <strong>{{track_code}}</strong>, по которому вы можете следить за вашей посылкой в пути на официальном сайте
-        "Почта России"
-
-        <a href="https://www.pochta.ru/tracking" target="_blank">https://www.pochta.ru/</a>
+        <strong>${escapeHtml(params.track_code)}</strong>, по которому вы можете следить за вашей посылкой в пути на сайте компании СДЭК
+        <a href="https://www.cdek.ru/ru/tracking/" target="_blank">https://www.cdek.ru/</a>
         или просто нажмите на эту кнопку:<br /><br /><br />
-        <a href="https://www.pochta.ru/tracking?barcode={{track_code}}" target="_blank" class="styled-button">Проверить
-          статус</a>
+        <a
+          href="https://www.cdek.ru/ru/tracking/?order_id=${escapeHtml(params.track_code)}"
+          target="_blank"
+          class="styled-button"
+        >Проверить статус</a>
       </div>
       <div class="footer">
         Если у вас возникли вопросы, пожалуйста, свяжитесь с нашей службой поддержки.
@@ -109,15 +125,11 @@
         С уважением, команда интернет-магазина Gerda
         <p>
           Меховой Салон GERDA<br />
-          {{#if is_gerdacollection}}
-            <a href="https://gerdacollection.ru?utm_source=invoicemail" target="_blank">gerdacollection.ru</a><br />
-          {{else}}
-            <a href="https://gerda.msk.ru?utm_source=invoicemail" target="_blank">gerda.msk.ru</a><br />
-          {{/if}}
-          +7(495)995-58-28<br />
+${shopLink}          +7(495)995-58-28<br />
           8(800)333-43-85
         </p>
       </div>
     </div>
   </body>
-</html>
+</html>`;
+}

@@ -1,0 +1,37 @@
+{
+  "invoice-cdek-v2": {
+    "from": "\"Магазин GERDA\" <shop@example.test>",
+    "to": "customer@example.test",
+    "subject": "Реквизиты для оплаты заказа №12345"
+  },
+  "invoice-post-v2": {
+    "from": "\"Магазин GERDA\" <shop@example.test>",
+    "to": "customer@example.test",
+    "subject": "Реквизиты для оплаты заказа №12346"
+  },
+  "invoice-cdek-v2-fixed-discount": {
+    "from": "\"Магазин GERDA\" <shop@example.test>",
+    "to": "customer@example.test",
+    "subject": "Реквизиты для оплаты заказа №12347"
+  },
+  "order-cdek-send-v2": {
+    "from": "\"Магазин GERDA\" <shop@example.test>",
+    "to": "customer@example.test",
+    "subject": "Заказ №12345 отправлен"
+  },
+  "order-post-send-v2": {
+    "from": "\"Магазин GERDA\" <shop@example.test>",
+    "to": "customer@example.test",
+    "subject": "Заказ №12346 \"A\" & <B> отправлен"
+  },
+  "prepayment-confirm-v2": {
+    "from": "\"Магазин GERDA\" <shop@example.test>",
+    "to": "customer@example.test",
+    "subject": "Оплата заказа №12345"
+  },
+  "prepayment-confirm-v2-gerda": {
+    "from": "\"Магазин GERDA\" <shop@example.test>",
+    "to": "customer@example.test",
+    "subject": "Оплата заказа №12346 \"A\" & <B>"
+  }
+}

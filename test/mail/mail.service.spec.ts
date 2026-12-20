@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { ConfigService } from "@nestjs/config";
 import { ImapFlow } from "imapflow";
@@ -6,6 +8,7 @@ import libmime from "libmime";
 import libqp from "libqp";
 
 import { MailService } from "../../src/mail/mail.service";
+import { templateCases } from "./template-cases";
 
 describe("sent mail copies", () => {
   let service: MailService;
@@ -100,4 +103,21 @@ describe("sent mail copies", () => {
     ).rejects.toThrow("APPEND failed");
     expect(logout).toHaveBeenCalledTimes(1);
   });
+
+  const fixturesDir = join(import.meta.dir, "fixtures");
+  const manifest = JSON.parse(readFileSync(join(fixturesDir, "manifest.json"), "utf8")) as Record<
+    string,
+    { from: string; to: string; subject: string }
+  >;
+
+  for (const testCase of templateCases) {
+    test(`${testCase.name}: renders expected mail`, async () => {
+      await (service as any)[testCase.method](testCase.params);
+
+      expect(sendMail).toHaveBeenCalledTimes(1);
+      const mail = sendMail.mock.calls[0][0];
+      expect({ from: mail.from, to: mail.to, subject: mail.subject }).toEqual(manifest[testCase.name]);
+      expect(mail.html).toBe(readFileSync(join(fixturesDir, `${testCase.name}.html`), "utf8"));
+    });
+  }
 });

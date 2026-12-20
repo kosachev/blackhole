@@ -16,7 +16,7 @@ Backend service for automating e-commerce processes. The primary goal is to inte
 - **Payments:** T-Bank (formerly Tinkoff)
 - **Communication:** Telegram (GrammY)
 - **Services:** Yandex Disk, Yandex Metrika, Google Sheets, Tilda
-- **Documents:** PDF generation (pdf-lib, handlebars)
+- **Documents:** PDF generation (pdf-lib)
 
 ## Project Structure
 
