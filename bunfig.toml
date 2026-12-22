@@ -14,7 +14,7 @@ semi = true
 singleQuote = false
 sortImports = true
 sortPackageJson = true
-ignorePatterns = ["public/**", "data/**", ".claude/**"]
+ignorePatterns = ["public/**", "data/**", ".claude/**", "tmp/**", "test/mail/fixtures/**"]
 
 [lint]
 ignorePatterns = ["public/**", "data/**"]

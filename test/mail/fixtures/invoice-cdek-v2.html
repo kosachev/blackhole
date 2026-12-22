@@ -16,7 +16,7 @@
         width: 100%;
         max-width: 650px;
         min-width: 500px;
-        margin: 20px auto;
+        margin: 0px auto;
         background-color: #ffffff;
         border: 1px solid #e0e0e0;
         box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
@@ -78,31 +78,18 @@
         text-align: right;
       }
       .order-payment {
-        margin-top: 25px;
-        margin-bottom: 25px;
+        margin-top: 20px;
+        margin-bottom: 20px;
         text-align: center;
       }
       .order-payment h2 {
         font-size: 20px;
-        margin-bottom: 15px;
-        color: #2c3e50;
+        margin-bottom: 10px;
       }
-      .payment-button {
-        display: inline-block;
-        background-color: #3498db;
-        color: #ffffff !important;
-        padding: 14px 28px;
-        font-size: 18px;
-        font-weight: bold;
-        text-decoration: none;
-        border-radius: 8px;
-        margin-top: 10px;
-      }
-      .payment-url {
-        font-size: 14px;
-        margin-top: 15px;
-        color: #555;
-        word-break: break-all;
+      .order-payment p {
+        margin: 5px 0;
+        background-color: transparent;
+        word-wrap: break-word;
       }
       .payment-notice {
         font-size: 14px;
@@ -145,70 +132,79 @@
       </div>
       <div class="content">
         <p>Пожалуйста, проверьте правильность информации.</p>
-
         <div class="order-info">
-          <p><strong>Ф.И.О. получателя:</strong> {{name}}</p>
-          <p><strong>Адрес доставки:</strong> {{address}}</p>
-          <p><strong>Телефон:</strong> {{phone}}</p>
-          <p><strong>E-mail:</strong> {{email}}</p>
-          <p><strong>Способ доставки:</strong> {{delivery_type}}</p>
+          <p><strong>Ф.И.О. получателя:</strong> Иван &quot;Тест&quot; &amp; &lt;Иванов&gt;</p>
+          <p><strong>Адрес доставки:</strong> г. Москва, ул. Тестовая, д. 1 &amp; 2</p>
+          <p><strong>Телефон:</strong> +7(900)000-00-00</p>
+          <p><strong>E-mail:</strong> customer@example.test</p>
+          <p><strong>Способ доставки:</strong> Экспресс по России</p>
         </div>
-
         <div class="order-details">
-          <h2>Ваш заказ номер №{{order_number}}</h2>
+          <h2>Ваш заказ номер №12345</h2>
           <table>
             <thead>
               <tr>
                 <th style="width: 50%">Наименование товара</th>
-                <th style="width: 20%">Цена</th>
-                <th style="width: 10%">Кол-во</th>
-                <th style="width: 20%">Сумма</th>
+                <th style="width: 15%">Цена</th>
+                <th style="width: 20%">Кол-во</th>
+                <th style="width: 15%">Сумма</th>
               </tr>
             </thead>
             <tbody>
-              {{#each goods}}
                 <tr>
-                  <td>{{name}}</td>
-                  <td>{{price}}</td>
-                  <td>{{quantity}}</td>
-                  <td>{{sum}}</td>
+                  <td>Шуба &quot;Норка&quot; &amp; &lt;Premium&gt;</td>
+                  <td>150000</td>
+                  <td>1</td>
+                  <td>150000</td>
                 </tr>
-              {{/each}}
+                <tr>
+                  <td>Шапка &#x27;Классик&#x27; &#x3D; 1</td>
+                  <td>5000</td>
+                  <td>2</td>
+                  <td>10000</td>
+                </tr>
               <tr>
                 <td colspan="3" class="total">Сумма заказа:</td>
-                <td>{{total_price}}</td>
+                <td>160000</td>
               </tr>
-              {{#if discount}}
-                <tr>
-                  <td colspan="3" class="total">
-                    Cумма со скидкой ({{discount}}):
-                  </td>
-                  <td>{{discounted_price}}</td>
-                </tr>
-              {{/if}}
               <tr>
                 <td colspan="3" class="total">
-                  Cумма предоплаты (15% от заказа):
+                  Cумма предоплаты (Стоимость доставки):
                 </td>
-                <td>{{prepayment}}</td>
+                <td>24000</td>
               </tr>
             </tbody>
           </table>
         </div>
-
-        <div class="order-payment">
-          <h2>Оплата заказа</h2>
-          <p style="font-size: 16px; color: #333; margin-bottom: 20px">
+        <div class="order-payment" style="text-align: center; margin-top: 25px; margin-bottom: 25px">
+          <h2 style="font-size: 20px; margin-bottom: 15px; color: #2c3e50">
+            Оплата заказа
+          </h2>
+          <p style="font-size: 16px; margin-bottom: 20px; color: #333">
             Откройте ссылку для оплаты:
           </p>
 
-          <a href="{{PaymentURL}}" target="_blank" class="payment-button">
+          <a
+            href="https://example.test/payment?a&#x3D;1&amp;b&#x3D;2"
+            target="_blank"
+            style="
+              display: inline-block;
+              background-color: #3498db;
+              color: #ffffff !important;
+              padding: 14px 28px;
+              font-size: 18px;
+              font-weight: bold;
+              text-decoration: none;
+              border-radius: 8px;
+              margin-top: 10px;
+            "
+          >
             Оплатить доставку
           </a>
 
-          <p class="payment-url">
-            Если кнопка не работает, скопируйте ссылку вручную:<br />
-            {{PaymentURL}}
+          <p style="font-size: 14px; margin-top: 15px; color: #555">
+            Если ссылка не открывается, скопируйте её вручную:<br />
+            <span style="word-break: break-all">https://example.test/payment?a&#x3D;1&amp;b&#x3D;2</span>
           </p>
         </div>
       </div>
@@ -219,15 +215,7 @@
         С уважением, команда интернет-магазина Gerda
         <p>
           Меховой Салон GERDA<br />
-          {{#if is_gerdacollection}}
-            <a href="https://gerdacollection.ru?utm_source=invoicemail" target="_blank">
-              gerdacollection.ru
-            </a><br />
-          {{else}}
-            <a href="https://gerda.msk.ru?utm_source=invoicemail" target="_blank">
-              gerda.msk.ru
-            </a><br />
-          {{/if}}
+            <a href="https://gerda.msk.ru?utm_source=invoicemail" target="_blank">gerda.msk.ru</a><br />
           +7(495)995-58-28<br />
           8(800)333-43-85
         </p>

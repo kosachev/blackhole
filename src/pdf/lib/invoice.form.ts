@@ -1,5 +1,40 @@
+import { type EmbeddedFont, type PDFPage, rgb } from "@libpdf/core";
 import { convert } from "number-to-words-ru";
-import { breakTextIntoLines, PDFFont, PDFPage } from "pdf-lib";
+
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function breakTextIntoLines(
+  text: string,
+  wordBreaks: string[],
+  maxWidth: number,
+  widthOfText: (text: string) => number,
+): string[] {
+  const rules = ["$", ...wordBreaks.map((value) => (value === "" ? "." : escapeRegExp(value)))].join("|");
+  const regex = new RegExp(`(\\n|\\f|\\r|\\u000B)|((.*?)(${rules}))`, "gm");
+  const words = text.match(regex) ?? [];
+  let line = "";
+  let width = 0;
+  const lines: string[] = [];
+  const pushLine = () => {
+    if (line !== "") lines.push(line);
+    line = "";
+    width = 0;
+  };
+  for (const word of words) {
+    if (word === "\n" || word === "\f" || word === "\r" || word === "\u000B") {
+      pushLine();
+      continue;
+    }
+    const wordWidth = widthOfText(word);
+    if (width + wordWidth > maxWidth) pushLine();
+    line += word;
+    width += wordWidth;
+  }
+  pushLine();
+  return lines;
+}
 
 const invoice = {
   header: { x: 15, y: 20, font_size: 10, line_height: 14 },
@@ -41,10 +76,8 @@ export type Invoice = {
   discount?: string;
 };
 
-export function fillInvoice(page: PDFPage, data: Invoice, font: PDFFont, font_bold: PDFFont) {
-  const top = (value: number) => page.getHeight() - value;
-
-  page.setFont(font);
+export function fillInvoice(page: PDFPage, data: Invoice, font: EmbeddedFont, font_bold: EmbeddedFont) {
+  const top = (value: number) => page.height - value;
 
   // header
   page.drawText(data.header, {
@@ -58,7 +91,7 @@ export function fillInvoice(page: PDFPage, data: Invoice, font: PDFFont, font_bo
   // title
   const title_text = invoice.title.text(data.id, data.date);
   page.drawText(title_text, {
-    x: (page.getWidth() - font_bold.widthOfTextAtSize(title_text, invoice.title.font_size)) / 2,
+    x: (page.width - font_bold.getTextWidth(title_text, invoice.title.font_size)) / 2,
     y: top(invoice.title.y),
     size: invoice.title.font_size,
     lineHeight: invoice.title.line_height,
@@ -71,11 +104,12 @@ export function fillInvoice(page: PDFPage, data: Invoice, font: PDFFont, font_bo
     y: top(invoice.lead.y),
     size: invoice.lead.font_size,
     lineHeight: invoice.lead.line_height,
+    font,
   });
 
   const comment = data.comment?.trim();
-  const text_width = (text: string) => font.widthOfTextAtSize(text, invoice.lead.font_size);
-  const max_width = page.getWidth() - invoice.lead.x * 2;
+  const text_width = (text: string) => font.getTextWidth(text, invoice.lead.font_size);
+  const max_width = page.width - invoice.lead.x * 2;
   const comment_lines = comment
     ? `Комментарий: ${comment}`
         .split(/\r\n|\r|\n/)
@@ -94,6 +128,7 @@ export function fillInvoice(page: PDFPage, data: Invoice, font: PDFFont, font_bo
       y: top(invoice.lead.y + data.lead.split("\n").length * invoice.lead.line_height),
       size: invoice.lead.font_size,
       lineHeight: invoice.lead.line_height,
+      font,
     });
   }
   const table_y = invoice.table.y + comment_height;
@@ -112,16 +147,18 @@ export function fillInvoice(page: PDFPage, data: Invoice, font: PDFFont, font_bo
         y: coordinates[1],
         width: width,
         height,
+        color: rgb(0, 0, 0),
         opacity: 0,
+        borderColor: rgb(0, 0, 0),
         borderWidth: invoice.table.border_width,
       });
 
       page.drawText(text, {
         x:
           align === "right"
-            ? cur_x + width - 3.5 - font.widthOfTextAtSize(text, invoice.table.font_size)
+            ? cur_x + width - 3.5 - font.getTextWidth(text, invoice.table.font_size)
             : align === "center"
-              ? cur_x + (width - font.widthOfTextAtSize(text, invoice.table.font_size)) / 2
+              ? cur_x + (width - font.getTextWidth(text, invoice.table.font_size)) / 2
               : cur_x + 3.5,
         y: coordinates[1] + height - invoice.table.line_height + 2.5,
         size: invoice.table.font_size,
@@ -147,7 +184,7 @@ export function fillInvoice(page: PDFPage, data: Invoice, font: PDFFont, font_bo
   let total = data.delivery_cost ?? 0;
   let extra_height = 0;
   const name_width = 340;
-  const name_text_width = (text: string) => font.widthOfTextAtSize(text, invoice.table.font_size);
+  const name_text_width = (text: string) => font.getTextWidth(text, invoice.table.font_size);
 
   for (const [index, item] of data.goods.entries()) {
     const name_lines = item.name
@@ -220,5 +257,6 @@ export function fillInvoice(page: PDFPage, data: Invoice, font: PDFFont, font_bo
     y: top(footer_y),
     size: invoice.footer.font_size,
     lineHeight: invoice.footer.line_height,
+    font,
   });
 }

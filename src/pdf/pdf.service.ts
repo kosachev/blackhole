@@ -5,7 +5,7 @@ import { convert } from "number-to-words-ru";
 import robotoBold from "../../assets/roboto-bold.ttf" with { type: "file" };
 import roboto from "../../assets/roboto.ttf" with { type: "file" };
 import { wordWrap } from "../utils/word-wrap.function";
-import { PDFBuilder } from "./lib/pdf-builder.lib";
+import { PDFBuilder, type PDFRenderer } from "./lib/pdf-builder.lib";
 import { postMoney } from "./lib/post-money";
 
 type Post7p = {
@@ -62,12 +62,16 @@ type Invoice = {
 
 @Injectable()
 export class PDFService implements OnModuleInit {
-  private builder: PDFBuilder;
+  private builder: PDFRenderer;
 
   constructor(private readonly config: ConfigService) {}
 
+  protected createBuilder(): Promise<PDFRenderer> {
+    return PDFBuilder.create(roboto, robotoBold);
+  }
+
   async onModuleInit() {
-    this.builder = await PDFBuilder.create(roboto, robotoBold);
+    this.builder = await this.createBuilder();
   }
 
   async post7p(params: Post7p): Promise<Uint8Array> {
@@ -118,38 +122,36 @@ export class PDFService implements OnModuleInit {
     const money = postMoney(params.sum_cash_on_delivery);
     const cash_on_delivery = Number(`${money.sum}.${money.kop}`);
     const recipient_address = wordWrap(params.recipient_address, 55);
-    const pdfs = await Promise.all([
-      this.builder.fillPost7pDoc({
-        sender: this.config.get<string>("OWNER_SHORT_NAME"),
-        sender_index: this.config.get<string>("OWNER_POST_INDEX"),
-        sender_address: this.config.get<string>("OWNER_POST_ADDRESS"),
-        recipient: params.recipient,
-        recipient_index: params.recipient_index?.toString(),
-        recipient_phone: params.recipient_phone?.toString(),
-        recipient_address: recipient_address[0],
-        recipient_address2: recipient_address[1],
-        recipient_address3: recipient_address[2],
-        sum_insured:
-          params.sum.toString() +
-          " " +
-          convert(params.sum, { showNumberParts: { fractional: false } }).toLocaleLowerCase(),
-        sum_cash_on_delivery: cash_on_delivery.toString() + " " + money.sum_words,
-      }),
-      this.builder.fillPost112epDoc({
-        ...money,
-        recipient_phone: this.config.get<string>("OWNER_NOTIFICATION_PHONE"),
-        recipient: this.config.get<string>("OWNER_IP_NAME"),
-        recipient_address: this.config.get<string>("OWNER_TOWN"),
-        recipient_index: this.config.get<string>("OWNER_POST_INDEX"),
-        recipient_inn: this.config.get<string>("OWNER_INN"),
-        recipient_correspondent_account: this.config.get<string>("OWNER_CORRESPONDENT_ACCOUNT"),
-        recipient_bank_name: this.config.get<string>("OWNER_BANK_NAME"),
-        recipient_cheking_account: this.config.get<string>("OWNER_CHECKING_ACCOUNT"),
-        recipient_bik: this.config.get<string>("OWNER_BIK"),
-      }),
-    ]);
+    const label = {
+      sender: this.config.get<string>("OWNER_SHORT_NAME"),
+      sender_index: this.config.get<string>("OWNER_POST_INDEX"),
+      sender_address: this.config.get<string>("OWNER_POST_ADDRESS"),
+      recipient: params.recipient,
+      recipient_index: params.recipient_index?.toString(),
+      recipient_phone: params.recipient_phone?.toString(),
+      recipient_address: recipient_address[0],
+      recipient_address2: recipient_address[1],
+      recipient_address3: recipient_address[2],
+      sum_insured:
+        params.sum.toString() +
+        " " +
+        convert(params.sum, { showNumberParts: { fractional: false } }).toLocaleLowerCase(),
+      sum_cash_on_delivery: cash_on_delivery.toString() + " " + money.sum_words,
+    };
+    const transfer = {
+      ...money,
+      recipient_phone: this.config.get<string>("OWNER_NOTIFICATION_PHONE"),
+      recipient: this.config.get<string>("OWNER_IP_NAME"),
+      recipient_address: this.config.get<string>("OWNER_TOWN"),
+      recipient_index: this.config.get<string>("OWNER_POST_INDEX"),
+      recipient_inn: this.config.get<string>("OWNER_INN"),
+      recipient_correspondent_account: this.config.get<string>("OWNER_CORRESPONDENT_ACCOUNT"),
+      recipient_bank_name: this.config.get<string>("OWNER_BANK_NAME"),
+      recipient_cheking_account: this.config.get<string>("OWNER_CHECKING_ACCOUNT"),
+      recipient_bik: this.config.get<string>("OWNER_BIK"),
+    };
 
-    return (await this.builder.mergePdf(pdfs)).save();
+    return this.builder.fillPost7p112ep(label, transfer);
   }
 
   async invoice(params: Invoice): Promise<Uint8Array> {

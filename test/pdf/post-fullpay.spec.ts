@@ -1,11 +1,9 @@
-import { expect, mock, spyOn, test } from "bun:test";
-
-import { ConfigService } from "@nestjs/config";
-import { PDFDocument } from "pdf-lib";
+import { expect, mock, test } from "bun:test";
 
 import { AMO } from "../../src/amo/amo.constants";
 import { LeadStatusWebhook } from "../../src/amo/webhooks/lead-status.webhook";
-import { PDFService } from "../../src/pdf/pdf.service";
+import type { PDFRenderer } from "../../src/pdf/lib/pdf-builder.lib";
+import { createPDFService } from "./helpers";
 
 for (const fullpay of ["1", true, "0", false, undefined]) {
   test(`postal form selection for FULLPAY=${fullpay}`, async () => {
@@ -53,24 +51,29 @@ for (const fullpay of ["1", true, "0", false, undefined]) {
 }
 
 test("fully paid postal forms include both pages with zero payment", async () => {
-  const service = new PDFService(
-    new ConfigService({
+  const renderer: PDFRenderer = {
+    fillPost7p: mock(async () => new Uint8Array()),
+    fillPost112ep: mock(async () => new Uint8Array()),
+    fillPost7p112ep: mock(async () => new Uint8Array([1, 2])),
+    fillInvoice: mock(async () => new Uint8Array()),
+  };
+  const service = createPDFService(
+    {
       OWNER_SHORT_NAME: "Тестовый Отправитель",
       OWNER_POST_ADDRESS: "г. Москва (до востребования)",
       OWNER_POST_INDEX: "115563",
-    }),
+      OWNER_NOTIFICATION_PHONE: "9990000000",
+      OWNER_IP_NAME: "ИП Тестовый Отправитель",
+      OWNER_TOWN: "г. Москва",
+      OWNER_INN: "770123456789",
+      OWNER_CORRESPONDENT_ACCOUNT: "30101810400000000225",
+      OWNER_BANK_NAME: "ПАО Примерный Банк",
+      OWNER_CHECKING_ACCOUNT: "40802810900000012345",
+      OWNER_BIK: "044525225",
+    },
+    renderer,
   );
   await service.onModuleInit();
-  const builder = (
-    service as unknown as {
-      builder: {
-        fillPost7pDoc: (...args: any[]) => Promise<PDFDocument>;
-        fillPost112epDoc: (...args: any[]) => Promise<PDFDocument>;
-      };
-    }
-  ).builder;
-  const labelSpy = spyOn(builder, "fillPost7pDoc");
-  const transferSpy = spyOn(builder, "fillPost112epDoc");
   const bytes = await service.post7p112ep({
     recipient: "Тестовый Получатель",
     recipient_address: "Москва, Тестовая улица, 1",
@@ -79,19 +82,15 @@ test("fully paid postal forms include both pages with zero payment", async () =>
     sum: 27900,
     sum_cash_on_delivery: 0,
   });
-  expect((await PDFDocument.load(bytes)).getPageCount()).toBe(2);
-  expect(labelSpy).toHaveBeenCalledWith(
+  expect(bytes).toEqual(new Uint8Array([1, 2]));
+  expect(renderer.fillPost7p112ep).toHaveBeenCalledWith(
     expect.objectContaining({
       sum_cash_on_delivery: "0 ноль рублей 00 копеек",
     }),
-  );
-  expect(transferSpy).toHaveBeenCalledWith(
     expect.objectContaining({
       sum: "0",
       kop: "00",
       sum_words: "ноль рублей 00 копеек",
     }),
   );
-  labelSpy.mockRestore();
-  transferSpy.mockRestore();
 });

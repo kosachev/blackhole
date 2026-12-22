@@ -63,11 +63,11 @@
   <body>
     <div class="container">
       <div class="header">
-        <h1> Оплата заказа {{order_number}} </h1>
+        <h1> Оплата заказа 12345 </h1>
       </div>
       <div class="payment-notice">
         Оплата вашего заказа
-        {{order_number}}
+        12345
         успешно получена. Мы с радостью сообщаем, что заказ уже формируется и скоро будет отправлен. Спасибо за выбор
         Мехового Салона GERDA
       </div>
@@ -76,11 +76,7 @@
         <br />
         С уважением, команда интернет-магазина Gerda
         <p>Меховой Салон GERDA<br />
-          {{#if is_gerdacollection}}
-            <a href="https://gerdacollection.ru?utm_source=invoicemail" target="_blank">gerdacollection.ru</a><br />
-          {{else}}
             <a href="https://gerda.msk.ru?utm_source=invoicemail" target="_blank">gerda.msk.ru</a><br />
-          {{/if}}
           +7(495)995-58-28<br />
           8(800)333-43-85</p>
       </div>

@@ -1,0 +1,13 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 6e86c4afd1e326812f18ba49662e3c91faf717e1..3c1e7f5fc77d6d7dd37b0d985ab02b931dd31f6a 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -21814,7 +21814,7 @@ function generateCombAppearance(ctx, value, width, height, font, fontName, fontS
+ 	const bgColor = existingStyle?.backgroundColor ?? mk?.backgroundColor;
+ 	const borderColor = existingStyle?.borderColor ?? mk?.borderColor;
+ 	const bgBorderOps = generateBackgroundAndBorder(width, height, bgColor, borderColor, borderColor ? existingStyle?.borderWidth ?? bs?.width ?? 1 : 0);
+-	const y = (height - metrics.capHeight * fontSize) / 2 + Math.abs(metrics.descent * fontSize);
++	const y = (height - metrics.capHeight * fontSize) / 2
+ 	const content = ContentStreamBuilder.from([
+ 		...bgBorderOps,
+ 		beginMarkedContent("/Tx"),

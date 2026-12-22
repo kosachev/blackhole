@@ -353,7 +353,6 @@ describe("AMO LeadStatusWebhook", () => {
         let smtpSent = false;
         internals.mail = Object.assign(Object.create(MailService.prototype), {
           config: { get: () => "test" },
-          templates: new Map([["./prepayment-confirm-v2.hbs", () => "<p>Test</p>"]]),
           mailer: {
             async sendMail() {
               if (result === "SMTP") throw new Error("SMTP failed");

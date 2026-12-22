@@ -22,8 +22,20 @@ describe("DbService", () => {
           "SELECT name FROM sqlite_master WHERE type = 'table' AND name != 'sqlite_sequence' ORDER BY name",
         )
         .all(),
-    ).toEqual([{ name: "cdek_price" }, { name: "kpi" }, { name: "kv" }, { name: "sales" }, { name: "spendings" }]);
+    ).toEqual([{ name: "kpi" }, { name: "kv" }, { name: "sales" }, { name: "spendings" }]);
 
+    database.close();
+  });
+
+  test("drops the legacy cdek_price table", () => {
+    const database = new Database(":memory:");
+    database.exec("CREATE TABLE cdek_price (id INTEGER PRIMARY KEY, delta REAL NOT NULL)");
+
+    applyMigrations(database, migration);
+
+    expect(
+      database.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'cdek_price'").get(),
+    ).toBeNull();
     database.close();
   });
 

@@ -15,9 +15,9 @@
     "fmt:check": "bun fmt --no-script --check",
     "lint": "bun lint --no-script --fix",
     "typecheck": "bun check",
-    "test:all": "bun test --no-env-file --timeout=30000 ./test/amo ./test/cdek ./test/db ./test/sms ./test/db-ui ./test/telegram ./test/web ./test/mail ./test/app.e2e-spec.ts",
-    "test:aot": "bun test --aot --no-env-file --timeout=30000 ./test/amo ./test/cdek ./test/db ./test/sms ./test/db-ui ./test/telegram ./test/web ./test/mail ./test/app.e2e-spec.ts",
-    "test:cov": "bun test --no-env-file --timeout=30000 --coverage ./test/amo ./test/cdek ./test/db ./test/sms ./test/db-ui ./test/telegram ./test/web ./test/mail ./test/app.e2e-spec.ts",
+    "test:all": "bun test --no-env-file --timeout=30000 ./test/amo ./test/cdek ./test/db ./test/sms ./test/db-ui ./test/telegram ./test/web ./test/mail ./test/pdf ./test/app.e2e-spec.ts",
+    "test:aot": "bun test --aot --no-env-file --timeout=30000 ./test/amo ./test/cdek ./test/db ./test/sms ./test/db-ui ./test/telegram ./test/web ./test/mail ./test/pdf ./test/app.e2e-spec.ts",
+    "test:cov": "bun test --no-env-file --timeout=30000 --coverage ./test/amo ./test/cdek ./test/db ./test/sms ./test/db-ui ./test/telegram ./test/web ./test/mail ./test/pdf ./test/app.e2e-spec.ts",
     "boilerplate": "bun test --no-env-file --timeout=30000 ./test/boilerplate.spec.ts",
     "build:client": "bun ./scripts/build-client.ts",
     "db:import": "bun ./scripts/import-db-csv.ts",
@@ -26,25 +26,23 @@
     "tail": "bun ./scripts/tail-logs.ts"
   },
   "dependencies": {
+    "@libpdf/core": "0.5.4",
     "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-node": "^12.6.3",
     "@nestjs/schedule": "^12.0.4",
-    "@pdf-lib/fontkit": "^1.1.1",
     "@shevernitskiy/amo": "^0.2.16",
-    "@shevernitskiy/post-calculator": "^0.1.3",
-    "@shevernitskiy/post-tracking": "^0.1.2",
+    "@shevernitskiy/post-calculator": "^0.2.0",
+    "@shevernitskiy/post-tracking": "^0.2.0",
     "cdek": "^2.0.0",
     "google-auth-library": "^11.0.2",
     "google-spreadsheet": "^5.3.0",
     "grammy": "^1.46.0",
-    "handlebars": "^4.7.9",
     "imapflow": "^1.7.6",
     "lru-cache": "^11.5.2",
     "nodemailer": "^9.0.6",
     "number-to-words-ru": "^2.4.1",
-    "pdf-lib": "^1.17.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "ws": "^8.23.2"
@@ -62,6 +60,9 @@
   "overrides": {
     "mailparser": "3.7.1",
     "whatwg-url": "14.0.0"
+  },
+  "patchedDependencies": {
+    "@libpdf/core@0.5.4": "patches/@libpdf%2Fcore@0.5.4.patch"
   },
   "trustedDependencies": [
     "@nestjs/core",

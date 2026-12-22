@@ -29,8 +29,6 @@ export class CdekController {
   }
 
   private async processInBackground(data: any): Promise<void> {
-    const execution_time = Date.now();
-
     try {
       switch (data.type) {
         case "ORDER_STATUS":
@@ -46,7 +44,6 @@ export class CdekController {
           await this.prealert_close.handle(data);
           break;
       }
-      this.logger.log(`Processed in ${Date.now() - execution_time}ms`);
     } catch (error) {
       this.logger.error(`Error processing webhook ${data.type}:`, error);
     }
