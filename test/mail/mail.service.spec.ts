@@ -69,8 +69,9 @@ describe("sent mail copies", () => {
         expect(sendMail).toHaveBeenCalledTimes(1);
         expect(append).toHaveBeenCalledTimes(1);
         const mail = sendMail.mock.calls[0][0];
-        const [folder, source] = append.mock.calls[0];
+        const [folder, source, flags] = append.mock.calls[0];
         expect(folder).toBe("Sent");
+        expect(flags).toEqual(["\\Seen"]);
         expect(Buffer.isBuffer(source)).toBe(true);
         const raw = source.toString();
         const [headerBlock, ...body] = raw.split("\r\n\r\n");

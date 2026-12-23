@@ -118,7 +118,7 @@ export class MailService {
     const client = await this.getImapClient();
 
     try {
-      await client.append(this.config.get("MAIL_IMAP_PATH"), messageSource);
+      await client.append(this.config.get("MAIL_IMAP_PATH"), messageSource, ["\\Seen"]);
     } catch (err) {
       if (!client.usable) this.resetImapClient(client);
       throw err;

@@ -38,7 +38,7 @@
     "cdek": "^3.0.1",
     "google-auth-library": "^11.0.2",
     "google-spreadsheet": "^5.3.0",
-    "imapflow": "^1.7.6",
+    "imapflow": "^2.15.1",
     "lru-cache": "^11.6.6",
     "node-telegram-bot-api": "2.5.0",
     "nodemailer": "^11.1.0",
