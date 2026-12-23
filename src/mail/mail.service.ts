@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { ImapFlow } from "imapflow";
 import nodemailer from "nodemailer";
@@ -45,7 +45,10 @@ type OrderSendParams = {
 
 @Injectable()
 export class MailService {
+  private readonly logger = new Logger(MailService.name);
   private mailer: nodemailer.Transporter;
+  private imapClient?: ImapFlow;
+  private imapConnecting?: Promise<ImapFlow>;
 
   constructor(private config: ConfigService) {
     this.mailer = nodemailer.createTransport({
@@ -60,29 +63,65 @@ export class MailService {
     });
   }
 
+  async onModuleDestroy() {
+    const client = this.imapClient;
+    this.imapClient = undefined;
+    if (!client) return;
+    await client.logout().catch(() => client.close());
+  }
+
+  private resetImapClient(client: ImapFlow) {
+    if (this.imapClient === client) this.imapClient = undefined;
+  }
+
+  private async getImapClient(): Promise<ImapFlow> {
+    if (this.imapClient?.usable) return this.imapClient;
+    if (this.imapConnecting) return this.imapConnecting;
+
+    this.imapConnecting = (async () => {
+      const client = new ImapFlow({
+        host: this.config.get("MAIL_IMAP_HOST"),
+        port: this.config.get("MAIL_IMAP_PORT"),
+        secure: true,
+        auth: {
+          user: this.config.get("MAIL_USER"),
+          pass: this.config.get("MAIL_PASSWORD"),
+        },
+        tls: { rejectUnauthorized: false },
+        logger: false,
+      });
+
+      client.on("error", (err: Error & { reason?: string }) => {
+        this.logger.error({ msg: "IMAP error", err, reason: err.reason });
+        this.resetImapClient(client);
+      });
+      client.on("close", () => this.resetImapClient(client));
+
+      try {
+        await client.connect();
+        this.imapClient = client;
+        return client;
+      } catch (err) {
+        client.close();
+        throw err;
+      } finally {
+        this.imapConnecting = undefined;
+      }
+    })();
+
+    return this.imapConnecting;
+  }
+
   async imap(params: { from: string; to: string; subject: string; html: string }): Promise<void> {
     // IMAP APPEND needs a complete MIME message, including encoded Unicode headers.
     const messageSource = await new MailComposer(params).compile().build();
-    const client = new ImapFlow({
-      host: this.config.get("MAIL_IMAP_HOST"),
-      port: this.config.get("MAIL_IMAP_PORT"),
-      secure: true,
-      auth: {
-        user: this.config.get("MAIL_USER"),
-        pass: this.config.get("MAIL_PASSWORD"),
-      },
-      tls: { rejectUnauthorized: false },
-      logger: false,
-    });
+    const client = await this.getImapClient();
 
     try {
-      await client.connect();
-
-      const folderPath = this.config.get("MAIL_IMAP_PATH");
-
-      await client.append(folderPath, messageSource);
-    } finally {
-      await client.logout();
+      await client.append(this.config.get("MAIL_IMAP_PATH"), messageSource);
+    } catch (err) {
+      if (!client.usable) this.resetImapClient(client);
+      throw err;
     }
   }
 

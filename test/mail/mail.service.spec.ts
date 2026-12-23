@@ -18,9 +18,13 @@ describe("sent mail copies", () => {
   let sendMail: ReturnType<typeof mock>;
 
   beforeEach(() => {
-    connect = spyOn(ImapFlow.prototype, "connect").mockResolvedValue();
+    connect = spyOn(ImapFlow.prototype, "connect").mockImplementation(async function (this: ImapFlow) {
+      this.usable = true;
+    });
     append = spyOn(ImapFlow.prototype, "append").mockResolvedValue(false);
-    logout = spyOn(ImapFlow.prototype, "logout").mockResolvedValue();
+    logout = spyOn(ImapFlow.prototype, "logout").mockImplementation(async function (this: ImapFlow) {
+      this.usable = false;
+    });
     service = new MailService(
       new ConfigService({
         OWNER_SELLER_NAME: "Магазин GERDA",
@@ -86,22 +90,45 @@ describe("sent mail copies", () => {
             ? Buffer.from(content, "base64").toString("utf8")
             : libqp.decode(content).toString("utf8");
         expect(html.replace(/\r\n/g, "\n").trimEnd()).toBe(mail.html.replace(/\r\n/g, "\n").trimEnd());
-        expect(logout).toHaveBeenCalledTimes(1);
+        expect(connect).toHaveBeenCalledTimes(1);
+        expect(logout).toHaveBeenCalledTimes(0);
       });
     }
   }
 
-  test("logs out when saving the copy fails", async () => {
-    append.mockRejectedValue(new Error("APPEND failed"));
-    await expect(
-      service.imap({
-        from: "shop@example.test",
-        to: "customer@example.test",
-        subject: "Проверка",
-        html: "<p>Письмо</p>",
-      }),
-    ).rejects.toThrow("APPEND failed");
+  test("reuses the shared connection and logs out on module destroy", async () => {
+    const params = {
+      from: "shop@example.test",
+      to: "customer@example.test",
+      subject: "Проверка",
+      html: "<p>Письмо</p>",
+    };
+    await service.imap(params);
+    await service.imap(params);
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(append).toHaveBeenCalledTimes(2);
+    expect(logout).toHaveBeenCalledTimes(0);
+
+    await service.onModuleDestroy();
     expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  test("reconnects after the IMAP connection is lost", async () => {
+    const params = {
+      from: "shop@example.test",
+      to: "customer@example.test",
+      subject: "Проверка",
+      html: "<p>Письмо</p>",
+    };
+    await service.imap(params);
+    append.mockImplementationOnce(async function (this: ImapFlow) {
+      this.usable = false;
+      throw new Error("Connection not available");
+    });
+    await expect(service.imap(params)).rejects.toThrow("Connection not available");
+    await service.imap(params);
+    expect(connect).toHaveBeenCalledTimes(2);
+    expect(append).toHaveBeenCalledTimes(3);
   });
 
   const fixturesDir = join(import.meta.dir, "fixtures");

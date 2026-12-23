@@ -31,6 +31,7 @@ const app = await NestFactory.create<NestNodeApplication>(rootModule, new NodeAd
 });
 
 app.useGlobalFilters(new GlobalExceptionFilter());
+app.enableShutdownHooks();
 app.enableCors();
 
 const port = process.env["PORT"] ?? 6969;
