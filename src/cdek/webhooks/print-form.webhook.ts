@@ -1,11 +1,11 @@
 import { Injectable } from "@nestjs/common";
-import type { UpdatePrintForm } from "cdek/src/types/api/webhook";
+import type { ApiWebhook } from "cdek";
 
 import { AbstractWebhook } from "./abstract.webhook";
 
 @Injectable()
 export class PrintFormWebhook extends AbstractWebhook {
-  async handle(data: UpdatePrintForm) {
+  async handle(data: ApiWebhook.UpdatePrintForm) {
     try {
       const leadData = this.cdek_service.getPrintformToLead(data.uuid);
 

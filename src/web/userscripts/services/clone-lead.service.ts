@@ -1,8 +1,8 @@
 import { Injectable, Logger } from "@nestjs/common";
-import type { RequestAddComplex } from "@shevernitskiy/amo/src/api/lead/types";
 
 import { AMO } from "../../../amo/amo.constants";
 import { AmoService } from "../../../amo/amo.service";
+import type { RequestAddComplex } from "../../../amo/amo.types";
 
 export type RequestCloneLead = {
   lead_id: number;

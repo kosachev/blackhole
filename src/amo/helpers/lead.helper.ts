@@ -1,7 +1,7 @@
 import { Amo, type CustomFieldsValue, type Embedded, type Lead, type Tag } from "@shevernitskiy/amo";
-import type { RequestUpdateLead } from "@shevernitskiy/amo/src/api/lead/types";
 
 import { AMO } from "../amo.constants";
+import type { RequestUpdateLead } from "../amo.types";
 
 type Options = {
   load_goods?: boolean;

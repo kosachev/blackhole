@@ -1,6 +1,6 @@
 import { Injectable, InternalServerErrorException } from "@nestjs/common";
 import type { EntityLink, Task } from "@shevernitskiy/amo";
-import type { UpdateOrderStatus } from "cdek/src/types/api/webhook";
+import type { ApiWebhook } from "cdek";
 
 import { AMO } from "../../amo/amo.constants";
 import { LeadHelper } from "../../amo/helpers/lead.helper";
@@ -53,7 +53,7 @@ type ParsedWebhook = {
 
 @Injectable()
 export class OrderStatusWebhook extends AbstractWebhook {
-  async handle(data: UpdateOrderStatus) {
+  async handle(data: ApiWebhook.UpdateOrderStatus) {
     if (!data?.attributes?.status_code || !data?.attributes?.cdek_number) return;
     if (data?.attributes?.is_return) {
       data.attributes.number = (await this.getLeadIdForReverseOrder(data)).toString();
@@ -117,7 +117,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
     await Promise.all(promises);
   }
 
-  parse(data: UpdateOrderStatus): ParsedWebhook {
+  parse(data: ApiWebhook.UpdateOrderStatus): ParsedWebhook {
     const parsed: ParsedWebhook = {
       tag: [],
       custom_fields: [
@@ -259,7 +259,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
     }
   }
 
-  async handlePartialReturn(data: UpdateOrderStatus): Promise<void> {
+  async handlePartialReturn(data: ApiWebhook.UpdateOrderStatus): Promise<void> {
     const order = await this.cdek.getOrderByUUID(data.uuid);
     const direct_lead = await this.amo.lead.getLeadById(+data.attributes.number, {
       with: ["catalog_elements", "contacts"],
@@ -375,7 +375,7 @@ export class OrderStatusWebhook extends AbstractWebhook {
     return lead?.id;
   }
 
-  async getLeadIdForReverseOrder(data: UpdateOrderStatus): Promise<number> {
+  async getLeadIdForReverseOrder(data: ApiWebhook.UpdateOrderStatus): Promise<number> {
     // if return lead with uuid exists -> return lead id
     const lead_by_return_id = await this.getReturnLeadByCdekUUID(data.uuid);
     if (lead_by_return_id) return lead_by_return_id;

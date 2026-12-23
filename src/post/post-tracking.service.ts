@@ -2,11 +2,11 @@ import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Cron } from "@nestjs/schedule";
 import type { Task } from "@shevernitskiy/amo";
-import type { RequestAddNote } from "@shevernitskiy/amo/src/api/note/types";
 import { PostTracking, type TrackingHistory } from "@shevernitskiy/post-tracking";
 
 import { AMO } from "../amo/amo.constants";
 import { AmoService } from "../amo/amo.service";
+import type { RequestAddNote } from "../amo/amo.types";
 import { timestamp } from "../utils/timestamp.function";
 
 type ParsedHistories = {

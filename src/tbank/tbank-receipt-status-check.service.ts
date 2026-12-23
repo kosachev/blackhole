@@ -1,9 +1,9 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
-import type { RequestUpdateLead } from "@shevernitskiy/amo/src/api/lead/types";
 
 import { AMO } from "../amo/amo.constants";
 import { AmoService } from "../amo/amo.service";
+import type { RequestUpdateLead } from "../amo/amo.types";
 import { timestamp } from "../utils/timestamp.function";
 import type { GetStateResponse } from "./lib/api/payment-status";
 import { TBankService } from "./tbank.service";

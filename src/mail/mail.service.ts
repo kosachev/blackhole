@@ -1,7 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { ImapFlow } from "imapflow";
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
 
 import { renderInvoiceCdekV2 } from "./templates/invoice-cdek-v2";
@@ -46,7 +46,7 @@ type OrderSendParams = {
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
-  private mailer: nodemailer.Transporter;
+  private mailer: Transporter;
   private imapClient?: ImapFlow;
   private imapConnecting?: Promise<ImapFlow>;
 

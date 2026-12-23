@@ -1,11 +1,11 @@
 import { BadRequestException, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import type { RequestAddCatalogElement, RequestUpdateCatalogElement } from "@shevernitskiy/amo/src/api/catalog/types";
-import type { CustomFieldsValue, Tag } from "@shevernitskiy/amo/src/typings/entities";
+import type { CustomFieldsValue, Tag } from "@shevernitskiy/amo";
 
 import { TelegramService } from "../telegram/telegram.service";
 import { AMO } from "./amo.constants";
 import { AmoService } from "./amo.service";
+import type { RequestAddCatalogElement, RequestUpdateCatalogElement } from "./amo.types";
 
 export type Good = {
   name: string;

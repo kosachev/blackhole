@@ -1,10 +1,9 @@
 import { createHash } from "node:crypto";
 
 import { ConflictException, Injectable, Logger } from "@nestjs/common";
-import type { ResponseGetContactById as Contact } from "@shevernitskiy/amo/src/api/contact/types";
-import type { ResponseGetLeadById as Lead } from "@shevernitskiy/amo/src/api/lead/types";
 
 import { AmoService } from "../../../amo/amo.service";
+import type { ResponseGetContactById as Contact, ResponseGetLeadById as Lead } from "../../../amo/amo.types";
 
 export type MergeRequest = {
   source: number;

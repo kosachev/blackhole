@@ -1,6 +1,6 @@
 import { mock } from "bun:test";
 
-import { type UpdateOrderStatus } from "cdek/src/types/api/webhook";
+import { type ApiWebhook } from "cdek";
 
 export const createCdekServiceMock = () => ({
   client: {
@@ -13,7 +13,7 @@ export const createCdekServiceMock = () => ({
   setPrintformToLead: mock((uuid: string, data: unknown) => [uuid, data]),
 });
 
-export const order_status_static: UpdateOrderStatus = {
+export const order_status_static: ApiWebhook.UpdateOrderStatus = {
   type: "ORDER_STATUS",
   date_time: "2020-09-07T16:24:56+0700",
   uuid: "72753031-01e2-434f-b5a8-a4dbb3278101",
@@ -26,9 +26,9 @@ export const order_status_static: UpdateOrderStatus = {
     status_date_time: "2020-09-07T16:24:56+0700",
     city_name: "Набережные Челны",
   },
-} as UpdateOrderStatus;
+} as ApiWebhook.UpdateOrderStatus;
 
-export function order_status_factory(status_code: number, status_reason_code?: number): UpdateOrderStatus {
+export function order_status_factory(status_code: number, status_reason_code?: number): ApiWebhook.UpdateOrderStatus {
   return {
     type: "ORDER_STATUS",
     date_time: "2020-09-07T16:24:56+0700",
@@ -42,5 +42,5 @@ export function order_status_factory(status_code: number, status_reason_code?: n
       status_date_time: "2020-09-07T16:24:56+0700",
       city_name: "Набережные Челны",
     },
-  } as UpdateOrderStatus;
+  } as ApiWebhook.UpdateOrderStatus;
 }

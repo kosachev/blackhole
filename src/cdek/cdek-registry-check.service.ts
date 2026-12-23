@@ -1,11 +1,10 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { Cron } from "@nestjs/schedule";
-import type { RequestUpdateLead } from "@shevernitskiy/amo/src/api/lead/types";
-import type { RequestAddNote } from "@shevernitskiy/amo/src/api/note/types";
-import type { GetCashOnDeliveryRegistry, GetOrder } from "cdek/src/types/api/response";
+import type { ApiResponse } from "cdek";
 
 import { AMO } from "../amo/amo.constants";
 import { AmoService } from "../amo/amo.service";
+import type { RequestAddNote, RequestUpdateLead } from "../amo/amo.types";
 import { DbService } from "../db/db.service";
 import { GoogleSheetsService } from "../google-sheets/google-sheets.service";
 import { SalesSheet } from "../google-sheets/sales.sheet";
@@ -19,9 +18,9 @@ type FailedOrder = {
   registry_number: number;
 };
 
-type CombinedOrderData = GetCashOnDeliveryRegistry["registries"][number]["orders"][number] & {
+type CombinedOrderData = ApiResponse.GetCashOnDeliveryRegistry["registries"][number]["orders"][number] & {
   registry_number: number;
-  entity: NonNullable<GetOrder["entity"]>;
+  entity: NonNullable<ApiResponse.GetOrder["entity"]>;
 };
 
 type ProccessOrdersResult = {
@@ -96,8 +95,8 @@ export class CdekRegistryCheckService {
     };
   }
 
-  async filterProcessedRegistries(registries: GetCashOnDeliveryRegistry["registries"]): Promise<{
-    registries: GetCashOnDeliveryRegistry["registries"];
+  async filterProcessedRegistries(registries: ApiResponse.GetCashOnDeliveryRegistry["registries"]): Promise<{
+    registries: ApiResponse.GetCashOnDeliveryRegistry["registries"];
     processedRegistries: number[];
   }> {
     let processedRegistries = await this.readProcessedRegistries();
@@ -113,8 +112,8 @@ export class CdekRegistryCheckService {
   async batchGetRegistries(
     startDate: Date,
     days: number,
-  ): Promise<{ registries: GetCashOnDeliveryRegistry["registries"]; errors: string[] }> {
-    const registries: GetCashOnDeliveryRegistry["registries"] = [];
+  ): Promise<{ registries: ApiResponse.GetCashOnDeliveryRegistry["registries"]; errors: string[] }> {
+    const registries: ApiResponse.GetCashOnDeliveryRegistry["registries"] = [];
     const errors: string[] = [];
 
     const datesToProcess: Date[] = [];
@@ -161,7 +160,7 @@ export class CdekRegistryCheckService {
   }
 
   async batchGetOrder(
-    registries: GetCashOnDeliveryRegistry["registries"],
+    registries: ApiResponse.GetCashOnDeliveryRegistry["registries"],
   ): Promise<{ ordersMap: Map<string, CombinedOrderData>; failedOrders: FailedOrder[] }> {
     const ordersMap = new Map<string, CombinedOrderData>();
     const failedOrders: FailedOrder[] = [];

@@ -1,9 +1,9 @@
 import { ForbiddenException, Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import type { RequestUpdateLead } from "@shevernitskiy/amo/src/api/lead/types";
 
 import { AMO } from "../../amo/amo.constants";
 import { AmoService } from "../../amo/amo.service";
+import type { RequestUpdateLead } from "../../amo/amo.types";
 import { TelegramService } from "../../telegram/telegram.service";
 import { timestamp } from "../../utils/timestamp.function";
 import type { NotificationPayment } from "../lib/core/webhook";

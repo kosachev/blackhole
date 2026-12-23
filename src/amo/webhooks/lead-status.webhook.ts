@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { type EntityOperation } from "cdek/src/types/api/base";
+import type { ApiBase } from "cdek";
 
 import { type SalesEntryColor, SalesSheet } from "../../google-sheets/sales.sheet";
 import { stringDate, stringDateTime } from "../../utils/timestamp.function";
@@ -507,7 +507,7 @@ OrderId: ${payment.OrderId}
     this.setOrderFromLeadId(lead);
   }
 
-  private async checkOrderValidation(lead: LeadHelper, order: EntityOperation) {
+  private async checkOrderValidation(lead: LeadHelper, order: ApiBase.EntityOperation) {
     const timer = setTimeout(async () => {
       const res = await this.cdek.getOrderByUUID(order.entity.uuid);
 

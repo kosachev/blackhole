@@ -1,11 +1,11 @@
 import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { SchedulerRegistry } from "@nestjs/schedule";
-import type { ResponseGetLeads } from "@shevernitskiy/amo/src/api/lead/types";
 import { CronJob } from "cron";
 
 import { AMO } from "../amo/amo.constants";
 import { AmoService } from "../amo/amo.service";
+import type { ResponseGetLeads } from "../amo/amo.types";
 import { DbService } from "../db/db.service";
 import { TelegramService } from "../telegram/telegram.service";
 import {
