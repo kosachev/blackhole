@@ -1,10 +1,10 @@
-import { Controller, Post, Req } from "@nestjs/common";
-import type { NodeRequest } from "@nestjs/platform-node";
-import { type Bot, webhookCallback } from "grammy";
+import { Controller, Post, Req, Res } from "@nestjs/common";
+import type { NodeRequest, NodeResponse } from "@nestjs/platform-node";
+import { type Bot, nodeFrameworkWebhook } from "node-telegram-bot-api";
 
 import { TelegramService } from "./telegram.service";
 
-const createWebhookHandler = (bot: Bot) => webhookCallback(bot, "express");
+const createWebhookHandler = (bot: Bot) => nodeFrameworkWebhook(bot, { allowUnauthenticated: true });
 type WebhookHandler = ReturnType<typeof createWebhookHandler>;
 
 @Controller("telegram")
@@ -16,12 +16,7 @@ export class TelegramController {
   }
 
   @Post("webhook")
-  async handle(@Req() request: NodeRequest): Promise<void> {
-    const header = (name: string) => {
-      const value = request.header(name);
-      return Array.isArray(value) ? value[0] : value;
-    };
-    request.res.status(200);
-    await this.handler({ body: request.body, header }, request.res);
+  async handle(@Req() request: NodeRequest, @Res() response: NodeResponse): Promise<void> {
+    await this.handler(request, response);
   }
 }

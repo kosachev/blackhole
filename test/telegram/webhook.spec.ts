@@ -3,7 +3,7 @@ import type { Server } from "node:http";
 
 import { type NestNodeApplication, NodeAdapter } from "@nestjs/platform-node";
 import { Test } from "@nestjs/testing";
-import type { Bot } from "grammy";
+import type { Bot } from "node-telegram-bot-api";
 
 import { TelegramController } from "../../src/telegram/telegram.controller";
 import { TelegramService } from "../../src/telegram/telegram.service";
@@ -15,8 +15,6 @@ describe("Telegram webhook", () => {
 
   beforeAll(async () => {
     const bot = {
-      isRunning: () => false,
-      init: async () => {},
       handleUpdate,
     } as unknown as Bot;
     const moduleRef = await Test.createTestingModule({

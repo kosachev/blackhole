@@ -1,7 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { Api, Bot, GrammyError, HttpError } from "grammy";
-import type { Message } from "grammy/types";
+import { Api, Bot, NetworkError, TelegramApiError, TimeoutError } from "node-telegram-bot-api";
+import type { Message } from "node-telegram-bot-api";
 
 @Injectable()
 export class TelegramService {
@@ -13,17 +13,17 @@ export class TelegramService {
       TelegramService.instance = new Bot(this.config.get<string>("TELEGRAM_TOKEN"));
 
       TelegramService.instance.catch((err) => {
-        if (err.error instanceof GrammyError) {
-          this.logger.error(`Error in request: ${err.error.description}`, err.error.stack);
-        } else if (err.error instanceof HttpError) {
-          this.logger.error("Could not contact Telegram", err.error.stack);
+        if (err instanceof TelegramApiError) {
+          this.logger.error(`Error in request: ${err.description}`, err.stack);
+        } else if (err instanceof NetworkError || err instanceof TimeoutError) {
+          this.logger.error("Could not contact Telegram", err.stack);
         } else {
-          this.logger.error("Unknown error", err.error);
+          this.logger.error("Unknown error", err);
         }
       });
 
       // if (this.config.get<string>("NODE_ENV") === "development") {
-      //   TelegramService.instance.start();
+      //   void TelegramService.instance.startPolling();
       // }
     }
   }
@@ -36,17 +36,19 @@ export class TelegramService {
     return TelegramService.instance;
   }
 
-  sendHtml(chatId: number | string, text: string): Promise<Message.TextMessage> {
-    return this.api.sendMessage(chatId, text, {
+  sendHtml(chatId: number | string, text: string): Promise<Message> {
+    return this.api.sendMessage({
+      chat_id: chatId,
+      text,
       parse_mode: "HTML",
     });
   }
 
-  textToAdmin(text: string): Promise<Message.TextMessage> {
+  textToAdmin(text: string): Promise<Message> {
     return this.sendHtml(this.config.get<number>("TELEGRAM_ADMIN_ID"), text);
   }
 
-  textToManager(text: string): Promise<Message.TextMessage> {
+  textToManager(text: string): Promise<Message> {
     return this.sendHtml(this.config.get<number>("TELEGRAM_MANAGER_ID"), text);
   }
 }

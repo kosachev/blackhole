@@ -38,9 +38,9 @@
     "cdek": "^3.0.1",
     "google-auth-library": "^11.0.2",
     "google-spreadsheet": "^5.3.0",
-    "grammy": "^1.46.0",
     "imapflow": "^1.7.6",
     "lru-cache": "^11.6.6",
+    "node-telegram-bot-api": "2.5.0",
     "nodemailer": "^11.1.0",
     "number-to-words-ru": "^2.4.1",
     "reflect-metadata": "^0.2.2",
@@ -54,9 +54,6 @@
     "@types/node": "^26.4.0",
     "@types/ws": "^8.18.2",
     "typescript": "^6.0.0"
-  },
-  "overrides": {
-    "whatwg-url": "14.0.0"
   },
   "patchedDependencies": {
     "@libpdf/core@0.5.4": "patches/@libpdf%2Fcore@0.5.4.patch"
