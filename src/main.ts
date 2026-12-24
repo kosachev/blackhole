@@ -19,17 +19,19 @@ const container = createContainer(config);
 await container.init();
 const app = createApp(container, { cors: true });
 
+const isProd = config.get("NODE_ENV") === "production";
 const port = Number(config.get("PORT") ?? 6969);
-const tls =
-  config.get("NODE_ENV") === "production"
-    ? {
-        key: readFileSync(resolve(process.cwd(), config.getOrThrow("SSL_KEY_PATH"))),
-        cert: readFileSync(resolve(process.cwd(), config.getOrThrow("SSL_CERT_PATH"))),
-      }
-    : undefined;
+const hostname = isProd ? "0.0.0.0" : "localhost";
+const tls = isProd
+  ? {
+      key: readFileSync(resolve(process.cwd(), config.getOrThrow("SSL_KEY_PATH"))),
+      cert: readFileSync(resolve(process.cwd(), config.getOrThrow("SSL_CERT_PATH"))),
+    }
+  : undefined;
 
 const server = Bun.serve({
   port,
+  hostname,
   tls,
   fetch: (req, srv) => container.realtime.upgrade(req, srv, () => app.fetch(req, srv)),
   websocket: container.realtime.websocket,
