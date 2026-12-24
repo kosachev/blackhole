@@ -66,4 +66,22 @@ describe("StaticController", () => {
     expect(svg).toContain("<svg");
     expect(svg).toContain("#FF0000");
   });
+
+  test("sets utf-8 charset on pvz html and userscripts", async () => {
+    const config = {
+      getOrThrow: (name: string) => `${name}-test-key`,
+    } as Config;
+    const app = createStaticController({ config } as AppContainer);
+
+    expect((await app.request("/pvz.html")).headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect((await app.request("/gerda_userscript.js")).headers.get("content-type")).toBe(
+      "text/javascript; charset=utf-8",
+    );
+    expect((await app.request("/gerdacollection_userscript.js")).headers.get("content-type")).toBe(
+      "text/javascript; charset=utf-8",
+    );
+    expect((await app.request("/shop_userscript.js")).headers.get("content-type")).toBe(
+      "text/javascript; charset=utf-8",
+    );
+  });
 });

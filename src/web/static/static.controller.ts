@@ -22,27 +22,32 @@ export function createStaticController(c: AppContainer): Hono {
     const html = (pvz as unknown as string)
       .replace("__YANDEX_TILES_API_KEY__", yandexTilesApiKey)
       .replace("__DADATA_API_KEY__", dadataApiKey);
-    return new Response(html, { status: 200, headers: { "Content-Type": "text/html" } });
+    return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
   });
 
   app.get(
     "/yandex_logo_ru.svg",
-    () => new Response(yandex_logo_ru, { status: 200, headers: { "Content-Type": "image/svg+xml" } }),
+    () => new Response(yandex_logo_ru, { status: 200, headers: { "Content-Type": "image/svg+xml; charset=utf-8" } }),
   );
 
   app.get(
     "/gerda_userscript.js",
-    () => new Response(gerda_userscript, { status: 200, headers: { "Content-Type": "text/javascript" } }),
+    () =>
+      new Response(gerda_userscript, { status: 200, headers: { "Content-Type": "text/javascript; charset=utf-8" } }),
   );
 
   app.get(
     "/gerdacollection_userscript.js",
-    () => new Response(gerdacollection_userscript, { status: 200, headers: { "Content-Type": "text/javascript" } }),
+    () =>
+      new Response(gerdacollection_userscript, {
+        status: 200,
+        headers: { "Content-Type": "text/javascript; charset=utf-8" },
+      }),
   );
 
   app.get(
     "/shop_userscript.js",
-    () => new Response(shop_userscript, { status: 200, headers: { "Content-Type": "text/javascript" } }),
+    () => new Response(shop_userscript, { status: 200, headers: { "Content-Type": "text/javascript; charset=utf-8" } }),
   );
 
   return app;
