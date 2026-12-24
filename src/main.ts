@@ -33,6 +33,7 @@ const server = Bun.serve({
   port,
   hostname,
   tls,
+  idleTimeout: 120,
   fetch: (req, srv) => container.realtime.upgrade(req, srv, () => app.fetch(req, srv)),
   websocket: container.realtime.websocket,
 });

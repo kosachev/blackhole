@@ -25,14 +25,19 @@ export class LogViewerService {
       const chunk = await this.readNBytes(fullPath, prev.size, curr.size);
       for (const line of chunk.trim().split("\n")) {
         if (line.trim() !== "") {
-          await stream.writeSSE({ data: line });
+          await stream.writeSSE({ data: line }).catch(() => undefined);
         }
       }
     };
 
+    const keepalive = setInterval(() => {
+      void stream.write(": keepalive\n\n").catch(() => undefined);
+    }, 15_000);
+
     watchFile(fullPath, listener);
     await new Promise<void>((resolveAbort) => {
       stream.onAbort(() => {
+        clearInterval(keepalive);
         unwatchFile(fullPath, listener);
         resolveAbort();
       });
