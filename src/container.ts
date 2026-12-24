@@ -243,7 +243,6 @@ export function createContainer(config: Config, overrides: ContainerOverrides = 
       realtime.shutdown();
       scheduler.stopAll();
       cdekStuck.onModuleDestroy?.();
-      await mail.onModuleDestroy?.();
       db.onModuleDestroy?.();
     },
   };
