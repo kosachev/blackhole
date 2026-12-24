@@ -97,10 +97,14 @@ export const httpLogger: MiddlewareHandler = async (ctx, next) => {
 
   await next();
 
-  const headers: Record<string, string> = {};
+  const headerEntries: [string, string][] = [];
   ctx.req.raw.headers.forEach((value, key) => {
-    headers[key] = ["authorization", "cookie"].includes(key.toLowerCase()) ? "[redacted]" : value.replaceAll('"', "");
+    headerEntries.push([
+      key,
+      ["authorization", "cookie"].includes(key.toLowerCase()) ? "[redacted]" : value.replaceAll('"', ""),
+    ]);
   });
+  const headers = Object.fromEntries(headerEntries);
 
   const requestBody = dbUi ? "[redacted]" : reqClone ? await readRequestBodyForLog(reqClone) : null;
   const responseBody = dbUi ? "[redacted]" : await readResponseBodyForLog(ctx.res);

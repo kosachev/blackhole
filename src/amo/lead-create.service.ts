@@ -208,7 +208,7 @@ export class LeadCreateService {
                     client_city: data.location?.city,
                     client_address:
                       [data.location?.street, data.location?.house, data.location?.apartment, data.location?.zip]
-                        .filter(Boolean)
+                        .filter((part) => Boolean(part))
                         .join(", ") ?? "",
                   }),
                 },
@@ -327,10 +327,13 @@ export class LeadCreateService {
     const out: (Good & { id: number })[] = [];
     for (const method of res) {
       for (const el of method._embedded?.elements) {
-        out.push({
-          ...goods.find((good) => good.name === el.name)!,
-          id: el.id,
-        });
+        const matched = goods.find((good) => good.name === el.name);
+        if (matched) {
+          out.push({
+            ...matched,
+            id: el.id,
+          });
+        }
       }
     }
 

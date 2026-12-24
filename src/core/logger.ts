@@ -70,16 +70,16 @@ function isLikelyStack(value: string): boolean {
 }
 
 function extractErrorExtras(error: Error): Record<string, unknown> | undefined {
-  const extras: Record<string, unknown> = {};
-  for (const key of Object.keys(error)) {
+  const entries: [string, unknown][] = [];
+  for (const [key, value] of Object.entries(error)) {
     if (key !== "name" && key !== "message" && key !== "stack") {
-      extras[key] = (error as unknown as Record<string, unknown>)[key];
+      entries.push([key, value]);
     }
   }
   if ("cause" in error && error.cause !== undefined) {
-    extras.cause = error.cause;
+    entries.push(["cause", error.cause]);
   }
-  return Object.keys(extras).length > 0 ? extras : undefined;
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 function mergeData(current: unknown, addition: unknown): unknown {
@@ -165,21 +165,15 @@ function parseArgs(isError: boolean, message: unknown, optionalParams: unknown[]
   } else if (isPlainObject(message)) {
     if ("data" in message && !("message" in message)) {
       data = mergeData(data, message.data);
-      const restKeys: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(message)) {
-        if (k !== "data") restKeys[k] = v;
-      }
-      if (Object.keys(restKeys).length > 0) {
-        data = mergeData(data, restKeys);
+      const restEntries = Object.entries(message).filter(([k]) => k !== "data");
+      if (restEntries.length > 0) {
+        data = mergeData(data, Object.fromEntries(restEntries));
       }
     } else if ("message" in message) {
       msgText = message.message === undefined ? undefined : String(message.message);
-      const restKeys: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(message)) {
-        if (k !== "message" && k !== "level") restKeys[k] = v;
-      }
-      if (Object.keys(restKeys).length > 0) {
-        data = mergeData(data, restKeys);
+      const restEntries = Object.entries(message).filter(([k]) => k !== "message" && k !== "level");
+      if (restEntries.length > 0) {
+        data = mergeData(data, Object.fromEntries(restEntries));
       }
     } else {
       data = mergeData(data, message);

@@ -60,11 +60,17 @@ jobs:
       - name: Typecheck
         run: bun check
 
-      - name: Build
+      - name: Build client
         run: bun build:client
+
+      - name: Build app (AOT)
+        run: bun build:app:linux-x64
 
       - name: Test
         run: bun test:cov
+
+      - name: Test (AOT)
+        run: bun test:aot
 
       # - name: Report Coverage
       #   if: always()
