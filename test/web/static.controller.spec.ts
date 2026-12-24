@@ -1,20 +1,20 @@
 import { describe, expect, test } from "bun:test";
 
-import type { ConfigService } from "@nestjs/config";
-
-import { StaticController } from "../../src/web/static/static.controller";
+import type { AppContainer } from "../../src/container";
+import type { Config } from "../../src/core/config";
+import { createStaticController } from "../../src/web/static/static.controller";
 
 describe("StaticController", () => {
-  test("injects configured API keys into the PVZ map", () => {
+  test("injects configured API keys into the PVZ map", async () => {
     const config = {
       getOrThrow: (name: string) => {
         if (name === "YANDEX_TILES_API_KEY") return "test key/with spaces";
         if (name === "DADATA_API_KEY") return "dadata key/with spaces";
         throw new Error(`Unexpected config key: ${name}`);
       },
-    } as ConfigService;
+    } as Config;
 
-    const html = new StaticController(config).pvzHtml();
+    const html = await (await createStaticController({ config } as AppContainer).request("/pvz.html")).text();
 
     expect(html).toContain("tiles.api-maps.yandex.ru/v1/tiles/");
     expect(html).toContain("test%20key%2Fwith%20spaces");
@@ -31,12 +31,12 @@ describe("StaticController", () => {
     expect(html).not.toContain("tile.openstreetmap.org");
   });
 
-  test("shows supported payment methods in the PVZ card", () => {
+  test("shows supported payment methods in the PVZ card", async () => {
     const config = {
       getOrThrow: (name: string) => `${name}-test-key`,
-    } as ConfigService;
+    } as Config;
 
-    const html = new StaticController(config).pvzHtml();
+    const html = await (await createStaticController({ config } as AppContainer).request("/pvz.html")).text();
 
     expect(html).toContain("<h2>Способы оплаты</h2>");
     expect(html).toContain("item.have_cash");
@@ -46,8 +46,10 @@ describe("StaticController", () => {
     expect(html).toContain("Наложенный платёж");
   });
 
-  test("serves a self-contained KPI application", () => {
-    const html = new StaticController({} as ConfigService).dbUiHtml();
+  test("serves a self-contained KPI application", async () => {
+    const html = await (
+      await createStaticController({ config: {} as Config } as AppContainer).request("/db-ui.html")
+    ).text();
     expect(html).toContain("KPI менеджеров");
     expect(html).toContain("<style>");
     expect(html).toContain('<script type="module">');
@@ -57,10 +59,11 @@ describe("StaticController", () => {
     expect(html).not.toMatch(/<link[^>]+stylesheet/);
   });
 
-  test("serves the official Yandex map logo", () => {
-    const controller = new StaticController({} as ConfigService);
+  test("serves the official Yandex map logo", async () => {
+    const app = createStaticController({ config: {} as Config } as AppContainer);
+    const svg = await (await app.request("/yandex_logo_ru.svg")).text();
 
-    expect(controller.yandexLogoRu()).toContain("<svg");
-    expect(controller.yandexLogoRu()).toContain("#FF0000");
+    expect(svg).toContain("<svg");
+    expect(svg).toContain("#FF0000");
   });
 });

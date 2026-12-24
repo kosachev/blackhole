@@ -1,43 +1,60 @@
-import "reflect-metadata";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { NestFactory } from "@nestjs/core";
-import { type NestNodeApplication, NodeAdapter } from "@nestjs/platform-node";
+import { createApp } from "./app";
+import { createContainer } from "./container";
+import { Config, loadEnvFiles } from "./core/config";
+import { configureLogger, getAppLogger, Logger } from "./core/logger";
 
-import { AppLogger } from "./utils/app-logger.service";
-import { GlobalExceptionFilter } from "./utils/global-exception.filter";
+loadEnvFiles([".env.prod", ".env.dev", ".env.example"]);
 
-const local = process.argv.includes("--local");
-const rootModule = local
-  ? (await import("./local-app.module")).LocalAppModule
-  : (await import("./app.module")).AppModule;
+const config = new Config();
+configureLogger({ level: config.get("LOG_LEVEL") ?? "debug", dirname: "logs" });
+const logger = new Logger("App");
 
-console.log(`[Init] Version: ${typeof VERSION === "undefined" ? "development" : VERSION}`);
-console.log(`[Init] Mode: ${local ? "local HTTP (database UI only)" : process.env["NODE_ENV"]}`);
+logger.log(`Version: ${typeof VERSION === "undefined" ? "development" : VERSION}`);
+logger.log(`Mode: ${config.get("NODE_ENV")}`);
 
-const app = await NestFactory.create<NestNodeApplication>(rootModule, new NodeAdapter(), {
-  httpsOptions:
-    !local && process.env["NODE_ENV"] === "production"
-      ? {
-          key: readFileSync(resolve(process.cwd(), process.env["SSL_KEY_PATH"])),
-          cert: readFileSync(resolve(process.cwd(), process.env["SSL_CERT_PATH"])),
-        }
-      : undefined,
-  logger: new AppLogger({
-    level: process.env["LOG_LEVEL"] ?? "debug",
-    dirname: "logs",
-  }),
+const container = createContainer(config);
+await container.init();
+const app = createApp(container, { cors: true });
+
+const port = Number(config.get("PORT") ?? 6969);
+const tls =
+  config.get("NODE_ENV") === "production"
+    ? {
+        key: readFileSync(resolve(process.cwd(), config.getOrThrow("SSL_KEY_PATH"))),
+        cert: readFileSync(resolve(process.cwd(), config.getOrThrow("SSL_CERT_PATH"))),
+      }
+    : undefined;
+
+const server = Bun.serve({
+  port,
+  tls,
+  fetch: (req, srv) => container.realtime.upgrade(req, srv, () => app.fetch(req, srv)),
+  websocket: container.realtime.websocket,
 });
 
-app.useGlobalFilters(new GlobalExceptionFilter());
-app.enableShutdownHooks();
-app.enableCors();
+await container.bootstrap();
+logger.log(`Listening on ${server.url}`);
 
-const port = process.env["PORT"] ?? 6969;
-if (local) {
-  await app.listen(port, "127.0.0.1");
-  console.log(`[Init] Database UI: ${await app.getUrl()}/public/db-ui.html`);
-} else {
-  await app.listen(port);
+process.on("unhandledRejection", (reason) => {
+  logger.error("Unhandled rejection", reason instanceof Error ? (reason.stack ?? reason.message) : reason);
+});
+
+process.on("uncaughtException", (error) => {
+  logger.error("Uncaught exception", error.stack ?? error.message);
+});
+
+let closing = false;
+async function shutdown(): Promise<void> {
+  if (closing) return;
+  closing = true;
+  server.stop(true);
+  await container.close();
+  await getAppLogger().close();
+  process.exit(0);
 }
+
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);

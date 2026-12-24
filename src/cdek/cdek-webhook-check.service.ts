@@ -1,28 +1,29 @@
-import { Injectable, Logger, type OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { Cron } from "@nestjs/schedule";
-
+import { Config } from "../core/config";
+import { Logger } from "../core/logger";
+import type { Scheduler } from "../core/scheduler";
 import { TelegramService } from "../telegram/telegram.service";
 import { CdekService } from "./cdek.service";
 
-@Injectable()
-export class CdekWebhookCheckService implements OnModuleInit {
+export class CdekWebhookCheckService {
   private readonly logger = new Logger(CdekWebhookCheckService.name);
 
   private missingWebhooks?: string;
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Config,
     private readonly cdek: CdekService,
     private readonly telegram: TelegramService,
+    private readonly scheduler?: Scheduler,
   ) {}
 
   onModuleInit() {
     void this.checkCdekWebhooks();
   }
 
-  // executes every hour
-  @Cron("0 */10 * * * *")
+  onApplicationBootstrap(): void {
+    this.scheduler?.add("cdek_webhook_check", "*/10 * * * *", () => this.checkCdekWebhooks());
+  }
+
   async checkCdekWebhooks() {
     try {
       const needed = [

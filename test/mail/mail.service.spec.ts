@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { ConfigService } from "@nestjs/config";
 import { ImapFlow } from "imapflow";
 import libmime from "libmime";
 import libqp from "libqp";
 
+import { Config } from "../../src/core/config";
 import { MailService } from "../../src/mail/mail.service";
 import { templateCases } from "./template-cases";
 
@@ -26,7 +26,7 @@ describe("sent mail copies", () => {
       this.usable = false;
     });
     service = new MailService(
-      new ConfigService({
+      new Config({
         OWNER_SELLER_NAME: "Магазин GERDA",
         MAIL_FROM: "shop@example.test",
         MAIL_IMAP_HOST: "imap.example.test",

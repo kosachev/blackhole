@@ -2,8 +2,7 @@ import { afterAll, beforeAll, describe, expect, setSystemTime, test } from "bun:
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import { ConfigService } from "@nestjs/config";
-
+import type { Config } from "../src/core/config";
 import { ArchiveLogsJob } from "../src/cron/jobs/archive-logs.cron";
 
 describe("ArchiveLogsJob", () => {
@@ -11,7 +10,7 @@ describe("ArchiveLogsJob", () => {
   const testArchiveDir = path.join(import.meta.dir, "test-archives");
 
   let job: ArchiveLogsJob;
-  let configService: ConfigService;
+  let configService: Config;
 
   beforeAll(async () => {
     await fs.mkdir(testLogsDir, { recursive: true });

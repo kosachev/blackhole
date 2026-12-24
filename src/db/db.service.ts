@@ -2,10 +2,9 @@ import { Database } from "bun:sqlite";
 import { mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
-import { Injectable, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import { Glob } from "bun";
 
+import { Config } from "../core/config";
 import { KpiTable } from "./kpi.table";
 import { KvTable } from "./kv.table";
 import migration from "./migration.sql" with { type: "text" };
@@ -23,8 +22,7 @@ export function applyMigrations(database: Database, source: string): void {
     .immediate();
 }
 
-@Injectable()
-export class DbService implements OnModuleInit, OnModuleDestroy {
+export class DbService {
   private database!: Database;
   private databasePath!: string;
   sales!: SalesTable;
@@ -32,7 +30,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
   kpi!: KpiTable;
   kv!: KvTable;
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly config: Config) {}
 
   async onModuleInit(): Promise<void> {
     this.databasePath = resolve(process.cwd(), this.config.get<string>("DB_PATH") ?? "./data/gerda.db");

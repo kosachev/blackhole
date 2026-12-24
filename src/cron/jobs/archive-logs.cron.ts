@@ -1,13 +1,13 @@
 import { readdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
-import { Cron } from "@nestjs/schedule";
-
 import { CronService } from "../cron.service";
 
 export class ArchiveLogsJob extends CronService {
-  // every month on 1 day at 9:00
-  @Cron("0 0 9 1 * *")
+  onApplicationBootstrap(): void {
+    this.scheduler?.add("archive_logs", "0 9 1 * *", () => this.archiveJob());
+  }
+
   async archiveJob(): Promise<void> {
     const date = new Date();
 

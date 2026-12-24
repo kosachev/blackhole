@@ -1,13 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import type { Server } from "node:http";
 
-import { ConfigService } from "@nestjs/config";
-import type { NestNodeApplication } from "@nestjs/platform-node";
 import { WebSocket as NodeWebSocket } from "ws";
 
 import { DbUiAuthService } from "../../src/web/db-ui/auth/db-ui-auth.service";
 import { RealtimeService } from "../../src/web/realtime/realtime.service";
-import { createTestApp } from "../helpers/create-test-app";
+import { createTestApp, type TestApp } from "../helpers/create-test-app";
 
 type Message = Record<string, any>;
 
@@ -94,23 +91,19 @@ async function authenticate(client: TestClient, token: string): Promise<void> {
 }
 
 describe("DB UI realtime", () => {
-  let app: NestNodeApplication;
+  let app: TestApp;
   let base: string;
   let auth: DbUiAuthService;
   let realtime: RealtimeService;
 
   beforeAll(async () => {
-    const result = await createTestApp({ enableCors: true });
-    app = result.app;
-    const config = result.moduleRef.get(ConfigService);
-    config.set("DB_UI_PASSWORD_HASH", await Bun.password.hash("test-only-password"));
-    config.set("DB_UI_TOKEN_SECRET", "test-only-signing-secret-with-32-bytes");
-    const server = (await app.listen(0, "127.0.0.1")) as Server;
-    const address = server.address();
-    const port = typeof address === "object" && address ? address.port : 0;
-    base = `ws://127.0.0.1:${port}`;
-    auth = result.moduleRef.get(DbUiAuthService);
-    realtime = result.moduleRef.get(RealtimeService);
+    app = await createTestApp({ enableCors: true });
+    app.config.set("DB_UI_PASSWORD_HASH", await Bun.password.hash("test-only-password"));
+    app.config.set("DB_UI_TOKEN_SECRET", "test-only-signing-secret-with-32-bytes");
+    const server = await app.listen(0, "127.0.0.1");
+    base = `ws://127.0.0.1:${server.port}`;
+    auth = app.container.dbUiAuth;
+    realtime = app.container.realtime;
   });
 
   afterAll(async () => {

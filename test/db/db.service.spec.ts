@@ -4,8 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { ConfigService } from "@nestjs/config";
-
+import type { Config } from "../../src/core/config";
 import { applyMigrations, DbService } from "../../src/db/db.service";
 import migration from "../../src/db/migration.sql" with { type: "text" };
 
@@ -57,7 +56,7 @@ describe("DbService", () => {
     const path = join(directory, "gerda.db");
     const config = {
       get: (key: string) => (key === "DB_PATH" ? path : undefined),
-    } as ConfigService;
+    } as Config;
     const service = new DbService(config);
 
     await service.onModuleInit();

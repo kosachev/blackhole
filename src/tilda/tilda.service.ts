@@ -1,7 +1,7 @@
-import { BadRequestException, Injectable, Logger } from "@nestjs/common";
-
 import { CallRequestService } from "../amo/call-request.service";
 import { LeadCreateService, type Order } from "../amo/lead-create.service";
+import { BadRequestException } from "../core/http";
+import { Logger } from "../core/logger";
 import { timestampToDateString } from "../utils/timestamp.function";
 
 const DELIVERY_TYPE_MAP = {
@@ -67,7 +67,6 @@ export type TildaOrderData = {
 export type TildaWebhookData = Omit<TildaOrderData, "payment" | "delivery" | "formname"> &
   Partial<Pick<TildaOrderData, "payment" | "delivery" | "formname">>;
 
-@Injectable()
 export class TildaService {
   private readonly logger = new Logger(TildaService.name);
   constructor(

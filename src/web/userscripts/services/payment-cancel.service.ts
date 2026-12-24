@@ -1,6 +1,6 @@
-import { BadRequestException, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
-
 import { AmoService } from "../../../amo/amo.service";
+import { BadRequestException, InternalServerErrorException } from "../../../core/http";
+import { Logger } from "../../../core/logger";
 import { TBankService } from "../../../tbank/tbank.service";
 
 export type RequestPaymentCancel = {
@@ -9,7 +9,6 @@ export type RequestPaymentCancel = {
   paymentStatus: string;
 };
 
-@Injectable()
 export class PaymentCancelService {
   protected readonly logger: Logger = new Logger(PaymentCancelService.name);
 

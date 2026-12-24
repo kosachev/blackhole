@@ -1,9 +1,9 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import { ImapFlow } from "imapflow";
 import nodemailer, { type Transporter } from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
 
+import { Config } from "../core/config";
+import { Logger } from "../core/logger";
 import { renderInvoiceCdekV2 } from "./templates/invoice-cdek-v2";
 import { renderInvoicePostV2 } from "./templates/invoice-post-v2";
 import { renderOrderCdekSendV2 } from "./templates/order-cdek-send-v2";
@@ -43,14 +43,13 @@ type OrderSendParams = {
   is_gerdacollection?: boolean;
 };
 
-@Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
   private mailer: Transporter;
   private imapClient?: ImapFlow;
   private imapConnecting?: Promise<ImapFlow>;
 
-  constructor(private config: ConfigService) {
+  constructor(private config: Config) {
     this.mailer = nodemailer.createTransport({
       host: this.config.get<string>("MAIL_HOST"),
       port: this.config.get<number>("MAIL_PORT"),

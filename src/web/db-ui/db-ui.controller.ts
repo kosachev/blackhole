@@ -1,98 +1,70 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  ForbiddenException,
-  Get,
-  Header,
-  HttpCode,
-  Optional,
-  Post,
-  Put,
-  Query,
-  Req,
-  ServiceUnavailableException,
-  UseFilters,
-  UseGuards,
-} from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
+import { Hono, type MiddlewareHandler } from "hono";
 
-import { CdekStuckCheckService } from "../../cdek/cdek-stuck-check.service";
 import { DEFAULT_AMO_STATUSES } from "../../cdek/cdek-stuck-check.types";
-import { GlobalExceptionFilter } from "../../utils/global-exception.filter";
-import { DeliveryPriceService } from "../shared/delivery-price.service";
-import { DbUiAuthGuard, type DbUiRequest, dbUiScope } from "./auth/db-ui-auth.guard";
-import { DbUiAuthService } from "./auth/db-ui-auth.service";
-import { DbUiService } from "./db-ui.service";
+import type { AppContainer } from "../../container";
+import { BadRequestException, ForbiddenException } from "../../core/http";
+import type { DbUiScope } from "./auth/db-ui-auth.service";
 
-@Controller("web/db_ui")
-@UseFilters(GlobalExceptionFilter)
-@UseGuards(DbUiAuthGuard)
-export class DbUiController {
-  constructor(
-    private readonly dbUi: DbUiService,
-    private readonly config: ConfigService,
-    private readonly deliveryPrice: DeliveryPriceService,
-    private readonly auth: DbUiAuthService,
-    @Optional() private readonly cdekStuck?: CdekStuckCheckService,
-  ) {}
+type DbUiEnv = {
+  Variables: {
+    dbUiScope: DbUiScope;
+  };
+};
 
-  @Get("kpi")
-  @Header("Cache-Control", "no-store")
-  getKpi(@Req() request: DbUiRequest) {
-    const scope = dbUiScope(request);
-    return this.dbUi.getKpi(scope.users ?? undefined);
-  }
+export function createDbUiController(c: AppContainer): Hono<DbUiEnv> {
+  const app = new Hono<DbUiEnv>();
 
-  @Get("cdek-delta")
-  @Header("Cache-Control", "no-store")
-  getCdekDelta(@Req() request: DbUiRequest, @Query("from") from?: string, @Query("to") to?: string) {
-    if (!dbUiScope(request).admin) throw new ForbiddenException();
-    const maxAddition = Number(this.config.get("CDEK_MAX_PRICE_ADDITION"));
-    return {
-      ...this.dbUi.getCdekDelta(from, to),
-      maxAddition: Number.isFinite(maxAddition) ? maxAddition : null,
-      finalAddition: this.deliveryPrice.getCdekPriceAddition(),
-    };
-  }
+  const requireAuth: MiddlewareHandler<DbUiEnv> = async (ctx, next) => {
+    const scope = c.dbUiAuth.verify(ctx.req.header("authorization"));
+    ctx.set("dbUiScope", scope);
+    ctx.header("Cache-Control", "no-store");
+    await next();
+  };
 
-  @Post("guest")
-  @HttpCode(200)
-  @Header("Cache-Control", "no-store")
-  createGuest(
-    @Req() request: DbUiRequest,
-    @Body() body: { manager?: unknown; users?: unknown; settings?: unknown } | null,
-  ) {
-    if (!dbUiScope(request).admin) throw new ForbiddenException();
-    return { token: this.auth.issueGuest(body?.manager, body?.users, body?.settings) };
-  }
+  app.get("/kpi", requireAuth, (ctx) => {
+    const scope = ctx.get("dbUiScope");
+    return ctx.json(c.dbUi.getKpi(scope.users ?? undefined), 200);
+  });
 
-  @Get("cdek-hangs")
-  @Header("Cache-Control", "no-store")
-  getCdekHangs(@Req() request: DbUiRequest, @Query("amoStatuses") amoStatusesRaw?: string) {
-    if (!dbUiScope(request).admin) throw new ForbiddenException();
-    if (!this.cdekStuck) {
-      throw new ServiceUnavailableException("CDEK stuck check is unavailable in local mode");
-    }
-    const amoStatuses = parseAmoStatusesQuery(amoStatusesRaw);
-    return this.cdekStuck.checkNow(amoStatuses);
-  }
+  app.get("/cdek-delta", requireAuth, (ctx) => {
+    if (!ctx.get("dbUiScope").admin) throw new ForbiddenException();
+    const maxAddition = Number(c.config.get("CDEK_MAX_PRICE_ADDITION"));
+    return ctx.json(
+      {
+        ...c.dbUi.getCdekDelta(ctx.req.query("from"), ctx.req.query("to")),
+        maxAddition: Number.isFinite(maxAddition) ? maxAddition : null,
+        finalAddition: c.deliveryPrice.getCdekPriceAddition(),
+      },
+      200,
+    );
+  });
 
-  @Get("cdek-hangs/settings")
-  @Header("Cache-Control", "no-store")
-  getCdekHangsSettings(@Req() request: DbUiRequest) {
-    if (!dbUiScope(request).admin) throw new ForbiddenException();
-    return this.dbUi.getCdekHangsSettings();
-  }
+  app.post("/guest", requireAuth, async (ctx) => {
+    if (!ctx.get("dbUiScope").admin) throw new ForbiddenException();
+    const body = await ctx.req.json<{ manager?: unknown; users?: unknown; settings?: unknown }>().catch(() => null);
+    return ctx.json({ token: c.dbUiAuth.issueGuest(body?.manager, body?.users, body?.settings) }, 200);
+  });
 
-  @Put("cdek-hangs/settings")
-  @Header("Cache-Control", "no-store")
-  saveCdekHangsSettings(@Req() request: DbUiRequest, @Body() body: unknown) {
-    if (!dbUiScope(request).admin) throw new ForbiddenException();
-    const saved = this.dbUi.saveCdekHangsSettings(body);
-    this.cdekStuck?.syncSchedule();
-    return saved;
-  }
+  app.get("/cdek-hangs", requireAuth, async (ctx) => {
+    if (!ctx.get("dbUiScope").admin) throw new ForbiddenException();
+    const amoStatuses = parseAmoStatusesQuery(ctx.req.query("amoStatuses"));
+    return ctx.json(await c.cdekStuck.checkNow(amoStatuses), 200);
+  });
+
+  app.get("/cdek-hangs/settings", requireAuth, (ctx) => {
+    if (!ctx.get("dbUiScope").admin) throw new ForbiddenException();
+    return ctx.json(c.dbUi.getCdekHangsSettings(), 200);
+  });
+
+  app.put("/cdek-hangs/settings", requireAuth, async (ctx) => {
+    if (!ctx.get("dbUiScope").admin) throw new ForbiddenException();
+    const body = await ctx.req.json<unknown>().catch(() => null);
+    const saved = c.dbUi.saveCdekHangsSettings(body);
+    c.cdekStuck.syncSchedule();
+    return ctx.json(saved, 200);
+  });
+
+  return app;
 }
 
 function parseAmoStatusesQuery(raw?: string): number[] {

@@ -2,8 +2,6 @@ import { createWriteStream, mkdirSync, type WriteStream } from "node:fs";
 import { join } from "node:path";
 import { inspect } from "node:util";
 
-import type { LoggerService } from "@nestjs/common";
-
 export type AppLogLevel = "error" | "warn" | "info" | "verbose" | "debug";
 
 export type AppLoggerOptions = {
@@ -12,6 +10,7 @@ export type AppLoggerOptions = {
   dirname?: string;
   colors?: boolean;
   timeZone?: string;
+  silent?: boolean;
   stdout?: (line: string) => void;
   stderr?: (line: string) => void;
 };
@@ -207,16 +206,18 @@ function parseArgs(isError: boolean, message: unknown, optionalParams: unknown[]
   return { message: msgText, context, data, stack };
 }
 
-export class AppLogger implements LoggerService {
+export class AppLogger {
   private readonly consoleLevel: AppLogLevel;
   private readonly fileLevel: AppLogLevel;
   private readonly dirname: string;
   private readonly colors: boolean;
   private readonly timeZone: string;
+  private readonly silent: boolean;
   private readonly stdout: (line: string) => void;
   private readonly stderr: (line: string) => void;
   private currentDate?: string;
   private stream?: WriteStream;
+  private readonly closingStreams = new Set<Promise<void>>();
 
   constructor(options: AppLoggerOptions = {}) {
     this.consoleLevel = parseLevel(options.level ?? process.env["LOG_LEVEL"] ?? "debug");
@@ -224,6 +225,7 @@ export class AppLogger implements LoggerService {
     this.dirname = options.dirname ?? process.env["LOGS_PATH"] ?? "logs";
     this.colors = options.colors ?? true;
     this.timeZone = options.timeZone ?? "Europe/Moscow";
+    this.silent = options.silent ?? false;
     this.stdout = options.stdout ?? ((line) => process.stdout.write(`${line}\n`));
     this.stderr = options.stderr ?? ((line) => process.stderr.write(`${line}\n`));
   }
@@ -253,16 +255,22 @@ export class AppLogger implements LoggerService {
   }
 
   async close(): Promise<void> {
-    if (!this.stream) return;
-    const active = this.stream;
-    this.stream = undefined;
-    this.currentDate = undefined;
-    await new Promise<void>((resolve) => {
-      active.end(() => resolve());
-    });
+    const pending: Promise<void>[] = [...this.closingStreams];
+    if (this.stream) {
+      const active = this.stream;
+      this.stream = undefined;
+      this.currentDate = undefined;
+      pending.push(
+        new Promise<void>((resolve) => {
+          active.end(() => resolve());
+        }),
+      );
+    }
+    await Promise.all(pending);
   }
 
   private write(level: AppLogLevel, isError: boolean, message: unknown, optionalParams: unknown[]): void {
+    if (this.silent) return;
     const now = new Date();
     const timestamp = now.toLocaleString("ru-RU", { timeZone: this.timeZone });
     const entry = parseArgs(isError, message, optionalParams);
@@ -308,7 +316,15 @@ export class AppLogger implements LoggerService {
     const dateKey = formatDateFileName(now);
     if (dateKey !== this.currentDate || !this.stream) {
       mkdirSync(this.dirname, { recursive: true });
-      this.stream?.end();
+      if (this.stream) {
+        const previous = this.stream;
+        const closing = new Promise<void>((resolve) => {
+          previous.end(() => resolve());
+        }).finally(() => {
+          this.closingStreams.delete(closing);
+        });
+        this.closingStreams.add(closing);
+      }
       const filePath = join(this.dirname, `${dateKey}.log`);
       const nextStream = createWriteStream(filePath, { flags: "a" });
       nextStream.on("error", (err) => {
@@ -318,5 +334,59 @@ export class AppLogger implements LoggerService {
       this.currentDate = dateKey;
     }
     this.stream.write(`${safeJsonStringify(payload)}\n`);
+  }
+}
+
+let appLogger: AppLogger | undefined;
+
+export function configureLogger(options: AppLoggerOptions = {}): AppLogger {
+  if (appLogger) void appLogger.close();
+  appLogger = new AppLogger(options);
+  return appLogger;
+}
+
+export function setAppLogger(instance: AppLogger): void {
+  appLogger = instance;
+}
+
+export function getAppLogger(): AppLogger {
+  if (!appLogger) appLogger = new AppLogger();
+  return appLogger;
+}
+
+export class Logger {
+  constructor(private readonly context?: string) {}
+
+  log(message: unknown, ...optionalParams: unknown[]): void {
+    this.write("log", message, optionalParams);
+  }
+
+  error(message: unknown, ...optionalParams: unknown[]): void {
+    this.write("error", message, optionalParams);
+  }
+
+  warn(message: unknown, ...optionalParams: unknown[]): void {
+    this.write("warn", message, optionalParams);
+  }
+
+  debug(message: unknown, ...optionalParams: unknown[]): void {
+    this.write("debug", message, optionalParams);
+  }
+
+  verbose(message: unknown, ...optionalParams: unknown[]): void {
+    this.write("verbose", message, optionalParams);
+  }
+
+  fatal(message: unknown, ...optionalParams: unknown[]): void {
+    this.write("fatal", message, optionalParams);
+  }
+
+  private write(
+    level: "log" | "error" | "warn" | "debug" | "verbose" | "fatal",
+    message: unknown,
+    params: unknown[],
+  ): void {
+    const args = this.context ? [...params, this.context] : params;
+    getAppLogger()[level](message, ...args);
   }
 }

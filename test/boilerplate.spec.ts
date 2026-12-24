@@ -1,35 +1,25 @@
 import { afterAll, beforeAll, describe, test } from "bun:test";
 
-import { type INestApplication } from "@nestjs/common";
-import { NodeAdapter } from "@nestjs/platform-node";
-import { Test } from "@nestjs/testing";
-
-import { AmoService } from "../src/amo/amo.service";
-import { AppModule } from "../src/app.module";
+import { type AppContainer, createContainer } from "../src/container";
+import { Config, loadEnvFiles } from "../src/core/config";
 
 describe("Boilerplate", () => {
-  let app: INestApplication;
-  let service: AmoService;
+  let container: AppContainer;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleRef.createNestApplication(new NodeAdapter());
-    service = moduleRef.get<AmoService>(AmoService);
-
-    await app.init();
+    loadEnvFiles([".env.prod", ".env.dev", ".env.example"]);
+    container = createContainer(new Config());
+    await container.init();
   });
 
   afterAll(async () => {
-    await app.close();
+    await container.close();
   });
 
   test("code here", async () => {
     console.log("Boilerplate starts");
 
-    const data = await service.client.account.getAccount();
+    const data = await container.amo.client.account.getAccount();
 
     console.log(data);
   });

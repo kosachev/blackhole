@@ -1,18 +1,10 @@
-import { All, Controller, Param, UseInterceptors } from "@nestjs/common";
+import { Hono } from "hono";
 
-import { AutoOkResponse } from "../../utils/auto-ok-response.interceptor";
+export function createChatController(): Hono {
+  const app = new Hono();
 
-@Controller("amo/chat")
-export class ChatController {
-  @UseInterceptors(AutoOkResponse)
-  @All("webhook")
-  webhook(): string {
-    return "OK";
-  }
+  app.all("/webhook", (ctx) => ctx.text("OK", 200));
+  app.all("/webhook/:scope_id", (ctx) => ctx.text("OK", 200));
 
-  @UseInterceptors(AutoOkResponse)
-  @All("webhook/:scope_id")
-  webhookParam(@Param("scope_id") scopeId: string): string {
-    return "OK";
-  }
+  return app;
 }

@@ -1,17 +1,17 @@
-import { Body, Controller, Header, HttpCode, Ip, Post, UseFilters } from "@nestjs/common";
+import { Hono } from "hono";
 
-import { GlobalExceptionFilter } from "../../../utils/global-exception.filter";
-import { DbUiAuthService } from "./db-ui-auth.service";
+import type { AppContainer } from "../../../container";
+import { getClientIp } from "../../../core/http-logger";
 
-@Controller("web/db_ui")
-@UseFilters(GlobalExceptionFilter)
-export class DbUiAuthController {
-  constructor(private readonly auth: DbUiAuthService) {}
+export function createDbUiAuthController(c: AppContainer): Hono {
+  const app = new Hono();
 
-  @Post("login")
-  @HttpCode(200)
-  @Header("Cache-Control", "no-store")
-  login(@Body() body: { password?: unknown } | null, @Ip() ip: string) {
-    return this.auth.login(body?.password, ip);
-  }
+  app.post("/login", async (ctx) => {
+    const body = await ctx.req.json<{ password?: unknown }>().catch(() => null);
+    const result = await c.dbUiAuth.login(body?.password, getClientIp(ctx));
+    ctx.header("Cache-Control", "no-store");
+    return ctx.json(result, 200);
+  });
+
+  return app;
 }

@@ -1,12 +1,13 @@
-import { BadRequestException, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { Cron } from "@nestjs/schedule";
 import { postCalculator } from "@shevernitskiy/post-calculator";
 
 import { AMO } from "../../amo/amo.constants";
 import { AmoService } from "../../amo/amo.service";
 import { getCdekDeltaFromKv } from "../../cdek/cdek-delta.types";
 import { CdekService } from "../../cdek/cdek.service";
+import { Config } from "../../core/config";
+import { BadRequestException } from "../../core/http";
+import { Logger } from "../../core/logger";
+import type { Scheduler } from "../../core/scheduler";
 import { DbService } from "../../db/db.service";
 import { GoogleSheetsService } from "../../google-sheets/google-sheets.service";
 
@@ -37,18 +38,18 @@ enum CdekTariff {
   ECONOMY_OFFICE_TO_OFFICE = 234,
 }
 
-@Injectable()
-export class DeliveryPriceService implements OnModuleInit {
+export class DeliveryPriceService {
   protected readonly logger: Logger = new Logger(DeliveryPriceService.name);
 
   private cdekDymanicPriceAddition?: number;
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Config,
     private readonly amo: AmoService,
     private readonly cdek: CdekService,
     private readonly db: DbService,
     private readonly googleSheets: GoogleSheetsService,
+    private readonly scheduler?: Scheduler,
   ) {}
 
   async handler(data: RequestDeliveryPrice) {
@@ -68,6 +69,10 @@ export class DeliveryPriceService implements OnModuleInit {
     void this.fetchCdekPriceAddition();
   }
 
+  onApplicationBootstrap(): void {
+    this.scheduler?.add("delivery_price_addition", "25 7 * * *", () => this.fetchCdekPriceAddition());
+  }
+
   getCdekPriceAddition(): number {
     const dynamic = this.cdekDymanicPriceAddition;
     const max = Number(this.config.get("CDEK_MAX_PRICE_ADDITION"));
@@ -77,8 +82,6 @@ export class DeliveryPriceService implements OnModuleInit {
     return Math.min(base, safeMax ?? Infinity);
   }
 
-  // every day at 7:25 AM
-  @Cron("0 25 7 * * *")
   async fetchCdekPriceAddition(): Promise<void> {
     try {
       let cdekPrice = getCdekDeltaFromKv(this.db.kv);

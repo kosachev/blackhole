@@ -1,15 +1,14 @@
-import { Injectable, Logger, type OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import { JWT } from "google-auth-library";
 import { GoogleSpreadsheet } from "google-spreadsheet";
 
+import { Config } from "../core/config";
+import { Logger } from "../core/logger";
 import { CdekPriceSheet } from "./cdek-price.sheet";
 import { KpiSheet } from "./kpi.sheet";
 import { SalesSheet } from "./sales.sheet";
 import { SpendingsSheet } from "./spendings.sheet";
 
-@Injectable()
-export class GoogleSheetsService implements OnModuleInit {
+export class GoogleSheetsService {
   readonly logger = new Logger(GoogleSheetsService.name);
 
   readonly sales: SalesSheet;
@@ -24,7 +23,7 @@ export class GoogleSheetsService implements OnModuleInit {
   private kpiSheet?: KpiSheet;
   private cdekPriceSheet?: CdekPriceSheet;
 
-  constructor(private readonly config: ConfigService) {
+  constructor(private readonly config: Config) {
     this.doc = new GoogleSpreadsheet(
       this.config.get<string>("GOOGLE_SPREADSHEET_ID"),
       new JWT({

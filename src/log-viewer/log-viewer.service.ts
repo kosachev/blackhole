@@ -1,32 +1,41 @@
-import { createReadStream, type PathLike, readFileSync, Stats, unwatchFile, watchFile } from "node:fs";
+import { createReadStream, type PathLike, readFileSync, type Stats, unwatchFile, watchFile } from "node:fs";
 import { resolve } from "node:path";
 
-import { Injectable, type MessageEvent } from "@nestjs/common";
-import type { NodeRequest } from "@nestjs/platform-node";
-import { Observable } from "rxjs";
+import type { SSEStreamingApi } from "hono/streaming";
 
-@Injectable()
 export class LogViewerService {
-  tail(req: NodeRequest, file?: string, preload: boolean = true): Observable<MessageEvent> {
+  async tail(stream: SSEStreamingApi, file?: string, preload = true): Promise<void> {
     if (!file) {
       const d = new Date();
       file = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.log`;
     }
-    file = `./logs/${file}`;
+    const fullPath = resolve(process.cwd(), `./logs/${file}`);
 
-    return new Observable<MessageEvent>((subscriber) => {
-      if (preload) {
-        const content = readFileSync(resolve(process.cwd(), file), { encoding: "utf8" });
-        content.split("\n").forEach((line) => line.trim() !== "" && subscriber.next({ data: line }));
+    if (preload) {
+      const content = readFileSync(fullPath, { encoding: "utf8" });
+      for (const line of content.split("\n")) {
+        if (line.trim() !== "") {
+          await stream.writeSSE({ data: line });
+        }
       }
-      const listener = async (curr: Stats, prev: Stats) => {
-        (await this.readNBytes(file, prev.size, curr.size))
-          .trim()
-          .split("\n")
-          .forEach((line) => line.trim() !== "" && subscriber.next({ data: line }));
-      };
-      watchFile(resolve(process.cwd(), file), listener);
-      req.on("close", () => unwatchFile(file, listener));
+    }
+
+    const listener = async (curr: Stats, prev: Stats) => {
+      if (curr.size <= prev.size) return;
+      const chunk = await this.readNBytes(fullPath, prev.size, curr.size);
+      for (const line of chunk.trim().split("\n")) {
+        if (line.trim() !== "") {
+          await stream.writeSSE({ data: line });
+        }
+      }
+    };
+
+    watchFile(fullPath, listener);
+    await new Promise<void>((resolveAbort) => {
+      stream.onAbort(() => {
+        unwatchFile(fullPath, listener);
+        resolveAbort();
+      });
     });
   }
 
@@ -36,9 +45,9 @@ export class LogViewerService {
     end: number,
     encoding: BufferEncoding = "utf8",
   ): Promise<string> {
-    const chunks = [];
+    const chunks: Buffer[] = [];
     for await (const chunk of createReadStream(path, { start, end })) {
-      chunks.push(chunk);
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
     }
     return Buffer.concat(chunks).toString(encoding);
   }

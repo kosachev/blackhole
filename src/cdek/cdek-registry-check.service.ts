@@ -1,10 +1,10 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { Cron } from "@nestjs/schedule";
 import type { ApiResponse } from "cdek";
 
 import { AMO } from "../amo/amo.constants";
 import { AmoService } from "../amo/amo.service";
 import type { RequestAddNote, RequestUpdateLead } from "../amo/amo.types";
+import { Logger } from "../core/logger";
+import type { Scheduler } from "../core/scheduler";
 import { DbService } from "../db/db.service";
 import { GoogleSheetsService } from "../google-sheets/google-sheets.service";
 import { SalesSheet } from "../google-sheets/sales.sheet";
@@ -38,7 +38,6 @@ export type CdekRegistryCheckResult =
   | { startDate: string; daysAmount: number; registries: number }
   | ({ startDate: string; daysAmount: number; registries: number } & ProccessOrdersResult);
 
-@Injectable()
 export class CdekRegistryCheckService {
   private readonly BATCH_SIZE = 5;
   private readonly LOOKBACK_DAYS = 14;
@@ -52,10 +51,13 @@ export class CdekRegistryCheckService {
     private readonly amo: AmoService,
     private readonly db: DbService,
     private readonly googleSheets: GoogleSheetsService,
+    private readonly scheduler?: Scheduler,
   ) {}
 
-  // executes in 23:55 everyday
-  @Cron("0 55 23 * * *")
+  onApplicationBootstrap(): void {
+    this.scheduler?.add("cdek_registry_check", "55 23 * * *", () => this.handler());
+  }
+
   async handler(date?: string): Promise<CdekRegistryCheckResult> {
     let daysAmount = this.AMOUNT_DAYS;
     let startDate = new Date();

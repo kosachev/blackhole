@@ -1,7 +1,8 @@
-import { BadRequestException, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import type { CustomFieldsValue, Tag } from "@shevernitskiy/amo";
 
+import { Config } from "../core/config";
+import { BadRequestException, InternalServerErrorException } from "../core/http";
+import { Logger } from "../core/logger";
 import { TelegramService } from "../telegram/telegram.service";
 import { AMO } from "./amo.constants";
 import { AmoService } from "./amo.service";
@@ -123,12 +124,11 @@ const FIELD_MAP = {
   weight: AMO.CATALOG.CUSTOM_FIELD.WEIGHT,
 } as const;
 
-@Injectable()
 export class LeadCreateService {
   protected readonly logger: Logger = new Logger(LeadCreateService.name);
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Config,
     private readonly telegram: TelegramService,
     private readonly amo: AmoService,
   ) {}

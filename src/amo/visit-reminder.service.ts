@@ -1,19 +1,23 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { Cron } from "@nestjs/schedule";
 import type { Task } from "@shevernitskiy/amo";
 
+import { Logger } from "../core/logger";
+import type { Scheduler } from "../core/scheduler";
 import { timestamp } from "../utils/timestamp.function";
 import { AMO } from "./amo.constants";
 import { AmoService } from "./amo.service";
 
-@Injectable()
 export class VisitReminderService {
   protected readonly logger: Logger = new Logger(VisitReminderService.name);
 
-  constructor(private readonly amo: AmoService) {}
+  constructor(
+    private readonly amo: AmoService,
+    private readonly scheduler?: Scheduler,
+  ) {}
 
-  // executes in 9:00 everyday
-  @Cron("0 0 9 * * *")
+  onApplicationBootstrap(): void {
+    this.scheduler?.add("visit_reminder", "0 9 * * *", () => this.handler());
+  }
+
   async handler() {
     const leads = await this.amo.client.lead.getLeads({
       filter: (f) => f.statuses([[AMO.PIPELINE.MAIN, AMO.STATUS.VISIT]]),
