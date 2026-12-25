@@ -2,6 +2,7 @@ import { background } from "./background";
 import { Logger } from "./logger";
 
 const logger = new Logger("Scheduler");
+const DEFAULT_TIMEZONE = "Europe/Moscow";
 
 type CronHandle = {
   stop(): void;
@@ -12,7 +13,10 @@ export class Scheduler {
 
   add(name: string, expression: string, task: () => unknown | Promise<unknown>, options?: { tz?: string }): void {
     this.remove(name);
-    const job = Bun.cron(expression, () => background(task, (error) => logger.error(`${name}:`, error)), options);
+    const job = Bun.cron(expression, () => background(task, (error) => logger.error(`${name}:`, error)), {
+      ...options,
+      tz: options?.tz ?? DEFAULT_TIMEZONE,
+    });
     this.jobs.set(name, job);
   }
 

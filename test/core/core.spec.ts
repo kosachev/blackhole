@@ -133,5 +133,23 @@ describe("Core primitives", () => {
       expect(scheduler.has("job-1")).toBe(false);
       expect(scheduler.has("job-2")).toBe(false);
     });
+
+    test("defaults timezone to Europe/Moscow and preserves explicit tz", () => {
+      const cronSpy = spyOn(Bun, "cron").mockImplementation((() => ({ stop() {} })) as unknown as typeof Bun.cron);
+      const scheduler = new Scheduler();
+      try {
+        scheduler.add("default-tz", "0 5 * * *", () => {});
+        scheduler.add("empty-opts", "0 6 * * *", () => {}, {});
+        scheduler.add("custom-tz", "0 7 * * *", () => {}, { tz: "UTC" });
+
+        const calls = cronSpy.mock.calls as unknown[][];
+        expect(calls[0]?.[2]).toEqual({ tz: "Europe/Moscow" });
+        expect(calls[1]?.[2]).toEqual({ tz: "Europe/Moscow" });
+        expect(calls[2]?.[2]).toEqual({ tz: "UTC" });
+      } finally {
+        scheduler.stopAll();
+        cronSpy.mockRestore();
+      }
+    });
   });
 });
