@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { createProductCache, parseTildaProduct } from "../../apps/userscripts/amo/product-preview";
+import { CODE128_PATTERNS, encodeCode128B, renderCode128Svg } from "../../apps/userscripts/amo/lib/code128";
+import { createProductCache, parseTildaProduct } from "../../apps/userscripts/amo/product";
 
 function createMemoryStorage() {
   const store = new Map<string, string>();
@@ -96,4 +97,42 @@ test("createProductCache recovers from corrupted storage", () => {
   expect(cache.get("0020038S")).toEqual({ hit: false });
   cache.set("0020038S", null);
   expect(cache.get("0020038S")).toEqual({ hit: true, data: null });
+});
+
+test("CODE128_PATTERNS satisfies ISO/IEC 15417 structural and parity invariants", () => {
+  expect(CODE128_PATTERNS).toHaveLength(107);
+  expect(new Set(CODE128_PATTERNS).size).toBe(107);
+
+  for (let i = 0; i <= 105; i++) {
+    const pattern = CODE128_PATTERNS[i]!;
+    expect(pattern).toHaveLength(11);
+    expect(pattern.startsWith("1")).toBe(true);
+    expect(pattern.endsWith("0")).toBe(true);
+    const ones = [...pattern].filter((bit) => bit === "1").length;
+    expect(ones % 2).toBe(0);
+  }
+
+  expect(CODE128_PATTERNS[106]).toBe("1100011101011");
+});
+
+test("encodeCode128B encodes SKU with Start B, mod-103 checksum, and Stop", () => {
+  const bits = encodeCode128B("0020038S");
+  expect(bits).toHaveLength((8 + 2) * 11 + 13);
+  expect(bits.startsWith(CODE128_PATTERNS[104]!)).toBe(true);
+  // Checksum for "0020038S": (104 + 16*1 + 16*2 + 18*3 + 16*4 + 16*5 + 19*6 + 24*7 + 51*8) % 103 = 1040 % 103 = 10
+  expect(bits.endsWith(CODE128_PATTERNS[10]! + CODE128_PATTERNS[106]!)).toBe(true);
+});
+
+test("renderCode128Svg renders crisp SVG and validates unsupported input", () => {
+  const svg = renderCode128Svg("0020038S", 3);
+  expect(svg).toContain('width="441"');
+  expect(svg).toContain('shape-rendering="crispEdges"');
+  expect(svg).toContain(">0020038S</text>");
+
+  const escaped = renderCode128Svg("A&<B>", 2);
+  expect(escaped).toContain(">A&amp;&lt;B&gt;</text>");
+
+  expect(() => encodeCode128B("")).toThrow();
+  expect(() => encodeCode128B("АБВ")).toThrow();
+  expect(() => encodeCode128B("0".repeat(81))).toThrow();
 });

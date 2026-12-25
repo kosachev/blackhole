@@ -1,4 +1,5 @@
 import { AMO } from "../../../src/amo/amo.constants";
+import { renderCode128Svg } from "./lib/code128";
 import { Plugin } from "./plugin";
 
 const TILDA_SEARCH_URL = "https://search.tildacdn.com/search/";
@@ -9,6 +10,9 @@ const FOUND_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const NOT_FOUND_TTL_MS = 60 * 60 * 1000;
 
 const LINK_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
+const BARCODE_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 4h2v16H2zm4 0h1v16H6zm3 0h3v16H9zm5 0h1v16h-1zm3 0h2v16h-2zm4 0h1v16h-1z"/></svg>`;
+const COPY_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="8" width="12" height="15" rx="2"/><path d="M15 8V5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5"/></svg>`;
+const CHECK_ICON_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>`;
 
 export type TildaSearchPage = {
   pageurl?: string;
@@ -51,6 +55,12 @@ type CacheOptions = {
   foundTtlMs?: number;
   notFoundTtlMs?: number;
   now?: () => number;
+};
+
+type BarcodeModalState = {
+  host: HTMLDivElement;
+  trigger: HTMLButtonElement;
+  controller: AbortController;
 };
 
 function isHttpUrl(url?: string): url is string {
@@ -176,7 +186,34 @@ async function fetchTildaProduct(sku: string): Promise<ProductPreviewData | null
   return parseTildaProduct(sku, json);
 }
 
-export class ProductPreview extends Plugin {
+async function copyText(text: string): Promise<void> {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  try {
+    if (!document.execCommand("copy")) throw new Error("copy_failed");
+  } finally {
+    textarea.remove();
+  }
+}
+
+function readProductName(nameEl: HTMLElement): string {
+  const parts: string[] = [];
+  for (const node of nameEl.childNodes) {
+    if (node instanceof Element && node.classList.contains("gerda-copy-name")) continue;
+    parts.push(node.textContent ?? "");
+  }
+  return parts.join("").trim();
+}
+
+export class Product extends Plugin {
   private readonly GOODS_LIST_SELECTOR = `div[id="${AMO.CATALOG.GOODS}"].linked-form-holder.js-cf-group-wrapper.catalog_elements-in_card`;
   private readonly cache = createProductCache(localStorage);
   private readonly inFlight = new Map<string, Promise<ProductPreviewData | null>>();
@@ -185,6 +222,7 @@ export class ProductPreview extends Plugin {
   private goodsObserver: MutationObserver | null = null;
   private hoveredLink: HTMLAnchorElement | null = null;
   private popover: HTMLDivElement | null = null;
+  private barcodeModal: BarcodeModalState | null = null;
   private destroyed = false;
 
   constructor(lead_id: number) {
@@ -206,7 +244,8 @@ export class ProductPreview extends Plugin {
     this.inFlight.clear();
     this.popover?.remove();
     this.popover = null;
-    $(`${this.GOODS_LIST_SELECTOR} .gerda-shop-link`).remove();
+    this.closeBarcodeModal();
+    $(`${this.GOODS_LIST_SELECTOR} .gerda-sku-actions, ${this.GOODS_LIST_SELECTOR} .gerda-copy-name`).remove();
   }
 
   style() {
@@ -215,21 +254,32 @@ export class ProductPreview extends Plugin {
         flex-direction: column;
         align-items: flex-start;
       }
-      .gerda-shop-link {
+      .gerda-sku-actions {
         display: flex;
         align-items: center;
-        justify-content: center;
-        width: fit-content;
+        gap: 4px;
         margin-top: 3px;
+      }
+      .gerda-shop-link,
+      .gerda-barcode-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         padding: 2px;
+        border: 0;
         border-radius: 4px;
+        background: transparent;
         color: #868e96;
         cursor: pointer;
         text-decoration: none;
         transition: color 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
       }
-      .gerda-shop-link:hover {
-        background-color: rgba(0, 0, 0, 0.05);
+      .gerda-shop-link:hover,
+      .gerda-barcode-btn:hover {
+        background-color: rgba(0, 0, 0, 0.06);
+      }
+      .gerda-barcode-btn:hover {
+        color: #212529;
       }
       .gerda-shop-link--loading {
         color: #868e96;
@@ -242,6 +292,29 @@ export class ProductPreview extends Plugin {
       .gerda-shop-link--not-found,
       .gerda-shop-link--error {
         color: #e03131;
+      }
+      .gerda-copy-name {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        margin-left: 4px;
+        padding: 2px;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: #868e96;
+        cursor: pointer;
+        vertical-align: middle;
+        transition: color 0.15s ease, background-color 0.15s ease;
+      }
+      .gerda-copy-name:hover {
+        background-color: rgba(0, 0, 0, 0.06);
+        color: #212529;
+      }
+      .gerda-copy-name--copied {
+        color: #2f9e44;
       }
       #gerda-product-preview {
         position: fixed;
@@ -314,10 +387,15 @@ export class ProductPreview extends Plugin {
   }
 
   private decorateRows(root: HTMLElement) {
+    this.decorateSkuCells(root);
+    this.decorateNameCells(root);
+  }
+
+  private decorateSkuCells(root: HTMLElement) {
     const cells = root.querySelectorAll<HTMLElement>(".catalog-fields__container-item--sku");
     for (const cell of cells) {
       const sku = cell.querySelector("p.catalog-fields__text--sku")?.textContent?.trim() ?? "";
-      const existing = cell.querySelector<HTMLAnchorElement>("a.gerda-shop-link");
+      const existing = cell.querySelector<HTMLDivElement>(".gerda-sku-actions");
 
       if (!sku) {
         existing?.remove();
@@ -326,8 +404,20 @@ export class ProductPreview extends Plugin {
       if (existing && existing.dataset.sku === sku) continue;
       existing?.remove();
 
-      const link = this.createLink(sku);
-      cell.appendChild(link);
+      const actions = document.createElement("div");
+      actions.className = "gerda-sku-actions";
+      actions.dataset.sku = sku;
+      actions.append(this.createLink(sku), this.createBarcodeButton(sku));
+      cell.appendChild(actions);
+    }
+  }
+
+  private decorateNameCells(root: HTMLElement) {
+    const names = root.querySelectorAll<HTMLElement>("p.catalog-fields__text--name");
+    for (const nameEl of names) {
+      if (nameEl.querySelector(".gerda-copy-name")) continue;
+      if (!readProductName(nameEl)) continue;
+      nameEl.appendChild(this.createCopyNameButton(nameEl));
     }
   }
 
@@ -363,6 +453,175 @@ export class ProductPreview extends Plugin {
     });
 
     return link;
+  }
+
+  private createBarcodeButton(sku: string): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "gerda-barcode-btn";
+    button.title = "Показать штрихкод артикула";
+    button.setAttribute("aria-label", "Показать штрихкод артикула");
+    button.innerHTML = BARCODE_ICON_SVG;
+
+    for (const eventName of ["pointerdown", "mousedown", "dblclick"]) {
+      button.addEventListener(eventName, (event) => event.stopPropagation());
+    }
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.openBarcodeModal(sku, button);
+    });
+
+    return button;
+  }
+
+  private createCopyNameButton(nameEl: HTMLElement): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "gerda-copy-name";
+    button.title = "Копировать название";
+    button.setAttribute("aria-label", "Копировать название");
+    button.innerHTML = COPY_ICON_SVG;
+
+    let resetTimer: number | undefined;
+
+    for (const eventName of ["pointerdown", "mousedown", "dblclick"]) {
+      button.addEventListener(eventName, (event) => event.stopPropagation());
+    }
+    button.addEventListener(
+      "click",
+      (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        const text = readProductName(nameEl);
+        if (!text) return;
+
+        void copyText(text)
+          .then(() => {
+            if (this.destroyed || !button.isConnected) return;
+            button.innerHTML = CHECK_ICON_SVG;
+            button.classList.add("gerda-copy-name--copied");
+            button.title = "Скопировано";
+            window.clearTimeout(resetTimer);
+            resetTimer = window.setTimeout(() => {
+              if (this.destroyed || !button.isConnected) return;
+              button.innerHTML = COPY_ICON_SVG;
+              button.classList.remove("gerda-copy-name--copied");
+              button.title = "Копировать название";
+            }, 1200);
+          })
+          .catch((error) => {
+            button.title = "Не удалось скопировать";
+            console.error("Failed to copy product name", error);
+          });
+      },
+      true,
+    );
+
+    return button;
+  }
+
+  private openBarcodeModal(sku: string, trigger: HTMLButtonElement) {
+    this.closeBarcodeModal();
+
+    const host = document.createElement("div");
+    host.id = "gerda-barcode-popup";
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = `
+      <style>
+        :host { all: initial; }
+        dialog {
+          position: relative;
+          color-scheme: light;
+          background: #fff;
+          color: #111;
+          border: 0;
+          border-radius: 14px;
+          padding: 20px 24px;
+          box-sizing: border-box;
+          width: max-content;
+          max-width: calc(100vw - 32px);
+          max-height: calc(100vh - 32px);
+          margin: auto;
+          overflow: auto;
+          box-shadow: 0 18px 70px rgba(0, 0, 0, 0.4);
+          font: 15px/1.45 Arial, sans-serif;
+          text-align: center;
+        }
+        dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+        #close {
+          position: absolute;
+          top: 10px;
+          right: 10px;
+          font: inherit;
+          line-height: 1;
+          color: #58616a;
+          background: transparent;
+          border: 0;
+          border-radius: 6px;
+          padding: 4px 7px;
+          cursor: pointer;
+        }
+        #close:hover { background: #f1f3f5; color: #111; }
+        #close:focus-visible { outline: 2px solid #1691ff; }
+        .barcode { margin-top: 8px; overflow: auto; background: #fff; }
+        .barcode svg { display: block; margin: auto; max-width: none; }
+        .error { margin: 8px 0 0; max-width: 480px; color: #aa1923; }
+      </style>
+      <dialog aria-label="Штрихкод артикула">
+        <button type="button" id="close" aria-label="Закрыть">✕</button>
+        <div class="barcode"></div>
+        <p class="error" role="alert" hidden></p>
+      </dialog>
+    `;
+
+    const dialog = shadow.querySelector<HTMLDialogElement>("dialog")!;
+    const container = shadow.querySelector<HTMLDivElement>(".barcode")!;
+    const errorEl = shadow.querySelector<HTMLParagraphElement>(".error")!;
+    const closeBtn = shadow.querySelector<HTMLButtonElement>("#close")!;
+    const controller = new AbortController();
+
+    this.barcodeModal = { host, trigger, controller };
+
+    try {
+      container.innerHTML = renderCode128Svg(sku);
+    } catch (error) {
+      errorEl.textContent = error instanceof Error ? error.message : "Не удалось построить штрихкод.";
+      errorEl.hidden = false;
+    }
+
+    closeBtn.addEventListener("click", () => this.closeBarcodeModal());
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      this.closeBarcodeModal();
+    });
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      if (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      ) {
+        this.closeBarcodeModal();
+      }
+    });
+    dialog.addEventListener("keydown", (event) => event.stopPropagation());
+    window.addEventListener("popstate", () => this.closeBarcodeModal(), { signal: controller.signal });
+
+    document.body.appendChild(host);
+    dialog.showModal();
+  }
+
+  private closeBarcodeModal() {
+    if (!this.barcodeModal) return;
+    const { host, trigger, controller } = this.barcodeModal;
+    this.barcodeModal = null;
+    controller.abort();
+    host.remove();
+    if (trigger.isConnected) trigger.focus({ preventScroll: true });
   }
 
   private applyState(link: HTMLAnchorElement, state: LinkState, data: ProductPreviewData | null) {
