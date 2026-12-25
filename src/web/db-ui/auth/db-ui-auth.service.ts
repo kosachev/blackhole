@@ -1,15 +1,14 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
+import { LRUCache } from "lru-cache";
+
+import { Config } from "../../../core/config";
 import {
   BadRequestException,
-  HttpException,
-  HttpStatus,
-  Injectable,
   ServiceUnavailableException,
+  TooManyRequestsException,
   UnauthorizedException,
-} from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { LRUCache } from "lru-cache";
+} from "../../../core/http";
 
 export type DbUiScope = { admin: boolean; users: string[] | null };
 
@@ -17,11 +16,10 @@ const GUEST_PREFIX = "g1.";
 const GUEST_DOMAIN = "gerda-db-ui-guest\n";
 const GUEST_PAYLOAD_LIMIT = 8000;
 
-@Injectable()
 export class DbUiAuthService {
   private readonly attempts = new LRUCache<string, number>({ max: 1000, ttl: 60_000 });
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly config: Config) {}
 
   private credentials() {
     const hash = this.config.get<string>("DB_UI_PASSWORD_HASH");
@@ -36,7 +34,7 @@ export class DbUiAuthService {
     const { hash, secret } = this.credentials();
     const attempts = this.attempts.get(ip) ?? 0;
     if (attempts >= 5) {
-      throw new HttpException("Too many login attempts", HttpStatus.TOO_MANY_REQUESTS);
+      throw new TooManyRequestsException("Too many login attempts");
     }
     this.attempts.set(ip, attempts + 1, { noUpdateTTL: true });
     if (typeof password !== "string" || password.length === 0 || password.length > 1024) {

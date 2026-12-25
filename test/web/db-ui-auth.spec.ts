@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { ConfigService } from "@nestjs/config";
-
+import { Config } from "../../src/core/config";
 import { DbUiAuthService } from "../../src/web/db-ui/auth/db-ui-auth.service";
 
 const password = "test-only-password";
@@ -9,7 +8,7 @@ const hash = await Bun.password.hash(password);
 const secret = "test-only-signing-secret-with-32-bytes";
 const auth = (values = {}) =>
   new DbUiAuthService(
-    new ConfigService({
+    new Config({
       DB_UI_PASSWORD_HASH: hash,
       DB_UI_TOKEN_SECRET: secret,
       ...values,
@@ -61,7 +60,7 @@ describe("DB UI authentication", () => {
       await service.login(password, "test-ip");
       throw new Error("Expected throttling");
     } catch (error) {
-      expect((error as { getStatus(): number }).getStatus()).toBe(429);
+      expect((error as { status: number }).status).toBe(429);
     }
     expect((await service.login(password, "other-ip")).token).toBeString();
   });

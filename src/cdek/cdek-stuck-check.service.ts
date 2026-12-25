@@ -1,11 +1,9 @@
-import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy, Optional } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { SchedulerRegistry } from "@nestjs/schedule";
-import { CronJob } from "cron";
-
 import { AMO } from "../amo/amo.constants";
 import { AmoService } from "../amo/amo.service";
 import type { ResponseGetLeads } from "../amo/amo.types";
+import { Config } from "../core/config";
+import { Logger } from "../core/logger";
+import type { Scheduler } from "../core/scheduler";
 import { DbService } from "../db/db.service";
 import { TelegramService } from "../telegram/telegram.service";
 import {
@@ -41,17 +39,16 @@ const KNOWN_STATUS_PIPELINES = new Map<number, number>([
   [AMO.STATUS.RETURN, AMO.PIPELINE.RETURN],
 ]);
 
-@Injectable()
-export class CdekStuckCheckService implements OnApplicationBootstrap, OnModuleDestroy {
+export class CdekStuckCheckService {
   private readonly logger = new Logger(CdekStuckCheckService.name);
   private running = false;
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Config,
     private readonly amo: AmoService,
     private readonly telegram: TelegramService,
     private readonly db: DbService,
-    @Optional() private readonly scheduler?: SchedulerRegistry,
+    private readonly scheduler?: Scheduler,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -73,15 +70,9 @@ export class CdekStuckCheckService implements OnApplicationBootstrap, OnModuleDe
     const settings = this.getSettings();
     if (!settings.enabled) return;
 
-    const job = CronJob.from({
-      cronTime: settings.cron,
-      onTick: () => {
-        void this.runCronCheck();
-      },
-      start: true,
-      timeZone: CDEK_HANGS_TIMEZONE,
+    this.scheduler.add(CDEK_HANGS_JOB_NAME, settings.cron, () => this.runCronCheck(), {
+      tz: CDEK_HANGS_TIMEZONE,
     });
-    this.scheduler.addCronJob(CDEK_HANGS_JOB_NAME, job);
     this.logger.log(`Scheduled ${CDEK_HANGS_JOB_NAME}: "${settings.cron}" (${CDEK_HANGS_TIMEZONE})`);
   }
 
@@ -305,10 +296,7 @@ export class CdekStuckCheckService implements OnApplicationBootstrap, OnModuleDe
   }
 
   private removeJob(): void {
-    if (!this.scheduler) return;
-    if (this.scheduler.doesExist("cron", CDEK_HANGS_JOB_NAME)) {
-      this.scheduler.deleteCronJob(CDEK_HANGS_JOB_NAME);
-    }
+    this.scheduler?.remove(CDEK_HANGS_JOB_NAME);
   }
 }
 

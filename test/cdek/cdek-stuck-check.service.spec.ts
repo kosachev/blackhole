@@ -1,9 +1,5 @@
-import "reflect-metadata";
 import { Database } from "bun:sqlite";
 import { describe, expect, mock, test } from "bun:test";
-
-import { ConfigService } from "@nestjs/config";
-import { SchedulerRegistry } from "@nestjs/schedule";
 
 import { AMO } from "../../src/amo/amo.constants";
 import type { AmoService } from "../../src/amo/amo.service";
@@ -13,6 +9,8 @@ import {
   CDEK_HANGS_JOB_NAME,
   CDEK_HANGS_LAST_RUN_KEY,
 } from "../../src/cdek/cdek-stuck-check.types";
+import { Config } from "../../src/core/config";
+import { Scheduler } from "../../src/core/scheduler";
 import { applyMigrations } from "../../src/db/db.service";
 import type { DbService } from "../../src/db/db.service";
 import { KvTable } from "../../src/db/kv.table";
@@ -112,7 +110,7 @@ describe("CdekStuckCheckService", () => {
     });
 
     const service = new CdekStuckCheckService(
-      new ConfigService({ AMO_DOMAIN: "gerda.amocrm.ru", TELEGRAM_ADMIN_ID: "999" }),
+      new Config({ AMO_DOMAIN: "gerda.amocrm.ru", TELEGRAM_ADMIN_ID: "999" }),
       { client: { lead: { getLeads } } } as unknown as AmoService,
       { sendHtml: mock(async () => ({})) } as unknown as TelegramService,
       { kv } as unknown as DbService,
@@ -164,7 +162,7 @@ describe("CdekStuckCheckService", () => {
     const database = new Database(":memory:");
     applyMigrations(database, migration);
     const kv = new KvTable(database);
-    const scheduler = new SchedulerRegistry();
+    const scheduler = new Scheduler();
     const now = Date.now();
 
     const sendHtml = mock(async (chatId: string | number, _text: string) => {
@@ -192,7 +190,7 @@ describe("CdekStuckCheckService", () => {
     }));
 
     const service = new CdekStuckCheckService(
-      new ConfigService({ AMO_DOMAIN: "gerda.amocrm.ru", TELEGRAM_ADMIN_ID: "777000" }),
+      new Config({ AMO_DOMAIN: "gerda.amocrm.ru", TELEGRAM_ADMIN_ID: "777000" }),
       { client: { lead: { getLeads } } } as unknown as AmoService,
       { sendHtml } as unknown as TelegramService,
       { kv } as unknown as DbService,
@@ -210,7 +208,7 @@ describe("CdekStuckCheckService", () => {
       });
 
       service.onApplicationBootstrap();
-      expect(scheduler.doesExist("cron", CDEK_HANGS_JOB_NAME)).toBe(false);
+      expect(scheduler.has(CDEK_HANGS_JOB_NAME)).toBe(false);
 
       kv.setJson(CDEK_HANGS_CRON_KEY, {
         enabled: true,
@@ -222,7 +220,7 @@ describe("CdekStuckCheckService", () => {
       });
 
       service.syncSchedule();
-      expect(scheduler.doesExist("cron", CDEK_HANGS_JOB_NAME)).toBe(true);
+      expect(scheduler.has(CDEK_HANGS_JOB_NAME)).toBe(true);
 
       await service.runCronCheck();
       expect(sendHtml).toHaveBeenCalledTimes(3);
@@ -242,11 +240,9 @@ describe("CdekStuckCheckService", () => {
       });
 
       service.onModuleDestroy();
-      expect(scheduler.doesExist("cron", CDEK_HANGS_JOB_NAME)).toBe(false);
+      expect(scheduler.has(CDEK_HANGS_JOB_NAME)).toBe(false);
     } finally {
-      if (scheduler.doesExist("cron", CDEK_HANGS_JOB_NAME)) {
-        scheduler.deleteCronJob(CDEK_HANGS_JOB_NAME);
-      }
+      scheduler.stopAll();
       database.close();
     }
   });
@@ -257,7 +253,7 @@ describe("CdekStuckCheckService", () => {
     const kv = new KvTable(database);
     const now = Date.now();
     const service = new CdekStuckCheckService(
-      new ConfigService({ AMO_DOMAIN: "gerda.amocrm.ru" }),
+      new Config({ AMO_DOMAIN: "gerda.amocrm.ru" }),
       {} as AmoService,
       {} as TelegramService,
       { kv } as unknown as DbService,

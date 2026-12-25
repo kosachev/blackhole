@@ -1,25 +1,24 @@
-import { Injectable } from "@nestjs/common";
-import { Cron } from "@nestjs/schedule";
-
 import { AMO } from "../amo/amo.constants";
 import { AmoService } from "../amo/amo.service";
+import type { Scheduler } from "../core/scheduler";
 import { CdekService } from "./cdek.service";
 
-@Injectable()
 export class CdekPvzCheckService {
   constructor(
     private readonly cdek: CdekService,
     private readonly amo: AmoService,
+    private readonly scheduler?: Scheduler,
   ) {}
 
-  // executes in 10:05 everyday
-  @Cron("0 0 10 * * * ")
+  onApplicationBootstrap(): void {
+    this.scheduler?.add("cdek_pvz_refresh_token", "0 10 * * *", () => this.refreshToken());
+    this.scheduler?.add("cdek_pvz_check", "5 10 * * *", () => this.handler());
+  }
+
   async refreshToken() {
     await this.cdek.client.refreshToken();
   }
 
-  // executes in 10:05 everyday
-  @Cron("0 5 10 * * *")
   async handler() {
     const leads = await this.getLeadsInCdekDelivery();
     if (leads.length === 0) return;

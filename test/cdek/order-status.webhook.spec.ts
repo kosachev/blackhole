@@ -1,8 +1,6 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
-import { type INestApplication } from "@nestjs/common";
-
 import { AMO } from "../../src/amo/amo.constants";
 import { LeadHelper } from "../../src/amo/helpers/lead.helper";
 import { OrderStatusWebhook } from "../../src/cdek/webhooks/order-status.webhook";
@@ -13,7 +11,7 @@ import migration from "../../src/db/migration.sql" with { type: "text" };
 import { type SalesLead, SalesTable } from "../../src/db/sales.table";
 import { SpendingsTable } from "../../src/db/spendings.table";
 import { GoogleSheetsService } from "../../src/google-sheets/google-sheets.service";
-import { createTestApp } from "../helpers/create-test-app";
+import { createTestApp, type TestApp } from "../helpers/create-test-app";
 import { order_status_factory } from "../mocks/cdek.mock";
 import { createGoogleSheetsServiceMock } from "../mocks/google-sheets.mock";
 
@@ -53,7 +51,7 @@ function leadFixture(): LeadHelper {
 }
 
 describe("CDEK OrderStatusWebhook", () => {
-  let app: INestApplication;
+  let app: TestApp;
   let service: OrderStatusWebhook;
   let database: Database;
   let db: DbService;
@@ -70,13 +68,12 @@ describe("CDEK OrderStatusWebhook", () => {
     } as unknown as DbService;
     googleSheets = createGoogleSheetsServiceMock();
 
-    const { app: testApp, moduleRef } = await createTestApp({
+    app = await createTestApp({
       db,
       googleSheets: googleSheets as unknown as GoogleSheetsService,
     });
 
-    app = testApp;
-    service = moduleRef.get<OrderStatusWebhook>(OrderStatusWebhook);
+    service = app.container.orderStatusWebhook;
   });
 
   beforeEach(() => {

@@ -1,19 +1,18 @@
-import { Body, Controller, Get, Post } from "@nestjs/common";
+import { Hono } from "hono";
 
-import { type UtmEntry, UtmService } from "./utm.service";
+import type { AppContainer } from "../container";
+import type { UtmEntry } from "./utm.service";
 
-@Controller("analytics")
-export class AnalyticsController {
-  constructor(private readonly utmService: UtmService) {}
+export function createAnalyticsController(c: AppContainer): Hono {
+  const app = new Hono();
 
-  @Post("utm")
-  async addUtm(@Body() data: UtmEntry): Promise<string> {
-    this.utmService.add(data);
-    return "OK";
-  }
+  app.post("/utm", async (ctx) => {
+    const data = await ctx.req.json<UtmEntry>();
+    c.utm.add(data);
+    return ctx.text("OK", 201);
+  });
 
-  @Get("utm")
-  async getUtm(): Promise<string[]> {
-    return this.utmService.listToString();
-  }
+  app.get("/utm", (ctx) => ctx.json(c.utm.listToString(), 200));
+
+  return app;
 }

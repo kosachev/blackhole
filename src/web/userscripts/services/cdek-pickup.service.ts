@@ -1,8 +1,8 @@
-import { Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
-
 import { AMO } from "../../../amo/amo.constants";
 import { AmoService } from "../../../amo/amo.service";
 import { CdekService } from "../../../cdek/cdek.service";
+import { InternalServerErrorException } from "../../../core/http";
+import { Logger } from "../../../core/logger";
 
 export type RequestCdekPickup = {
   lead_id: number;
@@ -12,7 +12,6 @@ export type RequestCdekPickup = {
   intake_time: string;
 };
 
-@Injectable()
 export class CdekPickupService {
   protected readonly logger: Logger = new Logger(CdekPickupService.name);
 

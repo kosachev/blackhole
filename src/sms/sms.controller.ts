@@ -1,16 +1,17 @@
-import { Body, Controller, Post, UseInterceptors } from "@nestjs/common";
+import { Hono } from "hono";
 
-import { AutoOkResponse } from "../utils/auto-ok-response.interceptor";
-import { type RedSmsWebhookData, StatusWebhook } from "./webhooks/status.webhook";
+import type { AppContainer } from "../container";
+import { background } from "../core/background";
+import type { RedSmsWebhookData } from "./webhooks/status.webhook";
 
-@Controller("sms")
-export class SmsController {
-  constructor(private readonly status: StatusWebhook) {}
+export function createSmsController(c: AppContainer): Hono {
+  const app = new Hono();
 
-  @UseInterceptors(AutoOkResponse)
-  @Post("webhook")
-  async webhook(@Body() data: RedSmsWebhookData): Promise<string> {
-    await this.status.handle(data);
-    return "OK";
-  }
+  app.post("/webhook", async (ctx) => {
+    const data = (await ctx.req.parseBody()) as RedSmsWebhookData;
+    background(() => c.smsStatusWebhook.handle(data));
+    return ctx.text("OK", 200);
+  });
+
+  return app;
 }

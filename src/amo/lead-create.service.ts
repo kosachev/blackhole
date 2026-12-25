@@ -1,7 +1,8 @@
-import { BadRequestException, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import type { CustomFieldsValue, Tag } from "@shevernitskiy/amo";
 
+import { Config } from "../core/config";
+import { BadRequestException, InternalServerErrorException } from "../core/http";
+import { Logger } from "../core/logger";
 import { TelegramService } from "../telegram/telegram.service";
 import { AMO } from "./amo.constants";
 import { AmoService } from "./amo.service";
@@ -123,12 +124,11 @@ const FIELD_MAP = {
   weight: AMO.CATALOG.CUSTOM_FIELD.WEIGHT,
 } as const;
 
-@Injectable()
 export class LeadCreateService {
   protected readonly logger: Logger = new Logger(LeadCreateService.name);
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Config,
     private readonly telegram: TelegramService,
     private readonly amo: AmoService,
   ) {}
@@ -208,7 +208,7 @@ export class LeadCreateService {
                     client_city: data.location?.city,
                     client_address:
                       [data.location?.street, data.location?.house, data.location?.apartment, data.location?.zip]
-                        .filter(Boolean)
+                        .filter((part) => Boolean(part))
                         .join(", ") ?? "",
                   }),
                 },
@@ -327,10 +327,13 @@ export class LeadCreateService {
     const out: (Good & { id: number })[] = [];
     for (const method of res) {
       for (const el of method._embedded?.elements) {
-        out.push({
-          ...goods.find((good) => good.name === el.name)!,
-          id: el.id,
-        });
+        const matched = goods.find((good) => good.name === el.name);
+        if (matched) {
+          out.push({
+            ...matched,
+            id: el.id,
+          });
+        }
       }
     }
 

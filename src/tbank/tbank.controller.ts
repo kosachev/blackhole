@@ -1,16 +1,16 @@
-import { Body, Controller, Post, UseInterceptors } from "@nestjs/common";
+import { Hono } from "hono";
 
-import { AutoOkResponse } from "../utils/auto-ok-response.interceptor";
-import { NotificationPaymentWebhook } from "./webhooks/notification-payment.webhook";
+import type { AppContainer } from "../container";
+import { background } from "../core/background";
 
-@Controller("tbank")
-export class TBankController {
-  constructor(private readonly notificationPayment: NotificationPaymentWebhook) {}
+export function createTBankController(c: AppContainer): Hono {
+  const app = new Hono();
 
-  @UseInterceptors(AutoOkResponse)
-  @Post("payment")
-  async webhook(@Body() data: any): Promise<string> {
-    await this.notificationPayment.handler(data);
-    return "OK";
-  }
+  app.post("/payment", async (ctx) => {
+    const data = await ctx.req.json<any>();
+    background(() => c.notificationPaymentWebhook.handler(data));
+    return ctx.text("OK", 200);
+  });
+
+  return app;
 }

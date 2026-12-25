@@ -1,9 +1,8 @@
-import { Injectable, NotImplementedException } from "@nestjs/common";
 import type { ApiWebhook } from "cdek";
 
+import { NotImplementedException } from "../../core/http";
 import { AbstractWebhook } from "./abstract.webhook";
 
-@Injectable()
 export class DownloadPhotoWebhook extends AbstractWebhook {
   async handle(data: ApiWebhook.UpdateDownloadPhoto) {
     this.logger.debug({ data });

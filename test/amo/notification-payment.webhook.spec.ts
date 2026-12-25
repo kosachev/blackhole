@@ -1,9 +1,8 @@
 import { expect, mock, test } from "bun:test";
 
-import { ConfigService } from "@nestjs/config";
-
 import { AMO } from "../../src/amo/amo.constants";
 import type { AmoService } from "../../src/amo/amo.service";
+import { Config } from "../../src/core/config";
 import type { TBankService } from "../../src/tbank/tbank.service";
 import { NotificationPaymentWebhook } from "../../src/tbank/webhooks/notification-payment.webhook";
 import type { TelegramService } from "../../src/telegram/telegram.service";
@@ -24,7 +23,7 @@ for (const status of Object.values(AMO.STATUS)) {
       },
     } as unknown as AmoService;
     const webhook = new NotificationPaymentWebhook(
-      new ConfigService({ AMO_DOMAIN: "example.amocrm.ru" }),
+      new Config({ AMO_DOMAIN: "example.amocrm.ru" }),
       amo,
       { checkToken: () => true } as unknown as TBankService,
       { textToManager } as unknown as TelegramService,

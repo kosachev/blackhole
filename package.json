@@ -1,6 +1,6 @@
 {
   "name": "gerda",
-  "version": "0.2.77",
+  "version": "0.2.80",
   "private": true,
   "description": "",
   "license": "UNLICENSED",
@@ -8,57 +8,45 @@
   "type": "module",
   "scripts": {
     "start": "bun run --no-env-file ./src/main.ts",
-    "start:dev": "bun run --no-env-file ./src/main.ts --local",
     "start:debug": "bun run --no-env-file --debug --hot ./src/main.ts",
     "start:prod": "bun build:client && bun start",
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",
     "lint": "bun lint --no-script --fix",
     "typecheck": "bun check",
-    "test:all": "bun test --no-env-file --timeout=30000 ./test/amo ./test/cdek ./test/db ./test/sms ./test/db-ui ./test/telegram ./test/web ./test/mail ./test/pdf ./test/app.e2e-spec.ts",
-    "test:aot": "bun test --aot --no-env-file --timeout=30000 ./test/amo ./test/cdek ./test/db ./test/sms ./test/db-ui ./test/telegram ./test/web ./test/mail ./test/pdf ./test/app.e2e-spec.ts",
-    "test:cov": "bun test --no-env-file --timeout=30000 --coverage ./test/amo ./test/cdek ./test/db ./test/sms ./test/db-ui ./test/telegram ./test/web ./test/mail ./test/pdf ./test/app.e2e-spec.ts",
+    "test:all": "bun test --no-env-file --timeout=30000 ./test/core ./test/amo ./test/cdek ./test/db ./test/sms ./test/db-ui ./test/telegram ./test/web ./test/mail ./test/pdf ./test/app.e2e-spec.ts ./test/app-logger.spec.ts ./test/archive-logs.spec.ts",
+    "test:aot": "bun test --aot --no-env-file --timeout=30000 ./test/core ./test/amo ./test/cdek ./test/db ./test/sms ./test/db-ui ./test/telegram ./test/web ./test/mail ./test/pdf ./test/app.e2e-spec.ts ./test/app-logger.spec.ts ./test/archive-logs.spec.ts",
+    "test:cov": "bun test --no-env-file --timeout=30000 --coverage ./test/core ./test/amo ./test/cdek ./test/db ./test/sms ./test/db-ui ./test/telegram ./test/web ./test/mail ./test/pdf ./test/app.e2e-spec.ts ./test/app-logger.spec.ts ./test/archive-logs.spec.ts",
     "boilerplate": "bun test --no-env-file --timeout=30000 ./test/boilerplate.spec.ts",
     "build:client": "bun ./scripts/build-client.ts",
     "db:import": "bun ./scripts/import-db-csv.ts",
-    "build:app:windows": "bun compile --trim --outfile nest.exe --external @nestjs/microservices --external @nestjs/websockets --external @nestjs/platform-express ./src/main.ts",
-    "build:app:linux-x64": "bun compile --trim --outfile nest --external @nestjs/microservices --external @nestjs/websockets --external @nestjs/platform-express ./src/main.ts",
+    "build:app:windows": "bun compile --trim --outfile nest.exe ./src/main.ts",
+    "build:app:linux-x64": "bun compile --trim --outfile nest ./src/main.ts",
     "tail": "bun ./scripts/tail-logs.ts"
   },
   "dependencies": {
     "@libpdf/core": "0.5.4",
-    "@nestjs/common": "^12.6.3",
-    "@nestjs/config": "^12.1.1",
-    "@nestjs/core": "^12.6.3",
-    "@nestjs/platform-node": "^12.6.3",
-    "@nestjs/schedule": "^12.0.4",
     "@shevernitskiy/amo": "^0.3.1",
     "@shevernitskiy/post-calculator": "^0.2.0",
     "@shevernitskiy/post-tracking": "^0.2.0",
     "cdek": "^3.0.1",
     "google-auth-library": "^11.0.2",
     "google-spreadsheet": "^5.3.0",
-    "imapflow": "^2.15.1",
+    "hono": "^5.0.5",
     "lru-cache": "^11.6.6",
     "node-telegram-bot-api": "2.5.0",
     "nodemailer": "^11.1.0",
-    "number-to-words-ru": "^2.4.1",
-    "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2",
-    "ws": "^8.23.2"
+    "number-to-words-ru": "^2.4.1"
   },
   "devDependencies": {
-    "@nestjs/testing": "^12.6.3",
     "@types/bun": "^1.4.0",
     "@types/jquery": "^4.0.1",
     "@types/node": "^26.4.0",
     "@types/ws": "^8.18.2",
-    "typescript": "^6.0.0"
+    "typescript": "^6.0.0",
+    "ws": "^8.23.2"
   },
   "patchedDependencies": {
     "@libpdf/core@0.5.4": "patches/@libpdf%2Fcore@0.5.4.patch"
-  },
-  "trustedDependencies": [
-    "@nestjs/core"
-  ]
+  }
 }

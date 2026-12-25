@@ -1,9 +1,9 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import { Amo } from "@shevernitskiy/amo";
 import { Cdek } from "cdek";
 
 import { CdekService } from "../../cdek/cdek.service";
+import { Config } from "../../core/config";
+import { Logger } from "../../core/logger";
 import { DbService } from "../../db/db.service";
 import { GoogleSheetsService } from "../../google-sheets/google-sheets.service";
 import { MailService } from "../../mail/mail.service";
@@ -14,14 +14,13 @@ import { YandexDiskService } from "../../yandex-disk/yandex-disk.service";
 import { YandexMetrikaService } from "../../yandex-metrika/yandex-metrika.service";
 import { AmoService } from "../amo.service";
 
-@Injectable()
 export abstract class AbstractWebhook {
   protected readonly logger: Logger = new Logger(AmoService.name);
   protected readonly amo: Amo;
   protected readonly cdek: Cdek;
 
   constructor(
-    protected readonly config: ConfigService,
+    protected readonly config: Config,
     private readonly amo_service: AmoService,
     protected readonly cdek_service: CdekService,
     protected readonly telegram: TelegramService,

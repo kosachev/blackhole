@@ -1,5 +1,5 @@
-import { BadRequestException, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
-
+import { BadRequestException, InternalServerErrorException } from "../../../core/http";
+import { Logger } from "../../../core/logger";
 import { normalizePhone, SmsService } from "../../../sms/sms.service";
 
 export type RequestSms = {
@@ -8,7 +8,6 @@ export type RequestSms = {
   text: string;
 };
 
-@Injectable()
 export class SmsUserScriptService {
   protected readonly logger: Logger = new Logger(SmsUserScriptService.name);
 

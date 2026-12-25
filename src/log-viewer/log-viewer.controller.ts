@@ -1,19 +1,19 @@
-import { Controller, type MessageEvent, Query, Req, Sse } from "@nestjs/common";
-import type { NodeRequest } from "@nestjs/platform-node";
-import type { Observable } from "rxjs";
+import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
 
-import { LogViewerService } from "./log-viewer.service";
+import type { AppContainer } from "../container";
 
-@Controller("log_viewer")
-export class LogViewerController {
-  constructor(private readonly log_viewer: LogViewerService) {}
+export function createLogViewerController(c: AppContainer): Hono {
+  const app = new Hono();
 
-  @Sse("tail")
-  sse(
-    @Req() req: NodeRequest,
-    @Query("file") file: string | undefined,
-    @Query("preload") preload: boolean | undefined,
-  ): Observable<MessageEvent> {
-    return this.log_viewer.tail(req, file, preload);
-  }
+  app.get("/tail", (ctx) => {
+    const server = ctx.env as { timeout?: (req: Request, seconds: number) => void } | undefined;
+    server?.timeout?.(ctx.req.raw, 0);
+    const file = ctx.req.query("file");
+    const preloadRaw = ctx.req.query("preload");
+    const preload = preloadRaw === undefined ? true : preloadRaw !== "false";
+    return streamSSE(ctx, (stream) => c.logViewer.tail(stream, file, preload));
+  });
+
+  return app;
 }

@@ -1,9 +1,9 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import { Cdek } from "cdek";
 import { LRUCache } from "lru-cache";
 
-@Injectable()
+import { Config } from "../core/config";
+import { Logger } from "../core/logger";
+
 export class CdekService {
   private readonly logger = new Logger(CdekService.name);
   private instance: Cdek;
@@ -11,7 +11,7 @@ export class CdekService {
   private printformToLeadMap: LRUCache<string, { leadId: number; cdekNumber: string }>;
   private orderValidationMap: LRUCache<string, NodeJS.Timeout>;
 
-  constructor(private readonly config: ConfigService) {
+  constructor(private readonly config: Config) {
     this.instance = new Cdek({
       account: this.config.get<string>("CDEK_ACCOUNT"),
       password: this.config.get<string>("CDEK_PASSWORD"),

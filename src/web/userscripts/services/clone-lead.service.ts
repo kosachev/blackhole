@@ -1,8 +1,7 @@
-import { Injectable, Logger } from "@nestjs/common";
-
 import { AMO } from "../../../amo/amo.constants";
 import { AmoService } from "../../../amo/amo.service";
 import type { RequestAddComplex } from "../../../amo/amo.types";
+import { Logger } from "../../../core/logger";
 
 export type RequestCloneLead = {
   lead_id: number;
@@ -18,7 +17,6 @@ export type RequestCloneLead = {
   tags: number[];
 };
 
-@Injectable()
 export class CloneLeadService {
   protected readonly logger: Logger = new Logger(CloneLeadService.name);
 

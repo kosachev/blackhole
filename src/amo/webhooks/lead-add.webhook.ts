@@ -1,10 +1,7 @@
-import { Injectable } from "@nestjs/common";
-
 import { AMO } from "../amo.constants";
 import { LeadHelper } from "../helpers/lead.helper";
 import { AbstractWebhook } from "./abstract.webhook";
 
-@Injectable()
 export class LeadAddWebhook extends AbstractWebhook {
   async handle(data: unknown) {
     // TODO: bad solution, delay 4s

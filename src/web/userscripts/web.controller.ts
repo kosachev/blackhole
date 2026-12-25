@@ -1,128 +1,109 @@
-import { Readable } from "node:stream";
+import { type Context, Hono } from "hono";
 
-import { Body, Controller, Get, Post, Query, Res, UseFilters } from "@nestjs/common";
-import type { NodeResponse } from "@nestjs/platform-node";
+import type { AppContainer } from "../../container";
+import type { RequestDeliveryPrice } from "../shared/delivery-price.service";
+import type { RequestAddressSanitizer } from "./services/address-sanitizer.service";
+import type { RequestCdekPickup } from "./services/cdek-pickup.service";
+import type { RequestCloneLead } from "./services/clone-lead.service";
+import type { MergeRequest, MergeResult } from "./services/contact-merge.service";
+import type { RequestFirstTimeInteraction } from "./services/first-lead-interaction.service";
+import type { RequestPartialReturn } from "./services/partial-return.service";
+import type { RequestPaymentCancel } from "./services/payment-cancel.service";
+import type { RequestPermitAuto, RequestPermitCustomer } from "./services/permit.service";
+import type { RequestPVZPicker } from "./services/pvz-picker.service";
+import type { RequestSms } from "./services/sms.service";
 
-import { GlobalExceptionFilter } from "../../utils/global-exception.filter";
-import { DeliveryPriceService, type RequestDeliveryPrice } from "../shared/delivery-price.service";
-import { AddressSanitizerService, type RequestAddressSanitizer } from "./services/address-sanitizer.service";
-import { CdekPickupService, type RequestCdekPickup } from "./services/cdek-pickup.service";
-import { CloneLeadService, type RequestCloneLead } from "./services/clone-lead.service";
-import { ContactMergeService, type MergeRequest, type MergeResult } from "./services/contact-merge.service";
-import {
-  FirstLeadInteractionService,
-  type RequestFirstTimeInteraction,
-} from "./services/first-lead-interaction.service";
-import { PartialReturnService, type RequestPartialReturn } from "./services/partial-return.service";
-import { PaymentCancelService, type RequestPaymentCancel } from "./services/payment-cancel.service";
-import { PermitService, type RequestPermitAuto, type RequestPermitCustomer } from "./services/permit.service";
-import { PrintPdfService } from "./services/print-pdf.service";
-import { PVZPickerService, type RequestPVZPicker } from "./services/pvz-picker.service";
-import { type RequestSms, SmsUserScriptService } from "./services/sms.service";
+function created(ctx: Context, value: unknown): Response {
+  return value === undefined ? ctx.body(null, 201) : ctx.json(value, 201);
+}
 
-@Controller("web")
-@UseFilters(GlobalExceptionFilter)
-export class WebController {
-  constructor(
-    private readonly partial_return: PartialReturnService,
-    private readonly cdek_pickup: CdekPickupService,
-    private readonly print_pdf: PrintPdfService,
-    private readonly delivery_price: DeliveryPriceService,
-    private readonly pvz_picker: PVZPickerService,
-    private readonly permit_service: PermitService,
-    private readonly address_sanitizer: AddressSanitizerService,
-    private readonly merge: ContactMergeService,
-    private readonly clone_lead: CloneLeadService,
-    private readonly first_lead_interaction: FirstLeadInteractionService,
-    private readonly payment_cancel: PaymentCancelService,
-    private readonly sms: SmsUserScriptService,
-  ) {}
+export function createWebController(c: AppContainer): Hono {
+  const app = new Hono();
 
-  @Post("partial_return")
-  async partialReturn(@Body() data: RequestPartialReturn) {
-    return this.partial_return.handler(data);
-  }
+  app.post("/partial_return", async (ctx) => {
+    const data = await ctx.req.json<RequestPartialReturn>();
+    return created(ctx, await c.partialReturn.handler(data));
+  });
 
-  @Post("cdek_pickup")
-  async cdekPickup(@Body() data: RequestCdekPickup) {
-    return this.cdek_pickup.handler(data);
-  }
+  app.post("/cdek_pickup", async (ctx) => {
+    const data = await ctx.req.json<RequestCdekPickup>();
+    return created(ctx, await c.cdekPickup.handler(data));
+  });
 
-  @Get("print_pdf")
-  async printPdf(@Query("url") url: string, @Res() response: NodeResponse) {
-    const stream = await this.print_pdf.handler(url);
-    const readable = Readable.from(stream);
-    response.set({ "Content-Type": "application/pdf" });
-    readable.pipe(response);
-  }
+  app.get("/print_pdf", async (ctx) => {
+    const stream = await c.printPdf.handler(ctx.req.query("url") ?? "");
+    return new Response(stream, { status: 200, headers: { "Content-Type": "application/pdf" } });
+  });
 
-  @Post("delivery_price")
-  async deliveryPrice(@Body() data: RequestDeliveryPrice) {
-    return this.delivery_price.handler(data);
-  }
+  app.post("/delivery_price", async (ctx) => {
+    const data = await ctx.req.json<RequestDeliveryPrice>();
+    return created(ctx, await c.deliveryPrice.handler(data));
+  });
 
-  @Get("pvz_picker")
-  async getPVZList(@Query("index") index: string) {
-    return this.pvz_picker.getPVZList(+index);
-  }
+  app.get("/pvz_picker", async (ctx) => {
+    const result = await c.pvzPicker.getPVZList(+(ctx.req.query("index") ?? ""));
+    return ctx.json(result, 200);
+  });
 
-  @Post("pvz_picker")
-  async pickPVZ(@Body() data: RequestPVZPicker) {
-    return this.pvz_picker.handler(data);
-  }
+  app.post("/pvz_picker", async (ctx) => {
+    const data = await ctx.req.json<RequestPVZPicker>();
+    return created(ctx, await c.pvzPicker.handler(data));
+  });
 
-  @Post("permit")
-  async permit(@Body() data: RequestPermitCustomer) {
-    return this.permit_service.handlerPermitCustomer(data);
-  }
+  app.post("/permit", async (ctx) => {
+    const data = await ctx.req.json<RequestPermitCustomer>();
+    return created(ctx, await c.permit.handlerPermitCustomer(data));
+  });
 
-  @Post("permit_auto")
-  async permitAuto(@Body() data: RequestPermitAuto) {
-    return this.permit_service.handlerPermitAuto(data);
-  }
+  app.post("/permit_auto", async (ctx) => {
+    const data = await ctx.req.json<RequestPermitAuto>();
+    return created(ctx, await c.permit.handlerPermitAuto(data));
+  });
 
-  @Post("address_sanitizer")
-  async addressSanitizer(@Body() data: RequestAddressSanitizer) {
-    return this.address_sanitizer.handler(data);
-  }
+  app.post("/address_sanitizer", async (ctx) => {
+    const data = await ctx.req.json<RequestAddressSanitizer>();
+    return created(ctx, await c.addressSanitizer.handler(data));
+  });
 
-  @Get("contact_merge")
-  mergeCandidates(@Query("source") source: string) {
-    return this.merge.candidates(+source);
-  }
+  app.get("/contact_merge", async (ctx) => {
+    const result = await c.contactMerge.candidates(+(ctx.req.query("source") ?? ""));
+    return ctx.json(result, 200);
+  });
 
-  @Post("contact_merge/preview")
-  mergePreview(@Body() data: MergeRequest) {
-    return this.merge.preview(data);
-  }
+  app.post("/contact_merge/preview", async (ctx) => {
+    const data = await ctx.req.json<MergeRequest>();
+    return created(ctx, await c.contactMerge.preview(data));
+  });
 
-  @Post("contact_merge")
-  mergeContacts(@Body() data: MergeRequest) {
-    return this.merge.execute(data);
-  }
+  app.post("/contact_merge", async (ctx) => {
+    const data = await ctx.req.json<MergeRequest>();
+    return created(ctx, await c.contactMerge.execute(data));
+  });
 
-  @Post("contact_merge/result")
-  mergeResult(@Body() data: MergeResult) {
-    return this.merge.report(data);
-  }
+  app.post("/contact_merge/result", async (ctx) => {
+    const data = await ctx.req.json<MergeResult>();
+    return created(ctx, await c.contactMerge.report(data));
+  });
 
-  @Post("clone_lead")
-  async cloneLead(@Body() data: RequestCloneLead) {
-    return this.clone_lead.handler(data);
-  }
+  app.post("/clone_lead", async (ctx) => {
+    const data = await ctx.req.json<RequestCloneLead>();
+    return created(ctx, await c.cloneLead.handler(data));
+  });
 
-  @Post("first_lead_interaction")
-  async firstLeadInteraction(@Body() data: RequestFirstTimeInteraction) {
-    return this.first_lead_interaction.handler(data);
-  }
+  app.post("/first_lead_interaction", async (ctx) => {
+    const data = await ctx.req.json<RequestFirstTimeInteraction>();
+    return created(ctx, await c.firstLeadInteraction.handler(data));
+  });
 
-  @Post("payment_cancel")
-  async paymentCancel(@Body() data: RequestPaymentCancel) {
-    return this.payment_cancel.handler(data);
-  }
+  app.post("/payment_cancel", async (ctx) => {
+    const data = await ctx.req.json<RequestPaymentCancel>();
+    return created(ctx, await c.paymentCancel.handler(data));
+  });
 
-  @Post("sms")
-  async sendSms(@Body() data: RequestSms) {
-    return this.sms.handler(data);
-  }
+  app.post("/sms", async (ctx) => {
+    const data = await ctx.req.json<RequestSms>();
+    return created(ctx, await c.smsUserScript.handler(data));
+  });
+
+  return app;
 }

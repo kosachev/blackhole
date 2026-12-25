@@ -1,4 +1,3 @@
-import { Injectable } from "@nestjs/common";
 import type { ApiBase } from "cdek";
 
 import { type SalesEntryColor, SalesSheet } from "../../google-sheets/sales.sheet";
@@ -8,7 +7,6 @@ import { LeadHelper } from "../helpers/lead.helper";
 import { generateSku } from "../helpers/sku.helper";
 import { AbstractWebhook } from "./abstract.webhook";
 
-@Injectable()
 export class LeadStatusWebhook extends AbstractWebhook {
   async handle(data: unknown) {
     // Empty/garbage payloads (health-checks, retries, probes) carry no leads.

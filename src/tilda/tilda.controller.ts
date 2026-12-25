@@ -1,24 +1,27 @@
-import { Body, Controller, ForbiddenException, Headers, Post } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
+import { Hono } from "hono";
 
-import { TildaService } from "./tilda.service";
+import type { AppContainer } from "../container";
+import { ForbiddenException, parseFormUrlEncoded } from "../core/http";
 
-@Controller("tilda")
-export class TildaController {
-  constructor(
-    private readonly config: ConfigService,
-    private readonly tildaService: TildaService,
-  ) {}
+export function createTildaController(c: AppContainer): Hono {
+  const app = new Hono();
 
-  @Post("new_order")
-  async webhook(@Body() data: any, @Headers() headers: Headers): Promise<string> {
-    if (data["test"] === "test") return "OK";
+  app.post("/new_order", async (ctx) => {
+    const contentType = ctx.req.header("content-type")?.toLowerCase() ?? "";
+    const data: any = contentType.includes("application/json")
+      ? await ctx.req.json()
+      : parseFormUrlEncoded(await ctx.req.text());
 
-    if (data["sigma"] !== this.config.get("TILDA_SECRET_KEY")) {
+    if (data?.["test"] === "test") return ctx.text("OK", 201);
+
+    if (data?.["sigma"] !== c.config.get("TILDA_SECRET_KEY")) {
       throw new ForbiddenException("Unouthorized, wrong secret key");
     }
 
-    await this.tildaService.handler(data, headers);
-    return "OK";
-  }
+    const headers = Object.fromEntries(ctx.req.raw.headers.entries()) as unknown as Headers;
+    await c.tilda.handler(data, headers);
+    return ctx.text("OK", 201);
+  });
+
+  return app;
 }
