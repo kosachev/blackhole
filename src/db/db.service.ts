@@ -9,6 +9,7 @@ import { KpiTable } from "./kpi.table";
 import { KvTable } from "./kv.table";
 import migration from "./migration.sql" with { type: "text" };
 import { SalesTable } from "./sales.table";
+import { SmsTable } from "./sms.table";
 import { SpendingsTable } from "./spendings.table";
 
 const BACKUP_DIR = "/backup";
@@ -29,6 +30,7 @@ export class DbService {
   spendings!: SpendingsTable;
   kpi!: KpiTable;
   kv!: KvTable;
+  sms!: SmsTable;
 
   constructor(private readonly config: Config) {}
 
@@ -44,6 +46,7 @@ export class DbService {
     this.spendings = new SpendingsTable(this.database);
     this.kpi = new KpiTable(this.database);
     this.kv = new KvTable(this.database);
+    this.sms = new SmsTable(this.database);
   }
 
   async backup(): Promise<string> {

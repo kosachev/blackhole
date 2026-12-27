@@ -43,6 +43,14 @@ type OrderSendParams = {
   is_gerdacollection?: boolean;
 };
 
+export type IncomingSmsMailParams = {
+  phone: string;
+  message: string;
+  receivedAt?: string;
+  simNumber?: number;
+  messageId?: string;
+};
+
 export class MailService {
   private readonly logger = new Logger(MailService.name);
   private mailer: Transporter;
@@ -181,5 +189,30 @@ export class MailService {
     };
 
     await Promise.all([this.mailer.sendMail(mail), this.imap(mail)]);
+  }
+
+  async incomingSms(params: IncomingSmsMailParams): Promise<void> {
+    const address = this.config.get<string>("MAIL_FROM");
+    const text = [
+      "Получено входящее SMS",
+      "",
+      `Отправитель: ${params.phone}`,
+      `Время: ${params.receivedAt ?? "не указано"}`,
+      `SIM: ${params.simNumber ?? "не указана"}`,
+      `ID сообщения: ${params.messageId ?? "не указан"}`,
+      "",
+      params.message,
+    ].join("\n");
+
+    const result = await this.mailer.sendMail({
+      from: address,
+      to: address,
+      subject: `Входящее SMS от ${params.phone}`,
+      text,
+    });
+
+    if (result?.rejected?.length) {
+      throw new Error("SMTP rejected recipient");
+    }
   }
 }

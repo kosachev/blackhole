@@ -1,8 +1,8 @@
 import { AmoService } from "../../amo/amo.service";
 import { Logger } from "../../core/logger";
 import { DbService } from "../../db/db.service";
-import { GoogleSheetsService } from "../../google-sheets/google-sheets.service";
-import { humanizeDuration, stringDate } from "../../utils/timestamp.function";
+import { humanizeDuration } from "../../utils/timestamp.function";
+import { describeRedSmsStatus, isRedSmsPendingStatus } from "../providers/redsms.provider";
 import { SmsService } from "../sms.service";
 
 export type RedSmsWebhookData = {
@@ -25,7 +25,6 @@ export class StatusWebhook {
     private readonly amo: AmoService,
     private readonly sms: SmsService,
     private readonly db: DbService,
-    private readonly googleSheets: GoogleSheetsService,
   ) {}
 
   async handle(data: RedSmsWebhookData): Promise<void> {
@@ -37,66 +36,50 @@ export class StatusWebhook {
       return;
     }
 
-    const sms = this.sms.getSmsToLead(uuid);
-    if (!sms) {
+    if (isRedSmsPendingStatus(status)) {
+      this.logger.log(`REDSMS_WEBHOOK, uuid: ${uuid}, status: ${status}`);
+      return;
+    }
+
+    const row = this.db.sms.getByMessageId("redsms", uuid);
+    if (!row) {
       this.logger.warn(`REDSMS_WEBHOOK, unknown uuid: ${uuid}, to: ${data.to}`);
       return;
     }
 
-    if (this.sms.isPendingStatus(status)) {
-      this.logger.log(`REDSMS_WEBHOOK, lead_id: ${sms.leadId}, uuid: ${uuid}, status: ${status}`);
+    if (!this.db.sms.markFinalStatus("redsms", uuid, status)) {
       return;
     }
 
-    const status_time = +data.status_time || Math.round(Date.now() / 1000);
-    const duration = humanizeDuration(status_time * 1000 - sms.ts);
+    const statusTime = +data.status_time || Math.round(Date.now() / 1000);
+    const duration = humanizeDuration(statusTime * 1000 - row.created_at);
     const errCode = +data.errCode || 0;
     const operator = (data.operator || data.pool_operator_name || "").replaceAll('"', "").trim();
-    const operatorText = operator ? ` оператором ${operator}` : "";
+    const meta = ["REDSMS", operator, duration].filter(Boolean).join(", ");
 
     const text =
       status === "delivered"
-        ? `✅ SMS: доставлено${operatorText} (${duration})`
-        : `❌ SMS: ${this.sms.describeStatus(status)} (${status})${errCode ? `, код ${errCode}` : ""}${operatorText} (${duration})`;
+        ? `✅ SMS доставлено (${meta})\nТекст: ${row.text}`
+        : `❌ SMS: ${describeRedSmsStatus(status)} (${status})${errCode ? `, код ${errCode}` : ""} (${meta})`;
 
     try {
       await this.amo.client.note.addNotes("leads", [
         {
-          entity_id: sms.leadId,
+          entity_id: row.lead_id,
           note_type: "common",
           params: { text },
         },
       ]);
 
-      this.sms.deleteSmsToLead(uuid);
-
-      this.logger.log(`REDSMS_WEBHOOK, lead_id: ${sms.leadId}, uuid: ${uuid}, status: ${status}, note: ${text}`);
+      this.logger.log(`REDSMS_WEBHOOK, lead_id: ${row.lead_id}, uuid: ${uuid}, status: ${status}, note: ${text}`);
     } catch (error) {
       this.logger.error(
-        `REDSMS_WEBHOOK_ERROR, lead_id: ${sms.leadId}, uuid: ${uuid}, status: ${status}, error: ${error.message}`,
+        `REDSMS_WEBHOOK_ERROR, lead_id: ${row.lead_id}, uuid: ${uuid}, status: ${status}, error: ${error.message}`,
         error.stack,
       );
     }
 
-    await this.addSpending(operator, +data.price || 0, new Date(status_time * 1000));
-  }
-
-  private async addSpending(operator: string, amount: number, date: Date): Promise<void> {
-    const description = `СМС ${operator}`.trim();
-
-    try {
-      this.db.spendings.addSpendings([{ date: Math.floor(date.getTime() / 1000), description, amount }]);
-    } catch (error) {
-      this.logger.error(`REDSMS_SPENDINGS_DB_ERROR, description: ${description}, error: ${error.message}`, error.stack);
-    }
-
-    await this.googleSheets.spendings
-      .addSpendings([{ date: stringDate(date), description, amount }])
-      .catch((error) =>
-        this.logger.error(
-          `REDSMS_SPENDINGS_GS_ERROR, description: ${description}, error: ${error.message}`,
-          error.stack,
-        ),
-      );
+    const description = operator ? `СМС ${operator} (REDSMS)` : "СМС (REDSMS)";
+    await this.sms.recordSpending(description, +data.price || 0, new Date(statusTime * 1000));
   }
 }

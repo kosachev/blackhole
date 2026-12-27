@@ -21,7 +21,7 @@ describe("DbService", () => {
           "SELECT name FROM sqlite_master WHERE type = 'table' AND name != 'sqlite_sequence' ORDER BY name",
         )
         .all(),
-    ).toEqual([{ name: "kpi" }, { name: "kv" }, { name: "sales" }, { name: "spendings" }]);
+    ).toEqual([{ name: "kpi" }, { name: "kv" }, { name: "sales" }, { name: "sms" }, { name: "spendings" }]);
 
     database.close();
   });
@@ -64,6 +64,7 @@ describe("DbService", () => {
     expect(service.spendings).toBeDefined();
     expect(service.kpi).toBeDefined();
     expect(service.kv).toBeDefined();
+    expect(service.sms).toBeDefined();
     service.onModuleDestroy();
 
     const database = new Database(path);
