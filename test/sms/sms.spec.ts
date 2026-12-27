@@ -85,6 +85,12 @@ function restoreFetch() {
   fetchSpy = undefined;
 }
 
+function blockExternalFetch() {
+  return mockFetch(async (input) => {
+    throw new Error(`Blocked unexpected external fetch: ${String(input)}`);
+  });
+}
+
 function signGateway(
   rawBody: string,
   secret: string,
@@ -186,6 +192,7 @@ describe("SMS e2e", () => {
     getCalls(db.sms.add).length = 0;
     getCalls(db.sms.prune).length = 0;
     setGatewayConfig(false);
+    blockExternalFetch();
   });
 
   afterEach(() => {
@@ -458,7 +465,7 @@ describe("SMS e2e", () => {
       mockFetchResolved(redsmsAccepted(uuid));
       const res = await postJson("/web/sms", { lead_id: 1234, phone: TO, text });
       expect(res.status).toBe(201);
-      restoreFetch();
+      blockExternalFetch();
     }
 
     function webhook(params: Record<string, string | number>): Promise<Response> {
@@ -621,7 +628,7 @@ describe("SMS e2e", () => {
         text: params.text ?? "Меховой салон GERDA. Наш телеграм https://t.me/gerda_msk",
       });
       expect(res.status).toBe(201);
-      restoreFetch();
+      blockExternalFetch();
       return id;
     }
 
