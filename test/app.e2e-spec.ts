@@ -47,8 +47,12 @@ describe("App e2e", () => {
       expect(await kpi.json()).toEqual([]);
     });
 
-    test("has no write route for KPI data", async () => {
-      expect((await request("/web/db_ui/kpi", { method: "POST", body: { price: 999 } })).status).toBe(404);
+    test("requires authentication for KPI write routes", async () => {
+      expect((await request("/web/db_ui/kpi", { method: "POST", body: { price: 999 } })).status).toBe(401);
+      expect(
+        (await request("/web/db_ui/kpi/1", { method: "PATCH", body: { responsibleUser: "Manager-1" } })).status,
+      ).toBe(401);
+      expect((await request("/web/db_ui/kpi/1", { method: "DELETE" })).status).toBe(401);
     });
 
     test("issues guest links that only read the manager's KPI rows", async () => {
@@ -75,6 +79,9 @@ describe("App e2e", () => {
       expect(
         (await request("/web/db_ui/cdek-hangs/settings", { method: "PUT", token: guest.token, body: {} })).status,
       ).toBe(403);
+      expect((await request("/web/db_ui/kpi", { method: "POST", token: guest.token, body: {} })).status).toBe(403);
+      expect((await request("/web/db_ui/kpi/1", { method: "PATCH", token: guest.token, body: {} })).status).toBe(403);
+      expect((await request("/web/db_ui/kpi/1", { method: "DELETE", token: guest.token })).status).toBe(403);
       expect(
         (
           await request("/web/db_ui/guest", {
