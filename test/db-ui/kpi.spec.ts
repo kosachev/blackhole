@@ -8,8 +8,12 @@ import {
   DEFAULT_SETTINGS,
   detailCsv,
   filterRows,
+  formatMskDateTimeLocal,
   type KpiReportRow,
   type KpiRow,
+  managerStorageValue,
+  normalizeLeadId,
+  parseMskDateTimeLocal,
   summarize,
   summaryCsv,
   validSettings,
@@ -142,5 +146,18 @@ describe("KPI report", () => {
     const counted = applyDedupe(rows, "remove").counted;
     expect(counted.map((r) => r.id)).toEqual([3]);
     expect(summarize(counted, settings).reduce((sum, g) => sum + g.amount, 0)).toBe(10000);
+  });
+  test("normalizes lead IDs, resolves manager storage values and converts MSK datetime-local", () => {
+    expect(normalizeLeadId("  123456  ")).toBe("123456");
+    expect(normalizeLeadId("https://gerda.amocrm.ru/leads/detail/98765432?tab=1")).toBe("98765432");
+    expect(managerStorageValue("1109421", settings)).toBe("Manager-1");
+    expect(managerStorageValue("Manager-2", settings)).toBe("Manager-2");
+    expect(managerStorageValue("custom-99", settings)).toBe("custom-99");
+
+    const parsed = parseMskDateTimeLocal("2026-09-28T00:00");
+    expect(parsed).toBe(start);
+    expect(formatMskDateTimeLocal(start + 14 * 3600 + 35 * 60)).toBe("2026-09-28T14:35");
+    expect(parseMskDateTimeLocal("2026-02-30T12:00")).toBeNull();
+    expect(parseMskDateTimeLocal("invalid")).toBeNull();
   });
 });

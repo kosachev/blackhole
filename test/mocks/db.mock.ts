@@ -19,6 +19,19 @@ export const createDbServiceMock = () => {
     kpi: {
       getKpi: mock(() => []),
       addKpi: mock(() => ({ addedRows: 0 })),
+      createKpi: mock((entry: Record<string, unknown>) => ({
+        id: 1,
+        kpiReachedAt: null,
+        leadCreatedAt: null,
+        leadId: "",
+        responsibleUser: "",
+        statusUser: "",
+        kpiType: "",
+        price: null,
+        ...entry,
+      })),
+      updateResponsibleUser: mock(() => 1),
+      deleteKpi: mock(() => true),
     },
     kv: {
       get: mock((key: string) => kvStore.get(key) ?? null),

@@ -68,9 +68,41 @@ export function dedupeMode(settings: Settings): DedupeMode {
 export function managerId(value: string, settings: Settings): string {
   return settings.managers.find((m) => m.id === value || m.alias === value)?.id ?? value;
 }
+export function managerStorageValue(value: string, settings: Settings): string {
+  const manager = settings.managers.find((m) => m.id === value || m.alias === value);
+  return manager ? manager.alias || manager.id : value;
+}
 export function managerName(value: string, settings: Settings): string {
   const manager = settings.managers.find((m) => m.id === value || m.alias === value);
   return manager ? `${manager.name} (${manager.id})` : value || "Не указан";
+}
+export function normalizeLeadId(raw: string): string {
+  const trimmed = raw.trim();
+  const match = trimmed.match(/\/leads\/detail\/(\d+)/i);
+  return match ? match[1] : trimmed;
+}
+export function parseMskDateTimeLocal(value: string): number | null {
+  const match = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (!match) return null;
+  const [, y, m, d, hh, mm, ss = "00"] = match;
+  const iso = `${y}-${m}-${d}T${hh}:${mm}:${ss}`;
+  const utc = Date.parse(`${iso}Z`);
+  if (!Number.isFinite(utc) || new Date(utc).toISOString().slice(0, 19) !== iso) return null;
+  const ts = Math.floor(utc / 1000) - 3 * 3600;
+  return ts >= 0 ? ts : null;
+}
+export function formatMskDateTimeLocal(timestamp: number): string {
+  const parts = new Intl.DateTimeFormat("ru-RU", {
+    timeZone: "Europe/Moscow",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(timestamp * 1000));
+  const p = (t: Intl.DateTimeFormatPartTypes) => parts.find((x) => x.type === t)?.value ?? "";
+  return `${p("year")}-${p("month")}-${p("day")}T${p("hour")}:${p("minute")}`;
 }
 export function stageName(value: string, settings: Settings): string {
   return settings.stages.find((s) => s.id === value)?.name ?? (value || "Не указан");
