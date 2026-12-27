@@ -4,12 +4,21 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>GERDA · Отчёты</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- APP_STYLE -->
   </head>
   <body>
     <section id="login-panel" class="auth-screen">
       <div class="auth-card">
-        <p class="eyebrow">GERDA · Отчёты</p>
+        <div class="auth-brand">
+          <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true">
+            <path d="M9 2.2 16.2 14.8H1.8L9 2.2Z" fill="currentColor" />
+          </svg>
+          <span>GERDA</span>
+          <span class="slash">/</span>
+          <span class="muted">Отчёты</span>
+        </div>
         <h1>Вход</h1>
         <form id="login-form" class="auth-form">
           <label class="field">
@@ -23,7 +32,22 @@
                 maxlength="1024"
                 autofocus
               />
-              <button id="toggle-password" type="button" class="btn-inline" aria-label="Показать пароль">👁</button>
+              <button id="toggle-password" type="button" class="btn-inline" aria-label="Показать пароль">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
             </div>
           </label>
           <button id="login-button" type="submit" class="btn-primary full">Войти</button>
@@ -32,267 +56,492 @@
       </div>
     </section>
 
-    <div id="workspace" hidden>
-      <header class="topbar">
-        <div class="topbar-inner">
-          <div class="topbar-group">
-            <div class="brand"><span class="brand-dot"></span><b>GERDA</b></div>
-            <nav class="tabs" aria-label="Разделы отчётов">
-              <button id="tab-kpi-btn" type="button" class="tab-btn active">KPI менеджеров</button>
-              <button id="tab-cdek-btn" type="button" class="tab-btn">Стоимость СДЭК</button>
-              <button id="tab-hangs-btn" type="button" class="tab-btn">Зависания СДЭК</button>
-              <button id="tab-demo-btn" type="button" class="tab-btn">WebSocket</button>
-            </nav>
-            <span id="guest-info" class="badge badge-accent" hidden></span>
+    <div id="workspace" class="shell" hidden>
+      <div id="sidebar-backdrop" class="backdrop" hidden></div>
+      <aside id="sidebar" class="sidebar" aria-label="Навигация">
+        <div class="sidebar-head">
+          <div class="brand">
+            <svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true">
+              <path d="M9 2.2 16.2 14.8H1.8L9 2.2Z" fill="currentColor" />
+            </svg>
+            <span class="brand-name">GERDA</span>
           </div>
-          <div class="topbar-group">
-            <span id="sync-status" class="sync-status" role="status" aria-live="polite"></span>
-            <button id="reload" type="button" class="btn-secondary btn-sm">Обновить</button>
-            <button
-              id="open-settings"
-              type="button"
-              class="btn-secondary btn-sm"
-              aria-haspopup="dialog"
-              aria-controls="settings-drawer"
+          <button
+            id="sidebar-toggle"
+            type="button"
+            class="btn-ghost btn-sm icon-only"
+            aria-label="Свернуть панель"
+            title="Свернуть панель"
+          >
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
             >
-              Настройки
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <path d="M9 4v16" />
+            </svg>
+          </button>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Разделы отчётов">
+          <div class="nav-group">
+            <span class="nav-label">Отчёты</span>
+            <button id="tab-kpi-btn" type="button" class="side-tab active" title="KPI менеджеров">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 19h16M7 15v-4m5 4V7m5 8v-6" />
+              </svg>
+              <span>KPI менеджеров</span>
+            </button>
+            <button id="tab-cdek-btn" type="button" class="side-tab" title="Стоимость СДЭК">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"
+                />
+                <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
+              </svg>
+              <span>Стоимость СДЭК</span>
+            </button>
+            <button id="tab-hangs-btn" type="button" class="side-tab" title="Зависания СДЭК">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+              <span>Зависания СДЭК</span>
+            </button>
+          </div>
+          <div class="nav-group">
+            <span class="nav-label">Сервис</span>
+            <button id="tab-demo-btn" type="button" class="side-tab" title="WebSocket">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2 12h4l3-7 4 14 3-7h6" />
+              </svg>
+              <span>WebSocket</span>
+            </button>
+          </div>
+        </nav>
+
+        <div class="sidebar-foot">
+          <span id="sync-status" class="sync-status mono" role="status" aria-live="polite"></span>
+        </div>
+      </aside>
+
+      <div class="shell-main">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button
+              id="mobile-nav-btn"
+              type="button"
+              class="btn-ghost btn-sm icon-only mobile-only"
+              aria-label="Открыть меню"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            </button>
+            <div id="guest-brand" class="brand" hidden>
+              <svg width="15" height="15" viewBox="0 0 18 18" aria-hidden="true">
+                <path d="M9 2.2 16.2 14.8H1.8L9 2.2Z" fill="currentColor" />
+              </svg>
+              <span class="brand-name">GERDA</span>
+              <span class="slash">/</span>
+            </div>
+            <span id="topbar-title" class="topbar-title">KPI менеджеров</span>
+            <span id="guest-info" class="badge badge-info" hidden></span>
+          </div>
+
+          <div id="hangs-subtabs" class="top-subtabs" role="tablist" aria-label="Подразделы зависаний СДЭК" hidden>
+            <button id="hangs-subtab-check-btn" type="button" class="top-subtab active" role="tab" aria-selected="true">
+              <span>Проверка</span>
+              <span id="hangs-subtab-check-count" class="count-tag" hidden>0</span>
+            </button>
+            <button id="hangs-subtab-watch-btn" type="button" class="top-subtab" role="tab" aria-selected="false">
+              <span>На контроль</span>
+              <span id="hangs-subtab-watch-count" class="count-tag" hidden>0</span>
+            </button>
+            <button
+              id="hangs-subtab-skipped-btn"
+              type="button"
+              class="top-subtab"
+              role="tab"
+              aria-selected="false"
+              hidden
+            >
+              <span>Без даты</span>
+              <span id="hangs-subtab-skipped-count" class="count-tag">0</span>
+            </button>
+            <button id="hangs-subtab-cron-btn" type="button" class="top-subtab" role="tab" aria-selected="false">
+              <span id="hangs-subtab-cron-dot" class="status-dot"></span>
+              <span>Расписание</span>
+            </button>
+          </div>
+
+          <div class="topbar-right">
+            <div id="kpi-topbar-actions" class="topbar-group">
+              <button
+                id="open-settings"
+                type="button"
+                class="btn-sm"
+                aria-haspopup="dialog"
+                aria-controls="settings-drawer"
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="3" />
+                  <path
+                    d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
+                  />
+                </svg>
+                <span>Настройки</span>
+              </button>
+              <button id="kpi-add-open" class="btn-primary btn-sm" type="button">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                <span>Запись</span>
+              </button>
+            </div>
+            <button id="reload" type="button" class="btn-sm" title="Обновить активный раздел">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+              <span class="hide-sm">Обновить</span>
             </button>
             <button
               id="theme-toggle"
               type="button"
-              class="btn-secondary btn-sm"
+              class="btn-sm icon-only"
               aria-label="Переключить тему"
               title="Переключить тему"
             >
-              <span class="theme-sun">☀</span><span class="theme-moon">☾</span>
+              <svg
+                class="theme-sun"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="4" />
+                <path
+                  d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"
+                />
+              </svg>
+              <svg
+                class="theme-moon"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
+              </svg>
             </button>
             <button id="logout" type="button" class="btn-ghost btn-sm">Выйти</button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main class="container">
-        <section id="tab-kpi" aria-label="KPI менеджеров">
-          <section class="panel toolbar">
-            <form id="filters" class="filters">
-              <label class="field"><span>С даты (МСК)</span><input id="from" type="date" required /></label>
-              <label class="field"><span>По дату (МСК)</span><input id="to" type="date" required /></label>
-              <label id="manager-filter" class="field grow"
-                ><span>Менеджер</span
-                ><select id="manager"></select
-              ></label>
-              <button type="submit" class="btn-primary">Показать</button>
+        <main class="container">
+          <section id="tab-kpi" class="page" aria-label="KPI менеджеров">
+            <form id="filters" class="toolbar">
+              <div class="toolbar-main">
+                <input id="from" type="hidden" />
+                <input id="to" type="hidden" />
+                <div id="kpi-calendar"></div>
+                <div id="manager-filter" class="select-wrap">
+                  <svg
+                    class="select-prefix"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M5 20a7 7 0 0 1 14 0" />
+                  </svg>
+                  <select id="manager" aria-label="Менеджер"></select>
+                </div>
+              </div>
             </form>
-            <div class="presets-row">
-              <div id="kpi-presets" class="chips"></div>
-              <span class="muted small">Период по Москве (00:00–24:00), по времени KPI в базе</span>
-            </div>
-          </section>
 
-          <p id="error" class="alert alert-danger" role="alert" hidden></p>
+            <p id="error" class="alert alert-danger" role="alert" hidden></p>
 
-          <section id="report" class="stack" hidden>
-            <div class="stats">
-              <article class="stat stat-accent stat-wide">
-                <div class="stat-label">Итого начислено</div>
-                <div id="total" class="stat-val"></div>
-                <div id="report-period" class="stat-meta"></div>
-              </article>
-              <article class="stat">
-                <div class="stat-label">Записей в расчёте</div>
-                <div id="kpi-counted" class="stat-val"></div>
-                <div id="kpi-counted-meta" class="stat-meta"></div>
-              </article>
-              <article class="stat">
-                <div class="stat-label">Средний KPI за запись</div>
-                <div id="kpi-avg" class="stat-val"></div>
-                <div id="kpi-avg-meta" class="stat-meta"></div>
-              </article>
-              <article class="stat stat-wide">
-                <div class="stat-label">По этапам (в расчёте)</div>
-                <div id="kpi-stages" class="chips"></div>
-              </article>
-            </div>
+            <section id="report" class="page-body" hidden>
+              <div class="kpi-overview">
+                <aside class="kpi-total-card">
+                  <div class="kpi-total-top">
+                    <div class="row-between">
+                      <span class="metric-label">Итого начислено</span>
+                      <button id="summary-csv" class="btn-ghost btn-xs" type="button" title="Скачать сводку CSV">
+                        CSV
+                      </button>
+                    </div>
+                    <div id="total" class="kpi-total-val"></div>
+                  </div>
+                  <dl class="kv-list">
+                    <div class="kv-row">
+                      <dt>Записей</dt>
+                      <dd id="kpi-counted" class="mono"></dd>
+                    </div>
+                    <div class="kv-row">
+                      <dt>Средний KPI</dt>
+                      <dd id="kpi-avg" class="mono"></dd>
+                    </div>
+                    <div id="kpi-dups-row" class="kv-row" hidden>
+                      <dt>Скрыто дублей</dt>
+                      <dd id="kpi-dups-val" class="mono"></dd>
+                    </div>
+                    <div id="kpi-unrated-row" class="kv-row" hidden>
+                      <dt>Без ставки</dt>
+                      <dd id="kpi-unrated-val" class="mono num-warn"></dd>
+                    </div>
+                  </dl>
+                </aside>
 
-            <div id="warnings" class="stack-sm" hidden></div>
-
-            <section class="panel">
-              <div class="panel-head">
-                <div>
-                  <h2>Сводка по менеджерам</h2>
-                  <p class="muted small">Клик по строке фильтрует детализацию ниже</p>
-                </div>
-                <button id="summary-csv" class="btn-secondary btn-sm" type="button">Сводка CSV</button>
-              </div>
-              <div class="table-scroll">
-                <table class="kpi-summary-table">
-                  <caption class="sr-only">
-                    Сводка KPI по менеджерам и этапам
-                  </caption>
-                  <colgroup>
-                    <col class="kpi-sum-col-mgr" />
-                    <col class="kpi-sum-col-stage" />
-                    <col class="kpi-sum-col-count" />
-                    <col class="kpi-sum-col-amount" />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th>Менеджер</th>
-                      <th>Этап</th>
-                      <th class="number">Количество</th>
-                      <th class="number">Сумма, ₽</th>
-                    </tr>
-                  </thead>
-                  <tbody id="summary-body"></tbody>
-                </table>
-              </div>
-            </section>
-
-            <section class="panel">
-              <div class="panel-head">
-                <div>
-                  <h2>Сделки и начисления</h2>
-                  <p id="detail-note" class="muted small"></p>
-                </div>
-                <div class="panel-actions">
-                  <button id="kpi-add-open" class="btn-primary btn-sm" type="button">+ Добавить запись</button>
-                  <button id="detail-csv" class="btn-secondary btn-sm" type="button">Детализация CSV</button>
+                <div class="matrix-card">
+                  <div class="matrix-scroll">
+                    <table class="compact matrix-table">
+                      <caption class="sr-only">
+                        Сводка KPI по менеджерам и этапам
+                      </caption>
+                      <colgroup id="summary-cols"></colgroup>
+                      <thead id="summary-head"></thead>
+                      <tbody id="summary-body"></tbody>
+                      <tfoot id="summary-foot"></tfoot>
+                    </table>
+                  </div>
                 </div>
               </div>
-              <div class="table-tools">
-                <input
-                  id="detail-search"
-                  type="search"
-                  placeholder="Поиск по ID сделки, записи, менеджеру…"
-                  aria-label="Поиск"
-                />
-                <select id="detail-stage" aria-label="Этап">
-                  <option value="">Все этапы</option>
-                </select>
-                <label id="detail-dups-wrap" class="chip-check" hidden>
-                  <input id="detail-dups-only" type="checkbox" /><span id="detail-dups-label">Только дубли</span>
-                </label>
-                <button id="detail-reset" type="button" class="btn-ghost btn-sm" hidden>Сбросить фильтры</button>
-              </div>
-              <div class="table-scroll">
-                <table class="compact kpi-detail-table">
-                  <caption class="sr-only">
-                    Детализация начислений
-                  </caption>
-                  <colgroup>
-                    <col class="kpi-col-id" />
-                    <col class="kpi-col-lead" />
-                    <col class="kpi-col-resp" />
-                    <col class="kpi-col-status" />
-                    <col class="kpi-col-stage" />
-                    <col class="kpi-col-price" />
-                    <col class="kpi-col-rate" />
-                    <col class="kpi-col-created" />
-                    <col class="kpi-col-reached" />
-                    <col id="detail-actions-col" class="kpi-col-actions" />
-                  </colgroup>
-                  <thead id="detail-head">
-                    <tr>
-                      <th><button type="button" class="sort-btn" data-sort="id">ID</button></th>
-                      <th>
-                        <button type="button" class="sort-btn" data-sort="leadId">Сделка</button>
-                      </th>
-                      <th>
-                        <button type="button" class="sort-btn" data-sort="responsible">Ответственный</button>
-                      </th>
-                      <th>
-                        <button type="button" class="sort-btn" data-sort="statusUser">Изменил статус</button>
-                      </th>
-                      <th>
-                        <button type="button" class="sort-btn" data-sort="stage">Этап</button>
-                      </th>
-                      <th class="number">
-                        <button type="button" class="sort-btn num" data-sort="price">Сумма, ₽</button>
-                      </th>
-                      <th class="number">
-                        <button type="button" class="sort-btn num" data-sort="rate">KPI, ₽</button>
-                      </th>
-                      <th>
-                        <button type="button" class="sort-btn" data-sort="leadCreatedAt">Создана (МСК)</button>
-                      </th>
-                      <th>
-                        <button type="button" class="sort-btn" data-sort="kpiReachedAt">Время KPI (МСК)</button>
-                      </th>
-                      <th id="detail-actions-head" class="kpi-actions-head">
-                        <span class="sr-only">Действия</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody id="detail-body"></tbody>
-                </table>
-              </div>
-              <div class="table-foot">
-                <label class="muted small"
-                  >Строк:
-                  <select id="page-size">
-                    <option value="25">25</option>
-                    <option value="50" selected>50</option>
-                    <option value="100">100</option>
+
+              <div id="warnings" class="stack-sm" hidden></div>
+
+              <section class="section">
+                <div class="table-tools">
+                  <input
+                    id="detail-search"
+                    type="search"
+                    placeholder="Поиск по ID, сделке, менеджеру…"
+                    aria-label="Поиск"
+                  />
+                  <select id="detail-stage" aria-label="Этап">
+                    <option value="">Все этапы</option>
                   </select>
-                </label>
-                <span id="page" class="muted small"></span>
-                <div class="pager">
-                  <button id="previous" type="button" class="btn-secondary btn-sm">Назад</button>
-                  <button id="next" type="button" class="btn-secondary btn-sm">Далее</button>
+                  <label id="detail-dups-wrap" class="chip-check" hidden>
+                    <input id="detail-dups-only" type="checkbox" /><span id="detail-dups-label">Только дубли</span>
+                  </label>
+                  <div id="detail-active-filters" class="chips" hidden></div>
+                  <button id="detail-reset" type="button" class="btn-ghost btn-sm" hidden>Сбросить</button>
+                  <button id="detail-csv" class="btn-sm tools-right" type="button">Экспорт CSV</button>
                 </div>
-              </div>
+                <div class="table-wrap">
+                  <table class="compact kpi-detail-table">
+                    <caption class="sr-only">
+                      Детализация начислений
+                    </caption>
+                    <colgroup>
+                      <col class="kpi-col-id" />
+                      <col class="kpi-col-lead" />
+                      <col class="kpi-col-resp" />
+                      <col class="kpi-col-status" />
+                      <col class="kpi-col-stage" />
+                      <col class="kpi-col-price" />
+                      <col class="kpi-col-rate" />
+                      <col class="kpi-col-created" />
+                      <col class="kpi-col-reached" />
+                      <col id="detail-actions-col" class="kpi-col-actions" />
+                    </colgroup>
+                    <thead id="detail-head">
+                      <tr>
+                        <th><button type="button" class="sort-btn" data-sort="id">ID</button></th>
+                        <th><button type="button" class="sort-btn" data-sort="leadId">Сделка</button></th>
+                        <th><button type="button" class="sort-btn" data-sort="responsible">Ответственный</button></th>
+                        <th><button type="button" class="sort-btn" data-sort="statusUser">Изменил статус</button></th>
+                        <th><button type="button" class="sort-btn" data-sort="stage">Этап</button></th>
+                        <th class="number">
+                          <button type="button" class="sort-btn num" data-sort="price">Сумма, ₽</button>
+                        </th>
+                        <th class="number">
+                          <button type="button" class="sort-btn num" data-sort="rate">KPI, ₽</button>
+                        </th>
+                        <th><button type="button" class="sort-btn" data-sort="leadCreatedAt">Создана (МСК)</button></th>
+                        <th>
+                          <button type="button" class="sort-btn" data-sort="kpiReachedAt">Время KPI (МСК)</button>
+                        </th>
+                        <th id="detail-actions-head" class="kpi-actions-head"><span class="sr-only">Действия</span></th>
+                      </tr>
+                    </thead>
+                    <tbody id="detail-body"></tbody>
+                  </table>
+                </div>
+                <div class="table-foot">
+                  <label class="muted small rows-select">
+                    Строк
+                    <select id="page-size">
+                      <option value="25">25</option>
+                      <option value="50" selected>50</option>
+                      <option value="100">100</option>
+                    </select>
+                  </label>
+                  <span id="page" class="muted small mono"></span>
+                  <div class="pager">
+                    <button id="previous" type="button" class="btn-sm">Назад</button>
+                    <button id="next" type="button" class="btn-sm">Далее</button>
+                  </div>
+                </div>
+              </section>
             </section>
           </section>
-        </section>
 
-        <section id="tab-cdek" aria-label="Стоимость СДЭК" hidden>
-          <section class="panel toolbar">
-            <form id="cdek-filters" class="filters">
-              <label class="field"><span>С даты</span><input id="cdek-from" type="date" required /></label>
-              <label class="field"><span>По дату</span><input id="cdek-to" type="date" required /></label>
-              <button id="cdek-submit" type="submit" class="btn-primary">Рассчитать</button>
+          <section id="tab-cdek" class="page" aria-label="Стоимость СДЭК" hidden>
+            <form id="cdek-filters" class="toolbar">
+              <div class="toolbar-main">
+                <input id="cdek-from" type="hidden" />
+                <input id="cdek-to" type="hidden" />
+                <div id="cdek-calendar"></div>
+                <button id="cdek-submit" type="submit" class="btn-sm">Пересчитать</button>
+              </div>
+              <span id="cdek-status" class="muted small mono toolbar-actions" role="status" aria-live="polite"></span>
             </form>
-            <div class="presets-row">
-              <div id="cdek-presets" class="chips"></div>
-              <span id="cdek-status" class="muted small" role="status" aria-live="polite"></span>
-            </div>
-          </section>
 
-          <div id="cdek-error" class="alert alert-danger row-between" role="alert" hidden>
-            <span id="cdek-error-text"></span>
-            <button id="cdek-retry" type="button" class="btn-secondary btn-sm">Повторить</button>
-          </div>
-
-          <div id="cdek-report" class="stack" hidden>
-            <div class="stats">
-              <article class="stat">
-                <div class="stat-label">Текущая дельта</div>
-                <div id="cdek-stored" class="stat-val"></div>
-                <div class="stat-meta">Расчёт в БД</div>
-              </article>
-              <article class="stat">
-                <div class="stat-label">Лимит в конфиге</div>
-                <div id="cdek-max" class="stat-val"></div>
-                <div class="stat-meta">Макс. надбавка</div>
-              </article>
-              <article class="stat stat-accent">
-                <div class="stat-label">Итоговая надбавка</div>
-                <div id="cdek-final" class="stat-val"></div>
-                <div class="stat-meta">Текущее значение</div>
-              </article>
-              <article class="stat">
-                <div class="stat-label">Средняя за период</div>
-                <div id="cdek-total" class="stat-val"></div>
-                <div id="cdek-period" class="stat-meta"></div>
-              </article>
+            <div id="cdek-error" class="alert alert-danger row-between" role="alert" hidden>
+              <span id="cdek-error-text"></span>
+              <button id="cdek-retry" type="button" class="btn-sm">Повторить</button>
             </div>
-            <section class="panel">
-              <div class="panel-head"><h2>Дельта СДЭК по месяцам</h2></div>
-              <div class="table-scroll">
-                <table class="compact">
+
+            <div id="cdek-report" class="page-body" hidden>
+              <div class="metrics">
+                <article class="metric">
+                  <div class="metric-label">Дельта в БД</div>
+                  <div id="cdek-stored" class="metric-val"></div>
+                </article>
+                <article class="metric">
+                  <div class="metric-label">Лимит конфига</div>
+                  <div id="cdek-max" class="metric-val"></div>
+                </article>
+                <article class="metric">
+                  <div class="metric-label">Итоговая надбавка</div>
+                  <div id="cdek-final" class="metric-val"></div>
+                </article>
+                <article class="metric">
+                  <div class="metric-label">Средняя за период</div>
+                  <div id="cdek-total" class="metric-val"></div>
+                  <div id="cdek-period" class="metric-meta"></div>
+                </article>
+              </div>
+
+              <div class="table-wrap">
+                <table class="compact cdek-table">
                   <caption class="sr-only">
                     Дельта СДЭК по месяцам
                   </caption>
+                  <colgroup>
+                    <col class="cdek-col-period" />
+                    <col class="cdek-col-count" />
+                    <col class="cdek-col-num" />
+                    <col class="cdek-col-num" />
+                    <col class="cdek-col-ret" />
+                    <col class="cdek-col-exp" />
+                    <col class="cdek-col-num" />
+                    <col class="cdek-col-avg" />
+                  </colgroup>
                   <thead>
                     <tr>
                       <th>Период</th>
@@ -308,92 +557,143 @@
                   <tbody id="cdek-months-body"></tbody>
                 </table>
               </div>
-            </section>
-          </div>
-        </section>
-
-        <section id="tab-hangs" aria-label="Зависания СДЭК" hidden>
-          <div class="stack-lg">
-            <section class="panel toolbar">
-              <form id="hangs-check-form" class="filters">
-                <label class="field">
-                  <span>Порог (дней &ge;)</span>
-                  <input id="hangs-threshold" type="number" min="0" step="1" required />
-                </label>
-                <label class="field grow">
-                  <span>ID статусов amoCRM</span>
-                  <input id="hangs-amo-statuses" type="text" placeholder="12601911, 30999157" required />
-                </label>
-                <label class="field grow">
-                  <span>Коды статусов СДЭК (пусто = все)</span>
-                  <input id="hangs-cdek-statuses" type="text" placeholder="Напр. 3, 10, 12" />
-                </label>
-                <button id="hangs-check-btn" type="submit" class="btn-primary">Проверить сейчас</button>
-              </form>
-              <div class="presets-row">
-                <div class="chips-group">
-                  <span class="muted small">Порог:</span>
-                  <div id="hangs-threshold-presets" class="chips"></div>
-                </div>
-                <span id="hangs-status" class="muted small" role="status" aria-live="polite"></span>
-              </div>
-              <div class="presets-row">
-                <div class="chips-group">
-                  <span class="muted small">Статусы amoCRM:</span>
-                  <div id="hangs-amo-chips" class="chips"></div>
-                </div>
-              </div>
-            </section>
-
-            <div id="hangs-error" class="alert alert-danger row-between" role="alert" hidden>
-              <span id="hangs-error-text"></span>
-              <button id="hangs-retry" type="button" class="btn-secondary btn-sm">Повторить</button>
             </div>
+          </section>
 
-            <div id="hangs-report" class="stack" hidden>
-              <div class="stats">
-                <article class="stat stat-accent">
-                  <div class="stat-label">Зависших сделок</div>
-                  <div id="hangs-total-stuck" class="stat-val"></div>
-                  <div id="hangs-total-meta" class="stat-meta"></div>
-                </article>
-                <article class="stat">
-                  <div class="stat-label">Прямые (не возврат)</div>
-                  <div id="hangs-direct-count" class="stat-val"></div>
-                  <div class="stat-meta">В пути к клиенту</div>
-                </article>
-                <article class="stat">
-                  <div class="stat-label">Возвраты</div>
-                  <div id="hangs-return-count" class="stat-val"></div>
-                  <div class="stat-meta">Статус 30999157</div>
-                </article>
-                <article class="stat">
-                  <div class="stat-label">Всего в доставке СДЭК</div>
-                  <div id="hangs-total-active" class="stat-val"></div>
-                  <div id="hangs-active-meta" class="stat-meta"></div>
-                </article>
-              </div>
-
-              <section class="panel">
-                <div class="panel-head">
-                  <div>
-                    <h2>Сделки выше порога</h2>
-                    <p id="hangs-table-note" class="muted small"></p>
+          <section id="tab-hangs" class="page" aria-label="Зависания СДЭК" hidden>
+            <div id="hangs-pane-check" class="page-body">
+              <form id="hangs-check-form" class="hangs-controls">
+                <div class="toolbar">
+                  <div class="toolbar-main">
+                    <label class="num-pill" title="Порог зависания (дней)">
+                      <span>&ge;</span>
+                      <input id="hangs-threshold" type="number" min="0" step="1" aria-label="Порог дней" required />
+                      <span>дн.</span>
+                    </label>
+                    <div id="hangs-threshold-presets" class="seg"></div>
+                    <div id="hangs-amo-chips" class="chips"></div>
+                  </div>
+                  <div class="toolbar-actions">
+                    <span id="hangs-status" class="muted small mono" role="status" aria-live="polite"></span>
+                    <button
+                      id="hangs-adv-toggle"
+                      type="button"
+                      class="btn-ghost btn-sm"
+                      aria-expanded="false"
+                      aria-controls="hangs-adv-fields"
+                    >
+                      Коды
+                    </button>
+                    <button id="hangs-check-btn" type="submit" class="btn-primary btn-sm">Проверить</button>
                   </div>
                 </div>
-                <div class="table-tools">
-                  <input
-                    id="hangs-search"
-                    type="search"
-                    placeholder="Поиск по ID, названию, треку, статусу…"
-                    aria-label="Поиск по зависшим сделкам"
-                  />
-                  <div id="hangs-cdek-chips" class="chips"></div>
+                <div id="hangs-adv-fields" class="adv-row" hidden>
+                  <label class="field">
+                    <span>Статусы amoCRM (ID)</span>
+                    <input id="hangs-amo-statuses" class="mono" type="text" placeholder="12601911, 30999157" required />
+                  </label>
+                  <label class="field">
+                    <span>Коды СДЭК (пусто = все)</span>
+                    <input id="hangs-cdek-statuses" class="mono" type="text" placeholder="3, 10, 12" />
+                  </label>
                 </div>
-                <div class="table-scroll">
+              </form>
+
+              <div id="hangs-error" class="alert alert-danger row-between" role="alert" hidden>
+                <span id="hangs-error-text"></span>
+                <button id="hangs-retry" type="button" class="btn-sm">Повторить</button>
+              </div>
+
+              <div id="hangs-idle-hint" class="empty-box">
+                <p>Нажмите <b>«Проверить»</b>, чтобы загрузить отправления из amoCRM.</p>
+              </div>
+
+              <div id="hangs-report" class="page-body" hidden>
+                <div class="kpi-overview">
+                  <aside class="kpi-total-card">
+                    <div class="kpi-total-top">
+                      <span class="metric-label">Зависших сделок</span>
+                      <div id="hangs-total-stuck" class="kpi-total-val"></div>
+                    </div>
+                    <dl class="kv-list">
+                      <div class="kv-row">
+                        <dt>Прямые</dt>
+                        <dd id="hangs-direct-count" class="mono"></dd>
+                      </div>
+                      <div class="kv-row">
+                        <dt>Возвраты</dt>
+                        <dd id="hangs-return-count" class="mono"></dd>
+                      </div>
+                      <div class="kv-row">
+                        <dt>Всего в доставке</dt>
+                        <dd id="hangs-total-active" class="mono"></dd>
+                      </div>
+                    </dl>
+                  </aside>
+
+                  <div class="status-card">
+                    <div class="status-card-top">
+                      <span class="metric-label">Статусы СДЭК</span>
+                      <button id="hangs-cdek-reset" type="button" class="btn-ghost btn-xs" hidden>Сбросить</button>
+                    </div>
+                    <div id="hangs-cdek-chips" class="status-grid"></div>
+                  </div>
+                </div>
+
+                <section class="section">
+                  <div class="table-tools">
+                    <input
+                      id="hangs-search"
+                      type="search"
+                      placeholder="Поиск по ID, названию, треку, статусу…"
+                      aria-label="Поиск по зависшим сделкам"
+                    />
+                    <span id="hangs-table-note" class="muted small mono tools-right"></span>
+                  </div>
+                  <div class="table-wrap">
+                    <table class="compact hangs-table">
+                      <caption class="sr-only">
+                        Зависшие сделки СДЭК
+                      </caption>
+                      <colgroup>
+                        <col class="hangs-col-watch" />
+                        <col class="hangs-col-lead" />
+                        <col class="hangs-col-amo" />
+                        <col class="hangs-col-track" />
+                        <col class="hangs-col-cdek" />
+                        <col class="hangs-col-date" />
+                        <col class="hangs-col-duration" />
+                      </colgroup>
+                      <thead id="hangs-head">
+                        <tr>
+                          <th class="watch-head"><span class="sr-only">На контроль</span></th>
+                          <th><button type="button" class="sort-btn" data-sort="leadId">Сделка</button></th>
+                          <th><button type="button" class="sort-btn" data-sort="statusId">Статус amoCRM</button></th>
+                          <th><button type="button" class="sort-btn" data-sort="trackcode">Трек СДЭК</button></th>
+                          <th><button type="button" class="sort-btn" data-sort="cdekStatus">Статус СДЭК</button></th>
+                          <th><button type="button" class="sort-btn" data-sort="statusDate">Дата (МСК)</button></th>
+                          <th class="number">
+                            <button type="button" class="sort-btn num" data-sort="duration">Висит</button>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody id="hangs-body"></tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+            </div>
+
+            <div id="hangs-pane-watch" class="page-body" hidden>
+              <section class="section" id="hangs-watch-panel">
+                <div class="section-head">
+                  <span class="muted small">Локальный список в этом браузере</span>
+                  <span id="hangs-watch-note" class="muted small mono"></span>
+                </div>
+                <div class="table-wrap">
                   <table class="compact hangs-table">
                     <caption class="sr-only">
-                      Зависшие сделки СДЭК
+                      Сделки на контроле
                     </caption>
                     <colgroup>
                       <col class="hangs-col-watch" />
@@ -404,40 +704,30 @@
                       <col class="hangs-col-date" />
                       <col class="hangs-col-duration" />
                     </colgroup>
-                    <thead id="hangs-head">
+                    <thead>
                       <tr>
                         <th class="watch-head"><span class="sr-only">На контроль</span></th>
-                        <th><button type="button" class="sort-btn" data-sort="leadId">Сделка</button></th>
-                        <th><button type="button" class="sort-btn" data-sort="statusId">Статус amoCRM</button></th>
-                        <th><button type="button" class="sort-btn" data-sort="trackcode">Трек СДЭК</button></th>
-                        <th>
-                          <button type="button" class="sort-btn" data-sort="cdekStatus">Последний статус СДЭК</button>
-                        </th>
-                        <th>
-                          <button type="button" class="sort-btn" data-sort="statusDate">Дата статуса (МСК)</button>
-                        </th>
-                        <th class="number">
-                          <button type="button" class="sort-btn num" data-sort="duration">Висит</button>
-                        </th>
+                        <th>Сделка</th>
+                        <th>Статус amoCRM</th>
+                        <th>Трек СДЭК</th>
+                        <th>Статус СДЭК</th>
+                        <th>Дата (МСК)</th>
+                        <th class="number">Висит</th>
                       </tr>
                     </thead>
-                    <tbody id="hangs-body"></tbody>
+                    <tbody id="hangs-watch-body"></tbody>
                   </table>
                 </div>
               </section>
+            </div>
 
-              <section class="panel" id="hangs-skipped-panel" hidden>
-                <div class="panel-head">
-                  <div>
-                    <h2>Без распознанной даты в статусе СДЭК</h2>
-                    <p class="muted small">
-                      Эти сделки не попали в основную таблицу: дату последнего статуса не удалось разобрать из поля
-                      статуса СДЭК.
-                    </p>
-                  </div>
-                  <span id="hangs-skipped-note" class="muted small"></span>
+            <div id="hangs-pane-skipped" class="page-body" hidden>
+              <section class="section" id="hangs-skipped-panel">
+                <div class="section-head">
+                  <span class="muted small">Сделки без распознанной даты в статусе СДЭК</span>
+                  <span id="hangs-skipped-note" class="muted small mono"></span>
                 </div>
-                <div class="table-scroll">
+                <div class="table-wrap">
                   <table class="compact hangs-table">
                     <caption class="sr-only">
                       Сделки без распознанной даты в статусе СДЭК
@@ -457,8 +747,8 @@
                         <th>Сделка</th>
                         <th>Статус amoCRM</th>
                         <th>Трек СДЭК</th>
-                        <th>Последний статус СДЭК</th>
-                        <th>Дата статуса (МСК)</th>
+                        <th>Статус СДЭК</th>
+                        <th>Дата (МСК)</th>
                         <th class="number">Висит</th>
                       </tr>
                     </thead>
@@ -468,143 +758,88 @@
               </section>
             </div>
 
-            <section class="panel" id="hangs-watch-panel">
-              <div class="panel-head">
-                <div>
-                  <h2>На контроль</h2>
-                  <p class="muted small">Отмеченные сделки. Список хранится только в этом браузере (localStorage).</p>
+            <div id="hangs-pane-cron" class="page-body" hidden>
+              <section class="section section-narrow">
+                <div class="section-head">
+                  <h2>Cron &rarr; Telegram</h2>
+                  <span id="hangs-cron-meta" class="muted small mono"></span>
                 </div>
-                <span id="hangs-watch-note" class="muted small"></span>
-              </div>
-              <div class="table-scroll">
-                <table class="compact hangs-table">
-                  <caption class="sr-only">
-                    Сделки на контроле
-                  </caption>
-                  <colgroup>
-                    <col class="hangs-col-watch" />
-                    <col class="hangs-col-lead" />
-                    <col class="hangs-col-amo" />
-                    <col class="hangs-col-track" />
-                    <col class="hangs-col-cdek" />
-                    <col class="hangs-col-date" />
-                    <col class="hangs-col-duration" />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th class="watch-head"><span class="sr-only">На контроль</span></th>
-                      <th>Сделка</th>
-                      <th>Статус amoCRM</th>
-                      <th>Трек СДЭК</th>
-                      <th>Последний статус СДЭК</th>
-                      <th>Дата статуса (МСК)</th>
-                      <th class="number">Висит</th>
-                    </tr>
-                  </thead>
-                  <tbody id="hangs-watch-body"></tbody>
-                </table>
-              </div>
-            </section>
 
-            <section class="panel">
-              <div class="panel-head">
-                <div>
-                  <h2>Уведомления по расписанию (Cron &rarr; Telegram)</h2>
-                  <p class="muted small">
-                    Настройки сохраняются на сервере в БД. Отправка в Telegram выполняется только по крону в часовом
-                    поясе Europe/Moscow.
-                  </p>
-                </div>
-                <span id="hangs-cron-meta" class="muted small"></span>
-              </div>
+                <div id="hangs-cron-error" class="alert alert-danger" role="alert" hidden></div>
 
-              <div id="hangs-cron-error" class="alert alert-danger" role="alert" hidden></div>
-
-              <form id="hangs-cron-form" class="cron-form">
-                <label class="chip-check cron-toggle">
-                  <input id="hangs-cron-enabled" type="checkbox" />
-                  <span>Включить автоматическую проверку по крону</span>
-                </label>
-
-                <div class="cron-grid">
-                  <label class="field">
-                    <span>Cron (5 полей, МСК)</span>
-                    <input id="hangs-cron-expr" type="text" placeholder="45 9 * * *" required />
+                <form id="hangs-cron-form" class="surface-box cron-form">
+                  <label class="switch-row">
+                    <input id="hangs-cron-enabled" type="checkbox" />
+                    <span>Включить автоматическую проверку (МСК)</span>
                   </label>
+
+                  <div class="cron-grid">
+                    <label class="field">
+                      <span>Cron (5 полей)</span>
+                      <input id="hangs-cron-expr" class="mono" type="text" placeholder="45 9 * * *" required />
+                    </label>
+                    <label class="field">
+                      <span>Порог (дн. &ge;)</span>
+                      <input id="hangs-cron-threshold" type="number" min="0" step="1" required />
+                    </label>
+                    <label class="field">
+                      <span>Статусы amoCRM (ID)</span>
+                      <input id="hangs-cron-amo" class="mono" type="text" placeholder="12601911, 30999157" required />
+                    </label>
+                    <label class="field">
+                      <span>Коды СДЭК</span>
+                      <input id="hangs-cron-cdek" class="mono" type="text" placeholder="3, 10, 12" />
+                    </label>
+                  </div>
+
+                  <div class="chips-group">
+                    <span class="muted small">Пресеты</span>
+                    <div id="hangs-cron-presets" class="chips"></div>
+                  </div>
+
+                  <div class="chips-group">
+                    <span class="muted small">amoCRM</span>
+                    <div id="hangs-cron-amo-chips" class="chips"></div>
+                  </div>
+
                   <label class="field">
-                    <span>Порог для крона (дней &ge;)</span>
-                    <input id="hangs-cron-threshold" type="number" min="0" step="1" required />
+                    <span>Telegram Chat ID</span>
+                    <textarea
+                      id="hangs-cron-chats"
+                      class="mono"
+                      rows="2"
+                      placeholder="123456789, -100987654321"
+                    ></textarea>
                   </label>
-                  <label class="field">
-                    <span>ID статусов amoCRM</span>
-                    <input id="hangs-cron-amo" type="text" placeholder="12601911, 30999157" required />
-                  </label>
-                  <label class="field">
-                    <span>Коды статусов СДЭК (пусто = все)</span>
-                    <input id="hangs-cron-cdek" type="text" placeholder="Напр. 3, 10, 12" />
-                  </label>
-                </div>
 
-                <div class="chips-group">
-                  <span class="muted small">Пресеты cron:</span>
-                  <div id="hangs-cron-presets" class="chips"></div>
-                </div>
+                  <div class="row-between cron-foot">
+                    <span id="hangs-cron-last-run" class="muted small mono"></span>
+                    <button id="hangs-cron-save" type="submit" class="btn-primary btn-sm">Сохранить</button>
+                  </div>
+                </form>
+              </section>
+            </div>
+          </section>
 
-                <div class="chips-group">
-                  <span class="muted small">Статусы amoCRM для крона:</span>
-                  <div id="hangs-cron-amo-chips" class="chips"></div>
-                </div>
-
-                <label class="field">
-                  <span>Telegram Chat ID (через запятую или с новой строки, поддерживаются ID групп с «-»)</span>
-                  <textarea id="hangs-cron-chats" rows="2" placeholder="123456789, -100987654321"></textarea>
-                </label>
-
-                <div class="row-between">
-                  <span id="hangs-cron-last-run" class="muted small"></span>
-                  <button id="hangs-cron-save" type="submit" class="btn-primary">Сохранить настройки крона</button>
-                </div>
-              </form>
-            </section>
-          </div>
-        </section>
-
-        <section id="tab-demo" aria-label="WebSocket" hidden>
-          <div class="stack-lg">
-            <section class="panel">
-              <div class="panel-head">
-                <div>
-                  <h2>Демо WebSocket</h2>
-                  <p class="muted small">
-                    Сообщения сохраняются в памяти сервера и сразу транслируются всем открытым вкладкам.
-                  </p>
-                </div>
-                <span id="demo-status" class="badge badge-neutral" role="status" aria-live="polite"></span>
-              </div>
+          <section id="tab-demo" class="page" aria-label="WebSocket" hidden>
+            <div class="section section-narrow">
               <form id="demo-form" class="demo-form">
                 <input
                   id="demo-message"
                   type="text"
                   maxlength="500"
-                  placeholder="Текст сообщения"
+                  placeholder="Написать сообщение…"
                   autocomplete="off"
                   required
                 />
                 <button id="demo-send" type="submit" class="btn-primary">Отправить</button>
+                <span id="demo-status" class="badge badge-neutral" role="status" aria-live="polite"></span>
               </form>
-            </section>
-            <section class="panel">
-              <div class="panel-head">
-                <div>
-                  <h2>Сообщения</h2>
-                  <p class="muted small">Приходят по WebSocket-событию и по ответу на запрос.</p>
-                </div>
-              </div>
               <div id="demo-messages" class="demo-messages" aria-live="polite"></div>
-            </section>
-          </div>
-        </section>
-      </main>
+            </div>
+          </section>
+        </main>
+      </div>
     </div>
 
     <div id="settings-backdrop" class="backdrop" hidden></div>
@@ -612,13 +847,26 @@
       <div class="drawer-head">
         <div>
           <h2 id="settings-title">Настройки KPI</h2>
-          <p class="muted small">Сохраняются только в этом браузере. Ставки применяются ко всему периоду.</p>
+          <p class="muted small">Хранятся в этом браузере</p>
         </div>
-        <button id="settings-close" type="button" class="btn-ghost btn-sm" aria-label="Закрыть">✕</button>
+        <button id="settings-close" type="button" class="btn-ghost btn-sm icon-only" aria-label="Закрыть">
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
       </div>
       <form id="settings-form" class="drawer-form">
         <div class="drawer-body">
-          <div class="stack-sm">
+          <div class="drawer-section">
             <h3>Дедупликация</h3>
             <label class="field">
               <span>Режим</span>
@@ -628,13 +876,12 @@
                 <option value="remove">Убирать дубликаты</option>
               </select>
             </label>
-            <p class="muted small">В суммах участвует только последнее значение KPI по сделке.</p>
           </div>
-          <div class="stack-sm">
+          <div class="drawer-section">
             <h3>Менеджеры</h3>
             <div id="manager-settings" class="settings-list"></div>
           </div>
-          <div class="stack-sm">
+          <div class="drawer-section">
             <h3>Этапы и ставки</h3>
             <div id="stage-settings" class="settings-list"></div>
           </div>
@@ -642,8 +889,8 @@
         <div class="drawer-foot">
           <p id="settings-status" class="muted small" role="status"></p>
           <div class="row-between">
-            <button id="reset" type="button" class="btn-secondary">Сбросить</button>
-            <button type="submit" class="btn-primary">Сохранить настройки</button>
+            <button id="reset" type="button" class="btn-sm">Сбросить</button>
+            <button type="submit" class="btn-primary btn-sm">Сохранить</button>
           </div>
         </div>
       </form>
@@ -651,11 +898,21 @@
 
     <dialog id="kpi-add-dialog" class="modal" aria-labelledby="kpi-add-title">
       <div class="modal-head">
-        <div>
-          <h2 id="kpi-add-title">Добавить запись KPI</h2>
-          <p class="muted small">Сохраняется в локальную БД (SQLite).</p>
-        </div>
-        <button id="kpi-add-close" type="button" class="btn-ghost btn-sm" aria-label="Закрыть">✕</button>
+        <h2 id="kpi-add-title">Добавить запись KPI</h2>
+        <button id="kpi-add-close" type="button" class="btn-ghost btn-sm icon-only" aria-label="Закрыть">
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
       </div>
       <form id="kpi-add-form" class="modal-form">
         <div class="modal-body">
@@ -696,8 +953,8 @@
           </div>
         </div>
         <div class="modal-foot">
-          <button id="kpi-add-cancel" type="button" class="btn-secondary">Отмена</button>
-          <button id="kpi-add-submit" type="submit" class="btn-primary">Добавить</button>
+          <button id="kpi-add-cancel" type="button" class="btn-sm">Отмена</button>
+          <button id="kpi-add-submit" type="submit" class="btn-primary btn-sm">Добавить</button>
         </div>
       </form>
     </dialog>

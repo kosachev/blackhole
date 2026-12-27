@@ -44,6 +44,7 @@ import {
   type SummaryRow,
   validSettings,
 } from "./features/kpi/kpi";
+import { createCalendarPicker } from "./lib/calendar";
 import { RealtimeClient } from "./lib/realtime";
 
 const STORAGE_KEY = "gerda.db-ui.settings.v1";
@@ -51,6 +52,7 @@ const HANGS_STORAGE_KEY = "gerda.db-ui.cdek-hangs.v1";
 const HANGS_WATCH_STORAGE_KEY = "gerda.db-ui.cdek-hangs.watchlist.v1";
 const TOKEN_KEY = "gerda.db-ui.token.v1";
 const THEME_KEY = "gerda.db-ui.theme.v1";
+const SIDEBAR_KEY = "gerda.db-ui.sidebar.v1";
 const GUEST_PARAM = "g";
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -62,7 +64,6 @@ const money = (v: number) => new Intl.NumberFormat("ru-RU", { maximumFractionDig
 type SortKey =
   "id" | "leadId" | "responsible" | "statusUser" | "stage" | "price" | "rate" | "leadCreatedAt" | "kpiReachedAt";
 type HangsSortKey = "leadId" | "statusId" | "trackcode" | "cdekStatus" | "statusDate" | "duration";
-type Preset = { label: string; from: string; to: string };
 
 let token = "";
 let session = 0;
@@ -87,6 +88,7 @@ let hangsWatchlist: HangsWatchLead[] = [];
 let hangsSearch = "";
 let hangsSortKey: HangsSortKey = "duration";
 let hangsSortDir: 1 | -1 = -1;
+let activeHangsTab: "check" | "watch" | "skipped" | "cron" = "check";
 let activeTab: "kpi" | "cdek" | "hangs" | "demo" = "kpi";
 let detailSearch = "";
 let detailStage = "";
@@ -117,6 +119,30 @@ try {
 btn("theme-toggle").addEventListener("click", () => {
   setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
 });
+
+function closeMobileNav() {
+  el("sidebar").classList.remove("open");
+  el("sidebar-backdrop").hidden = true;
+}
+function setSidebarCollapsed(collapsed: boolean) {
+  el("workspace").classList.toggle("sidebar-collapsed", collapsed);
+  btn("sidebar-toggle").title = collapsed ? "Развернуть панель" : "Свернуть панель";
+  btn("sidebar-toggle").setAttribute("aria-label", btn("sidebar-toggle").title);
+  try {
+    localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0");
+  } catch {}
+}
+try {
+  if (localStorage.getItem(SIDEBAR_KEY) === "1") setSidebarCollapsed(true);
+} catch {}
+btn("sidebar-toggle").addEventListener("click", () => {
+  setSidebarCollapsed(!el("workspace").classList.contains("sidebar-collapsed"));
+});
+btn("mobile-nav-btn").addEventListener("click", () => {
+  const open = el("sidebar").classList.toggle("open");
+  el("sidebar-backdrop").hidden = !open;
+});
+el("sidebar-backdrop").addEventListener("click", closeMobileNav);
 
 // Guest / Storage init
 function decodeBase64Url(value: string): string {
@@ -226,61 +252,47 @@ function toast(text: string, tone: "ok" | "err" = "ok") {
   setTimeout(() => node.remove(), 3000);
 }
 
-function renderPresets(hostId: string, presets: Preset[], fromId: string, toId: string, onSelect: () => void) {
-  const host = el(hostId);
-  const f = inp(fromId).value;
-  const t = inp(toId).value;
-  host.replaceChildren();
-  for (const p of presets) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = p.from === f && p.to === t ? "preset-btn active" : "preset-btn";
-    b.textContent = p.label;
-    b.addEventListener("click", () => {
-      inp(fromId).value = p.from;
-      inp(toId).value = p.to;
-      onSelect();
-    });
-    host.append(b);
-  }
-}
-
-function syncKpiPresets() {
-  const cur = mskToday();
-  const yest = shiftDay(cur, -1);
-  renderPresets(
-    "kpi-presets",
-    [
+const kpiCalendar = createCalendarPicker({
+  host: el("kpi-calendar"),
+  fromInput: inp("from"),
+  toInput: inp("to"),
+  presets: () => {
+    const cur = mskToday();
+    const yest = shiftDay(cur, -1);
+    return [
       { label: "Сегодня", from: cur, to: cur },
       { label: "Вчера", from: yest, to: yest },
       { label: "7 дней", from: shiftDay(cur, -6), to: cur },
       { label: "Этот месяц", from: monthBound(cur, 0, false), to: cur },
       { label: "Прошлый месяц", from: monthBound(cur, -1, false), to: monthBound(cur, -1, true) },
-    ],
-    "from",
-    "to",
-    applyFilters,
-  );
-}
+    ];
+  },
+  onChange: () => applyFilters(),
+});
 
-function syncCdekPresets() {
-  const cur = mskToday();
-  const def = defaultCdekRange();
-  renderPresets(
-    "cdek-presets",
-    [
+const cdekCalendar = createCalendarPicker({
+  host: el("cdek-calendar"),
+  fromInput: inp("cdek-from"),
+  toInput: inp("cdek-to"),
+  presets: () => {
+    const cur = mskToday();
+    const def = defaultCdekRange();
+    return [
       { label: "2 прошлых мес.", from: def.from, to: def.to },
       { label: "Прошлый месяц", from: monthBound(cur, -1, false), to: monthBound(cur, -1, true) },
       { label: "Этот месяц", from: monthBound(cur, 0, false), to: cur },
       { label: "Этот год", from: `${cur.slice(0, 4)}-01-01`, to: cur },
-    ],
-    "cdek-from",
-    "cdek-to",
-    () => {
-      syncCdekPresets();
-      void loadCdek();
-    },
-  );
+    ];
+  },
+  onChange: () => void loadCdek(),
+});
+
+function syncKpiPresets() {
+  kpiCalendar.sync();
+}
+
+function syncCdekPresets() {
+  cdekCalendar.sync();
 }
 
 // Helpers
@@ -349,9 +361,52 @@ function renderMgrCell(row: HTMLTableRowElement, value: string) {
 }
 
 // Tabs & CDEK
+function makeSvg(paths: string, filled = false) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", filled ? "currentColor" : "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.7");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", paths);
+  svg.append(path);
+  return svg;
+}
+
+const STAR_PATH = "M12 2.5l2.9 5.88 6.5.94-4.7 4.58 1.11 6.47L12 17.3l-5.81 3.07 1.11-6.47-4.7-4.58 6.5-.94L12 2.5Z";
+const CLOSE_PATH = "M18 6L6 18M6 6l12 12";
+
+function showHangsTab(name: "check" | "watch" | "skipped" | "cron") {
+  activeHangsTab = name;
+  const tabs: ("check" | "watch" | "skipped" | "cron")[] = ["check", "watch", "skipped", "cron"];
+  for (const t of tabs) {
+    el(`hangs-pane-${t}`).hidden = t !== name;
+    const b = btn(`hangs-subtab-${t}-btn`);
+    b.classList.toggle("active", t === name);
+    b.setAttribute("aria-selected", String(t === name));
+  }
+}
+
+const TAB_TITLES: Record<"kpi" | "cdek" | "hangs" | "demo", string> = {
+  kpi: "KPI менеджеров",
+  cdek: "Стоимость СДЭК",
+  hangs: "Зависания СДЭК",
+  demo: "WebSocket",
+};
+
 function showTab(name: "kpi" | "cdek" | "hangs" | "demo") {
   if (guestMode && name !== "kpi") return;
   activeTab = name;
+  closeMobileNav();
+  el("topbar-title").textContent = TAB_TITLES[name];
+  el("hangs-subtabs").hidden = name !== "hangs";
+  el("kpi-topbar-actions").hidden = name !== "kpi" || guestMode;
   el("tab-kpi").hidden = name !== "kpi";
   el("tab-cdek").hidden = name !== "cdek";
   el("tab-hangs").hidden = name !== "hangs";
@@ -381,8 +436,10 @@ function showCdek(data: CdekDeltaResponse) {
   el("cdek-final").textContent = `${money(data.finalAddition)} ₽`;
   const { calculation } = data;
   el("cdek-total").textContent = `${money(calculation.total.averageDelta)} ₽`;
-  el("cdek-period").textContent =
-    `${calculation.months.map((m) => m.label).join(" — ") || "Нет данных"} · Сделок: ${calculation.total.dealsCount}`;
+  const months = calculation.months;
+  const rangeLabel =
+    months.length > 1 ? `${months[0].label} — ${months[months.length - 1].label}` : (months[0]?.label ?? "Нет данных");
+  el("cdek-period").textContent = `${rangeLabel} · Сделок: ${calculation.total.dealsCount}`;
   const body = el<HTMLTableSectionElement>("cdek-months-body");
   body.replaceChildren();
   if (!calculation.months.length) emptyRow(body, 8);
@@ -483,7 +540,7 @@ function hangsWatchButton(lead: CdekStuckLead | CdekSkippedLead) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = watched ? "watch-btn active" : "watch-btn";
-  b.textContent = watched ? "★" : "☆";
+  b.append(makeSvg(STAR_PATH, watched));
   b.title = watched ? "Убрать из списка «На контроль»" : "Добавить в список «На контроль»";
   b.setAttribute("aria-pressed", String(watched));
   b.setAttribute("aria-label", b.title);
@@ -547,9 +604,12 @@ function appendHangsLeadCells(row: HTMLTableRowElement, lead: HangsWatchLead, no
 function renderHangsWatchlist() {
   const body = el<HTMLTableSectionElement>("hangs-watch-body");
   body.replaceChildren();
+  const countTag = el("hangs-subtab-watch-count");
+  countTag.textContent = String(hangsWatchlist.length);
+  countTag.hidden = hangsWatchlist.length === 0;
   el("hangs-watch-note").textContent = hangsWatchlist.length ? `Сделок: ${hangsWatchlist.length}` : "";
   if (!hangsWatchlist.length) {
-    emptyRow(body, 7, "Список «На контроль» пуст. Добавьте сделку звёздочкой ☆ в таблицах выше.");
+    emptyRow(body, 7, "Список «На контроль» пуст. Отметьте сделку звёздочкой на вкладке «Проверка».");
     return;
   }
   const domain = hangsCheckResult?.amoDomain || "gerda.amocrm.ru";
@@ -563,7 +623,9 @@ function renderHangsWatchlist() {
 function renderHangsSkipped() {
   if (!hangsCheckResult) return;
   const skipped = hangsCheckResult.skippedLeads ?? [];
-  el("hangs-skipped-panel").hidden = skipped.length === 0;
+  btn("hangs-subtab-skipped-btn").hidden = skipped.length === 0;
+  el("hangs-subtab-skipped-count").textContent = String(skipped.length);
+  if (skipped.length === 0 && activeHangsTab === "skipped") showHangsTab("check");
   el("hangs-skipped-note").textContent = skipped.length ? `Пропущено: ${skipped.length}` : "";
   const body = el<HTMLTableSectionElement>("hangs-skipped-body");
   body.replaceChildren();
@@ -582,7 +644,7 @@ function syncHangsThresholdPresets() {
     const b = document.createElement("button");
     b.type = "button";
     b.className = hangsUiSettings.thresholdDays === days ? "preset-btn active" : "preset-btn";
-    b.textContent = days === 0 ? "Все (0+)" : `${days}+ д.`;
+    b.textContent = days === 0 ? "Все" : `${days}д`;
     b.addEventListener("click", () => {
       hangsUiSettings = { ...hangsUiSettings, thresholdDays: days };
       inp("hangs-threshold").value = String(days);
@@ -602,7 +664,8 @@ function renderAmoChips(hostId: string, selectedIds: number[], onToggle: (id: nu
     const b = document.createElement("button");
     b.type = "button";
     b.className = selected.has(item.id) ? "preset-btn active" : "preset-btn";
-    b.textContent = `${item.label} · ${item.id}`;
+    b.textContent = item.label;
+    b.title = `ID: ${item.id}`;
     b.addEventListener("click", () => onToggle(item.id));
     host.append(b);
   }
@@ -697,32 +760,35 @@ function readHangsUiFromInputs(): boolean {
 function renderHangsCdekChips() {
   const host = el("hangs-cdek-chips");
   host.replaceChildren();
-  if (!hangsCheckResult) return;
+  const resetBtn = btn("hangs-cdek-reset");
+  if (!hangsCheckResult) {
+    resetBtn.hidden = true;
+    return;
+  }
   const counts = new Map<string, number>();
   for (const lead of hangsCheckResult.leads) {
     const code = lead.cdekStatusCode || "—";
     counts.set(code, (counts.get(code) ?? 0) + 1);
   }
-  if (!counts.size) return;
   const selected = new Set(hangsUiSettings.cdekStatuses);
-  const allBtn = document.createElement("button");
-  allBtn.type = "button";
-  allBtn.className = selected.size === 0 ? "preset-btn active" : "preset-btn";
-  allBtn.textContent = "Все статусы СДЭК";
-  allBtn.addEventListener("click", () => {
-    hangsUiSettings = { ...hangsUiSettings, cdekStatuses: [] };
-    inp("hangs-cdek-statuses").value = "";
-    saveHangsUiSettings();
-    renderHangsReport();
-  });
-  host.append(allBtn);
+  resetBtn.hidden = selected.size === 0;
+  if (!counts.size) return;
 
-  for (const [code, cnt] of [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], "ru", { numeric: true }))) {
+  for (const [code, cnt] of [...counts.entries()].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ru", { numeric: true }),
+  )) {
     if (code === "—") continue;
     const b = document.createElement("button");
     b.type = "button";
-    b.className = selected.has(code) ? "preset-btn active" : "preset-btn";
-    b.textContent = `${cdekStatusLabel(code)} (${cnt})`;
+    b.className = selected.has(code) ? "status-tile active" : "status-tile";
+    const name = document.createElement("span");
+    name.className = "status-tile-name";
+    name.textContent = cdekStatusLabel(code);
+    const num = document.createElement("span");
+    num.className = "status-tile-cnt";
+    num.textContent = String(cnt);
+    b.append(name, num);
+    b.title = cdekStatusLabel(code);
     b.addEventListener("click", () => {
       const next = selected.has(code)
         ? hangsUiSettings.cdekStatuses.filter((item) => item !== code)
@@ -738,20 +804,20 @@ function renderHangsCdekChips() {
 
 function renderHangsReport() {
   if (!hangsCheckResult) return;
+  el("hangs-idle-hint").hidden = true;
   el("hangs-report").hidden = false;
   const now = hangsCheckResult.checkedAt;
   const matched = filterHangsLeads(hangsCheckResult.leads, hangsUiSettings, now);
+  const checkCount = el("hangs-subtab-check-count");
+  checkCount.textContent = String(matched.length);
+  checkCount.hidden = false;
   const returned = matched.filter((lead) => lead.statusId === 30999157);
   const direct = matched.filter((lead) => lead.statusId !== 30999157);
 
   el("hangs-total-stuck").textContent = String(matched.length);
-  el("hangs-total-meta").textContent = `Порог: ≥ ${hangsUiSettings.thresholdDays} дн. · Статусов СДЭК: ${
-    hangsUiSettings.cdekStatuses.length ? hangsUiSettings.cdekStatuses.join(", ") : "все"
-  }`;
   el("hangs-direct-count").textContent = String(direct.length);
   el("hangs-return-count").textContent = String(returned.length);
   el("hangs-total-active").textContent = String(hangsCheckResult.leads.length);
-  el("hangs-active-meta").textContent = `Статусы amoCRM: ${hangsUiSettings.amoStatuses.join(", ")}`;
 
   renderHangsCdekChips();
 
@@ -834,8 +900,7 @@ async function runHangsCheck() {
     if (currentSession !== session) return;
     hangsCheckResult = data;
     renderHangsReport();
-    el("hangs-status").textContent =
-      `Проверено ${dateTime(Math.floor(data.checkedAt / 1000))} МСК · в доставке: ${data.leads.length} · без даты: ${data.skippedLeads.length}`;
+    el("hangs-status").textContent = `Проверено ${dateTime(Math.floor(data.checkedAt / 1000))}`;
   } catch (err) {
     if (currentSession !== session) return;
     hangsError(err instanceof Error ? err.message : "Ошибка выполнения проверки.");
@@ -857,6 +922,7 @@ function showHangsSettings(data: CdekHangsSettingsResponse) {
   syncHangsCronPresets();
   syncHangsCronAmoChips();
 
+  el("hangs-subtab-cron-dot").classList.toggle("on", s.enabled);
   el("hangs-cron-meta").textContent =
     s.enabled && nextRunAt ? `Следующий запуск: ${dateTime(Math.floor(nextRunAt / 1000))} МСК` : "Крон выключен";
 
@@ -984,49 +1050,23 @@ function showReport() {
 
   el("report").hidden = false;
   el("total").textContent = `${money(totalKop / 100)} ₽`;
-  el("report-period").textContent = `${filters.from} — ${filters.to} · ${
-    filters.manager ? managerName(filters.manager, settings) : guestMode ? guestLabel : "Все менеджеры"
-  }`;
   el("kpi-counted").textContent = String(counted.length);
-  el("kpi-counted-meta").textContent = dedupe.shadowed
-    ? `Всего: ${raw.length} · Дублей: ${dedupe.shadowed}`
-    : `Всего записей за период: ${raw.length}`;
   el("kpi-avg").textContent = counted.length ? `${money(totalKop / 100 / counted.length)} ₽` : "—";
-  el("kpi-avg-meta").textContent = counted.length
-    ? `Со ставкой: ${counted.length - missing} из ${counted.length}`
-    : "Нет записей";
-
-  const stageHost = el("kpi-stages");
-  stageHost.replaceChildren();
-  const stageMap = new Map<string, number>();
-  for (const g of groups) stageMap.set(g.stage, (stageMap.get(g.stage) ?? 0) + g.count);
-  if (!stageMap.size) {
-    const s = document.createElement("span");
-    s.className = "stat-meta";
-    s.textContent = "Нет начислений";
-    stageHost.append(s);
-  } else {
-    for (const [id, cnt] of stageMap) {
-      const chip = document.createElement("span");
-      chip.className = "stage-chip";
-      chip.append(`${stageName(id, settings)}: `);
-      const b = document.createElement("b");
-      b.textContent = String(cnt);
-      chip.append(b);
-      stageHost.append(chip);
-    }
-  }
+  el("kpi-dups-row").hidden = !dedupe.shadowed;
+  el("kpi-dups-val").textContent = String(dedupe.shadowed);
+  el("kpi-unrated-row").hidden = !missing;
+  el("kpi-unrated-val").textContent = String(missing);
 
   const warnHost = el("warnings");
   warnHost.replaceChildren();
   if (missing) {
     const box = document.createElement("div");
     box.className = "alert alert-warn row-between";
-    box.append(document.createTextNode(`Без ставки: ${missing}. Эти записи не включены в сумму.`));
+    box.append(document.createTextNode(`Без ставки: ${missing} — не включены в сумму.`));
     if (!guestMode) {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "btn-secondary btn-sm";
+      b.className = "btn-sm";
       b.textContent = "Задать ставки";
       b.addEventListener("click", openSettings);
       box.append(b);
@@ -1036,23 +1076,10 @@ function showReport() {
   if (undated) {
     const box = document.createElement("div");
     box.className = "alert alert-info";
-    box.textContent = `В базе без даты KPI: ${undated}. В отчёт по периоду они не входят.`;
-    warnHost.append(box);
-  }
-  if (dedupe.shadowed) {
-    const box = document.createElement("div");
-    box.className = "alert alert-info";
-    box.textContent = `Дубликаты сделок: ${dedupe.shadowed}. В расчёт включено по одной последней записи на сделку.`;
+    box.textContent = `В базе без даты KPI: ${undated} (не входят в отчёт по периоду).`;
     warnHost.append(box);
   }
   warnHost.hidden = !warnHost.childElementCount;
-
-  el("detail-note").textContent =
-    mode === "remove"
-      ? "Дубликаты убраны: остаётся только последнее значение KPI по сделке. «Время KPI» — время обработки сервером."
-      : mode === "highlight"
-        ? "Дубликаты подсвечены: в расчёте сумм участвует только последнее значение KPI по сделке."
-        : "Каждая запись базы считается отдельным начислением.";
 
   const showDupsChip = mode === "highlight" && duplicates.size > 0;
   el("detail-dups-wrap").hidden = !showDupsChip;
@@ -1065,47 +1092,201 @@ function showReport() {
   showDetails();
 }
 
+function stageDotClass(id: string) {
+  return id === "visit" || id === "payment" || id === "delivery" ? `stage-dot ${id}` : "stage-dot";
+}
+
 function renderSummary(groups: SummaryRow[]) {
+  const cols = el("summary-cols");
+  const head = el<HTMLTableSectionElement>("summary-head");
   const body = el<HTMLTableSectionElement>("summary-body");
+  const foot = el<HTMLTableSectionElement>("summary-foot");
+  cols.replaceChildren();
+  head.replaceChildren();
   body.replaceChildren();
-  if (!groups.length) emptyRow(body, 4);
-  for (let i = 0; i < groups.length; i++) {
-    const g = groups[i];
+  foot.replaceChildren();
+
+  const configured = settings.stages.map((s) => s.id);
+  const extra = [...new Set(groups.map((g) => g.stage))]
+    .filter((s) => !configured.includes(s))
+    .sort((a, b) => a.localeCompare(b, "ru"));
+  const stages = [...configured, ...extra];
+
+  const colClasses = ["matrix-col-mgr", ...stages.map(() => ""), "matrix-col-count", "matrix-col-sum"];
+  for (const cls of colClasses) {
+    const col = document.createElement("col");
+    if (cls) col.className = cls;
+    cols.append(col);
+  }
+
+  const htr = head.insertRow();
+  const mgrTh = document.createElement("th");
+  mgrTh.textContent = "Менеджер";
+  htr.append(mgrTh);
+  for (const stage of stages) {
+    const th = document.createElement("th");
+    th.className = "number";
+    const wrap = document.createElement("span");
+    wrap.className = "matrix-stage-head";
+    const dot = document.createElement("span");
+    dot.className = stageDotClass(stage);
+    wrap.append(dot, document.createTextNode(stageName(stage, settings)));
+    th.append(wrap);
+    htr.append(th);
+  }
+  for (const label of ["Записей", "Сумма, ₽"]) {
+    const th = document.createElement("th");
+    th.className = "number";
+    th.textContent = label;
+    htr.append(th);
+  }
+
+  if (!groups.length) {
+    emptyRow(body, stages.length + 3);
+    return;
+  }
+
+  const byMgr = new Map<
+    string,
+    { manager: string; count: number; amount: number; unrated: number; byStage: Map<string, SummaryRow> }
+  >();
+  for (const g of groups) {
+    let entry = byMgr.get(g.manager);
+    if (!entry) {
+      entry = { manager: g.manager, count: 0, amount: 0, unrated: 0, byStage: new Map() };
+      byMgr.set(g.manager, entry);
+    }
+    entry.count += g.count;
+    entry.amount += g.amount;
+    entry.unrated += g.unrated;
+    entry.byStage.set(g.stage, g);
+  }
+  const managers = [...byMgr.values()].sort(
+    (a, b) => b.amount - a.amount || mgrShort(a.manager).name.localeCompare(mgrShort(b.manager).name, "ru"),
+  );
+
+  for (const m of managers) {
     const tr = body.insertRow();
-    tr.className = detailManager === g.manager && detailStage === g.stage ? "interactive is-selected" : "interactive";
+    tr.className = detailManager === m.manager && !detailStage ? "interactive is-selected" : "interactive";
     tr.addEventListener("click", () => {
-      const same = detailManager === g.manager && detailStage === g.stage;
-      detailManager = same ? "" : g.manager;
-      detailStage = same ? "" : g.stage;
+      const same = detailManager === m.manager && !detailStage;
+      detailManager = same ? "" : m.manager;
+      detailStage = "";
+      sel("detail-stage").value = "";
+      page = 0;
+      renderSummary(groups);
+      showDetails();
+    });
+    renderMgrCell(tr, m.manager);
+
+    for (const stage of stages) {
+      const g = m.byStage.get(stage);
+      const td = tr.insertCell();
+      td.className = "number";
+      if (!g) {
+        const dash = document.createElement("span");
+        dash.className = "matrix-dash";
+        dash.textContent = "—";
+        td.append(dash);
+        continue;
+      }
+      td.className =
+        detailManager === m.manager && detailStage === stage
+          ? "number matrix-cell cell-selected"
+          : "number matrix-cell";
+      td.title = `${mgrShort(m.manager).name} · ${stageName(stage, settings)}`;
+      const cnt = document.createElement("span");
+      cnt.className = "matrix-cnt";
+      cnt.textContent = String(g.count);
+      td.append(cnt);
+      if (g.unrated) {
+        const mark = document.createElement("span");
+        mark.className = "matrix-amt num-warn";
+        mark.textContent = "без ставки";
+        td.append(mark);
+      } else {
+        const amt = document.createElement("span");
+        amt.className = "matrix-amt";
+        amt.textContent = `${money(g.amount / 100)} ₽`;
+        td.append(amt);
+      }
+      td.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const same = detailManager === m.manager && detailStage === stage;
+        detailManager = same ? "" : m.manager;
+        detailStage = same ? "" : stage;
+        sel("detail-stage").value = detailStage;
+        page = 0;
+        renderSummary(groups);
+        showDetails();
+      });
+    }
+
+    cell(tr, m.count, true);
+    const sumTd = tr.insertCell();
+    sumTd.className = "number matrix-sum";
+    sumTd.append(
+      m.unrated === m.count && m.amount === 0
+        ? badge("Без ставки", "badge-warn")
+        : document.createTextNode(money(m.amount / 100)),
+    );
+  }
+
+  const spacer = body.insertRow();
+  spacer.className = "matrix-spacer";
+  spacer.setAttribute("aria-hidden", "true");
+  spacer.insertCell().colSpan = stages.length + 3;
+
+  const sub = foot.insertRow();
+  sub.className = "subtotal interactive";
+  sub.addEventListener("click", () => {
+    if (!detailManager && !detailStage) return;
+    detailManager = "";
+    detailStage = "";
+    sel("detail-stage").value = "";
+    page = 0;
+    renderSummary(groups);
+    showDetails();
+  });
+  cell(sub, "Итого");
+  for (const stage of stages) {
+    const stageRows = groups.filter((g) => g.stage === stage);
+    const cnt = stageRows.reduce((s, g) => s + g.count, 0);
+    const amt = stageRows.reduce((s, g) => s + g.amount, 0);
+    const unrated = stageRows.reduce((s, g) => s + g.unrated, 0);
+    const td = sub.insertCell();
+    if (!cnt) {
+      td.className = "number";
+      const dash = document.createElement("span");
+      dash.className = "matrix-dash";
+      dash.textContent = "—";
+      td.append(dash);
+      continue;
+    }
+    td.className = !detailManager && detailStage === stage ? "number matrix-cell cell-selected" : "number matrix-cell";
+    const c = document.createElement("span");
+    c.className = "matrix-cnt";
+    c.textContent = String(cnt);
+    td.append(c);
+    if (!unrated) {
+      const a = document.createElement("span");
+      a.className = "matrix-amt";
+      a.textContent = `${money(amt / 100)} ₽`;
+      td.append(a);
+    }
+    td.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const same = !detailManager && detailStage === stage;
+      detailManager = "";
+      detailStage = same ? "" : stage;
       sel("detail-stage").value = detailStage;
       page = 0;
       renderSummary(groups);
       showDetails();
     });
-    renderMgrCell(tr, g.manager);
-    tr.insertCell().append(badge(stageName(g.stage, settings), stageBadgeClass(g.stage)));
-    cell(tr, g.count, true);
-    const amt = tr.insertCell();
-    amt.className = "number";
-    amt.append(g.unrated ? badge("Без ставки", "badge-warn") : document.createTextNode(money(g.amount / 100)));
-
-    if (groups[i + 1]?.manager !== g.manager) {
-      const total = groups.filter((x) => x.manager === g.manager).reduce((s, x) => s + x.amount, 0);
-      const sub = body.insertRow();
-      sub.className =
-        detailManager === g.manager && !detailStage ? "subtotal interactive is-selected" : "subtotal interactive";
-      sub.addEventListener("click", () => {
-        detailManager = detailManager === g.manager && !detailStage ? "" : g.manager;
-        detailStage = "";
-        sel("detail-stage").value = "";
-        page = 0;
-        renderSummary(groups);
-        showDetails();
-      });
-      cell(sub, `${mgrShort(g.manager).name} — итого`).colSpan = 3;
-      cell(sub, money(total / 100), true);
-    }
   }
+  cell(sub, counted.length, true);
+  cell(sub, money(groups.reduce((s, g) => s + g.amount, 0) / 100), true, "matrix-sum");
 }
 
 function showDetails() {
@@ -1161,6 +1342,37 @@ function showDetails() {
     if (b.dataset.sort === sortKey) b.dataset.dir = sortDir === 1 ? "asc" : "desc";
     else delete b.dataset.dir;
   }
+
+  const activeHost = el("detail-active-filters");
+  activeHost.replaceChildren();
+  if (detailManager) {
+    const tag = document.createElement("button");
+    tag.type = "button";
+    tag.className = "filter-tag";
+    tag.textContent = `${mgrShort(detailManager).name} ×`;
+    tag.title = "Снять фильтр по менеджеру";
+    tag.addEventListener("click", () => {
+      detailManager = "";
+      page = 0;
+      showReport();
+    });
+    activeHost.append(tag);
+  }
+  if (detailStage) {
+    const tag = document.createElement("button");
+    tag.type = "button";
+    tag.className = "filter-tag";
+    tag.textContent = `${stageName(detailStage, settings)} ×`;
+    tag.title = "Снять фильтр по этапу";
+    tag.addEventListener("click", () => {
+      detailStage = "";
+      sel("detail-stage").value = "";
+      page = 0;
+      showReport();
+    });
+    activeHost.append(tag);
+  }
+  activeHost.hidden = !activeHost.childElementCount;
 
   const hasSubFilter = Boolean(detailSearch || detailStage || detailManager || detailDupsOnly);
   btn("detail-reset").hidden = !hasSubFilter;
@@ -1240,7 +1452,7 @@ function clearDeleteConfirm() {
   window.clearTimeout(deleteConfirmTimer);
   if (deleteConfirmBtn) {
     deleteConfirmBtn.classList.remove("btn-danger-confirm");
-    deleteConfirmBtn.textContent = "✕";
+    deleteConfirmBtn.replaceChildren(makeSvg(CLOSE_PATH));
     deleteConfirmBtn.title = "Удалить запись";
     deleteConfirmBtn = null;
   }
@@ -1303,7 +1515,7 @@ function renderDeleteCell(tr: HTMLTableRowElement, row: KpiReportRow) {
   const delBtn = document.createElement("button");
   delBtn.type = "button";
   delBtn.className = "kpi-del-btn";
-  delBtn.textContent = "✕";
+  delBtn.append(makeSvg(CLOSE_PATH));
   delBtn.title = "Удалить запись";
   delBtn.setAttribute("aria-label", `Удалить запись ${row.id}`);
   delBtn.addEventListener("click", () => {
@@ -1574,7 +1786,7 @@ function showSettings() {
 
     const linkBtn = document.createElement("button");
     linkBtn.type = "button";
-    linkBtn.className = "btn-secondary btn-sm";
+    linkBtn.className = "btn btn-sm";
     linkBtn.textContent = "Ссылка";
     linkBtn.addEventListener("click", () => void copyGuestLink(m.id, linkBtn));
 
@@ -1761,6 +1973,11 @@ function download(content: string, kind: string) {
 
 // Auth & Load
 function applyGuestUi(on: boolean) {
+  closeMobileNav();
+  el("sidebar").hidden = on;
+  btn("mobile-nav-btn").hidden = on;
+  el("guest-brand").hidden = !on;
+  el("kpi-topbar-actions").hidden = on || activeTab !== "kpi";
   btn("tab-cdek-btn").hidden = on;
   el("tab-cdek").hidden = on || activeTab !== "cdek";
   btn("tab-hangs-btn").hidden = on;
@@ -1802,13 +2019,21 @@ function logout(message = "", clearStorage = true) {
   clearDeleteConfirm();
   closeAddKpiDialog();
   closeSettings();
+  el("summary-cols").replaceChildren();
+  el("summary-head").replaceChildren();
   el("summary-body").replaceChildren();
+  el("summary-foot").replaceChildren();
   el("detail-body").replaceChildren();
   el("cdek-months-body").replaceChildren();
   el("hangs-body").replaceChildren();
   el("report").hidden = true;
   el("cdek-report").hidden = true;
   el("hangs-report").hidden = true;
+  el("hangs-idle-hint").hidden = false;
+  el("hangs-subtab-check-count").hidden = true;
+  btn("hangs-subtab-skipped-btn").hidden = true;
+  el("hangs-subtab-cron-dot").classList.remove("on");
+  showHangsTab("check");
   el("sync-status").textContent = "";
   el("cdek-status").textContent = "";
   el("hangs-status").textContent = "";
@@ -1870,7 +2095,7 @@ async function load(resetPage = true) {
     if (resetPage) page = 0;
     showSettings();
     showReport();
-    el("sync-status").textContent = `Записей: ${rows.length} · ${dateTime(Math.floor(Date.now() / 1000))} МСК`;
+    el("sync-status").textContent = `Записей: ${rows.length}\n${dateTime(Math.floor(Date.now() / 1000))} МСК`;
   } catch (err) {
     if (currentSession !== session) return;
     setError("error", err instanceof Error ? err.message : "Ошибка загрузки данных.");
@@ -1889,7 +2114,10 @@ btn("open-settings").addEventListener("click", openSettings);
 btn("settings-close").addEventListener("click", closeSettings);
 el("settings-backdrop").addEventListener("click", closeSettings);
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeSettings();
+  if (e.key === "Escape") {
+    closeSettings();
+    closeMobileNav();
+  }
 });
 
 sel("dedupe").addEventListener("change", () => {
@@ -1940,8 +2168,6 @@ el("filters").addEventListener("submit", (e) => {
   applyFilters();
 });
 sel("manager").addEventListener("change", applyFilters);
-inp("from").addEventListener("change", syncKpiPresets);
-inp("to").addEventListener("change", syncKpiPresets);
 
 inp("detail-search").addEventListener("input", () => {
   detailSearch = inp("detail-search").value;
@@ -2006,20 +2232,39 @@ el("kpi-add-form").addEventListener("submit", (e) => {
   void submitAddKpi();
 });
 
-btn("reload").addEventListener("click", () => void load());
+btn("reload").addEventListener("click", () => {
+  if (activeTab === "cdek") void loadCdek();
+  else if (activeTab === "hangs") {
+    if (activeHangsTab === "cron") void loadHangsSettings();
+    else void runHangsCheck();
+  } else void load();
+});
 btn("tab-kpi-btn").addEventListener("click", () => showTab("kpi"));
 btn("tab-cdek-btn").addEventListener("click", () => showTab("cdek"));
 btn("tab-hangs-btn").addEventListener("click", () => showTab("hangs"));
 btn("tab-demo-btn").addEventListener("click", () => showTab("demo"));
+btn("hangs-subtab-check-btn").addEventListener("click", () => showHangsTab("check"));
+btn("hangs-subtab-watch-btn").addEventListener("click", () => showHangsTab("watch"));
+btn("hangs-subtab-skipped-btn").addEventListener("click", () => showHangsTab("skipped"));
+btn("hangs-subtab-cron-btn").addEventListener("click", () => showHangsTab("cron"));
 el("cdek-filters").addEventListener("submit", (e) => {
   e.preventDefault();
   syncCdekPresets();
   void loadCdek();
 });
-inp("cdek-from").addEventListener("change", syncCdekPresets);
-inp("cdek-to").addEventListener("change", syncCdekPresets);
 btn("cdek-retry").addEventListener("click", () => void loadCdek());
 
+btn("hangs-adv-toggle").addEventListener("click", () => {
+  const box = el("hangs-adv-fields");
+  box.hidden = !box.hidden;
+  btn("hangs-adv-toggle").setAttribute("aria-expanded", String(!box.hidden));
+});
+btn("hangs-cdek-reset").addEventListener("click", () => {
+  hangsUiSettings = { ...hangsUiSettings, cdekStatuses: [] };
+  inp("hangs-cdek-statuses").value = "";
+  saveHangsUiSettings();
+  renderHangsReport();
+});
 el("hangs-check-form").addEventListener("submit", (e) => {
   e.preventDefault();
   void runHangsCheck();
