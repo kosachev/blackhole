@@ -92,4 +92,60 @@ describe("KpiTable", () => {
   test("returns zero for an empty batch", async () => {
     expect(kpi.addKpi([])).toEqual({ addedRows: 0 });
   });
+
+  test("creates a single KPI row and returns it", () => {
+    const created = kpi.createKpi({
+      kpiReachedAt: 1_789_000_000,
+      leadCreatedAt: 1_788_000_000,
+      leadId: "555",
+      responsibleUser: "Manager-1",
+      statusUser: "Admin",
+      kpiType: "payment",
+      price: 12000,
+    });
+
+    expect(created).toEqual({
+      id: 1,
+      kpiReachedAt: 1_789_000_000,
+      leadCreatedAt: 1_788_000_000,
+      leadId: "555",
+      responsibleUser: "Manager-1",
+      statusUser: "Admin",
+      kpiType: "payment",
+      price: 12000,
+    });
+    expect(kpi.getKpi()).toEqual([created]);
+  });
+
+  test("updates responsibleUser for all rows of the same lead and isolates empty leadId", () => {
+    kpi.addKpi([
+      { kpiReachedAt: 100, leadId: "42", responsibleUser: "Manager-1", kpiType: "visit" },
+      { kpiReachedAt: 200, leadId: "42", responsibleUser: "Manager-1", kpiType: "payment" },
+      { kpiReachedAt: 300, leadId: "43", responsibleUser: "Manager-1", kpiType: "visit" },
+      { kpiReachedAt: 400, leadId: "", responsibleUser: "Manager-1", kpiType: "visit" },
+      { kpiReachedAt: 500, leadId: "", responsibleUser: "Manager-1", kpiType: "visit" },
+    ]);
+
+    expect(kpi.updateResponsibleUser(1, "Manager-2")).toBe(2);
+    expect(kpi.updateResponsibleUser(4, "Manager-3")).toBe(1);
+    expect(kpi.updateResponsibleUser(999, "Manager-2")).toBe(0);
+
+    const byId = new Map(kpi.getKpi().map((row) => [row.id, row.responsibleUser]));
+    expect(byId.get(1)).toBe("Manager-2");
+    expect(byId.get(2)).toBe("Manager-2");
+    expect(byId.get(3)).toBe("Manager-1");
+    expect(byId.get(4)).toBe("Manager-3");
+    expect(byId.get(5)).toBe("Manager-1");
+  });
+
+  test("deletes a KPI row by id", () => {
+    kpi.addKpi([
+      { kpiReachedAt: 100, leadId: "42", responsibleUser: "Manager-1", kpiType: "visit" },
+      { kpiReachedAt: 200, leadId: "42", responsibleUser: "Manager-1", kpiType: "payment" },
+    ]);
+
+    expect(kpi.deleteKpi(1)).toBe(true);
+    expect(kpi.deleteKpi(1)).toBe(false);
+    expect(kpi.getKpi().map((row) => row.id)).toEqual([2]);
+  });
 });

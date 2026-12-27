@@ -299,3 +299,154 @@ test("cdek hangs settings persist in kv, validate 5-field cron, and reschedule s
     database.close();
   }
 });
+
+test("admin can create, update responsible by lead, and delete KPI records while guests get 403", async () => {
+  const database = new Database(":memory:");
+  applyMigrations(database, migration);
+  const kpi = new KpiTable(database);
+  const { app, auth, adminToken } = await setupDbUi({ db: { kpi } });
+  const adminHeaders = { "Authorization": `Bearer ${adminToken}`, "Content-Type": "application/json" };
+  const guestToken = auth.issueGuest("1109421", ["1109421", "Manager-1"], null);
+  const guestHeaders = { "Authorization": `Bearer ${guestToken}`, "Content-Type": "application/json" };
+
+  try {
+    const create1 = await app.request("/web/db_ui/kpi", {
+      method: "POST",
+      headers: adminHeaders,
+      body: JSON.stringify({
+        leadId: "777",
+        responsibleUser: "Manager-1",
+        kpiType: "visit",
+        kpiReachedAt: 1_789_000_100,
+        leadCreatedAt: 1_789_000_000,
+        price: 15000,
+      }),
+    });
+    expect(create1.status).toBe(201);
+    const row1 = (await create1.json()) as any;
+    expect(row1).toMatchObject({
+      id: 1,
+      leadId: "777",
+      responsibleUser: "Manager-1",
+      kpiType: "visit",
+      price: 15000,
+    });
+
+    const create2 = await app.request("/web/db_ui/kpi", {
+      method: "POST",
+      headers: adminHeaders,
+      body: JSON.stringify({
+        leadId: "777",
+        responsibleUser: "Manager-1",
+        statusUser: "Admin",
+        kpiType: "payment",
+        kpiReachedAt: 1_789_000_200,
+        leadCreatedAt: 1_789_000_000,
+      }),
+    });
+    expect(create2.status).toBe(201);
+
+    // Updating responsible user via one row updates every KPI record of the same lead.
+    const patchRes = await app.request("/web/db_ui/kpi/1", {
+      method: "PATCH",
+      headers: adminHeaders,
+      body: JSON.stringify({ responsibleUser: "Manager-2" }),
+    });
+    expect(patchRes.status).toBe(200);
+    expect(await patchRes.json()).toEqual({ updatedRows: 2 });
+
+    const afterPatch = (await (await app.request("/web/db_ui/kpi", { headers: adminHeaders })).json()) as any[];
+    expect(afterPatch.map((r) => [r.id, r.responsibleUser, r.latest, r.duplicate])).toEqual([
+      [2, "Manager-2", true, true],
+      [1, "Manager-2", false, true],
+    ]);
+
+    // Deleting the newest row restores latest=true and duplicate=false on the remaining row.
+    const deleteRes = await app.request("/web/db_ui/kpi/2", {
+      method: "DELETE",
+      headers: adminHeaders,
+    });
+    expect(deleteRes.status).toBe(200);
+    expect(await deleteRes.json()).toEqual({ ok: true });
+
+    const afterDelete = (await (await app.request("/web/db_ui/kpi", { headers: adminHeaders })).json()) as any[];
+    expect(afterDelete.map((r) => [r.id, r.latest, r.duplicate])).toEqual([[1, true, false]]);
+
+    // Validation & not-found checks.
+    for (const badBody of [
+      null,
+      { leadId: "", responsibleUser: "Manager-1", kpiType: "visit", kpiReachedAt: 100, leadCreatedAt: 90 },
+      { leadId: "777", responsibleUser: "Manager-1", kpiType: "visit", kpiReachedAt: -1, leadCreatedAt: 90 },
+      { leadId: "777", responsibleUser: "Manager-1", kpiType: "visit", kpiReachedAt: 100 },
+      { leadId: "777", responsibleUser: "Manager-1", kpiType: "visit", kpiReachedAt: 100, leadCreatedAt: null },
+      {
+        leadId: "777",
+        responsibleUser: "Manager-1",
+        kpiType: "visit",
+        kpiReachedAt: 100,
+        leadCreatedAt: 90,
+        price: -5,
+      },
+    ]) {
+      const res = await app.request("/web/db_ui/kpi", {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify(badBody),
+      });
+      expect(res.status).toBe(400);
+    }
+
+    expect(
+      (
+        await app.request("/web/db_ui/kpi/999", {
+          method: "PATCH",
+          headers: adminHeaders,
+          body: JSON.stringify({ responsibleUser: "Manager-1" }),
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await app.request("/web/db_ui/kpi/abc", {
+          method: "PATCH",
+          headers: adminHeaders,
+          body: JSON.stringify({ responsibleUser: "Manager-1" }),
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await app.request("/web/db_ui/kpi/1", {
+          method: "PATCH",
+          headers: adminHeaders,
+          body: JSON.stringify({ responsibleUser: "" }),
+        })
+      ).status,
+    ).toBe(400);
+    expect((await app.request("/web/db_ui/kpi/999", { method: "DELETE", headers: adminHeaders })).status).toBe(404);
+    expect((await app.request("/web/db_ui/kpi/abc", { method: "DELETE", headers: adminHeaders })).status).toBe(400);
+
+    // Guest tokens cannot mutate KPI rows.
+    expect(
+      (
+        await app.request("/web/db_ui/kpi", {
+          method: "POST",
+          headers: guestHeaders,
+          body: JSON.stringify({ leadId: "1", responsibleUser: "Manager-1", kpiType: "visit", kpiReachedAt: 100 }),
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await app.request("/web/db_ui/kpi/1", {
+          method: "PATCH",
+          headers: guestHeaders,
+          body: JSON.stringify({ responsibleUser: "Manager-2" }),
+        })
+      ).status,
+    ).toBe(403);
+    expect((await app.request("/web/db_ui/kpi/1", { method: "DELETE", headers: guestHeaders })).status).toBe(403);
+  } finally {
+    database.close();
+  }
+});

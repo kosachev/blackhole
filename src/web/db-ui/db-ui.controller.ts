@@ -26,6 +26,23 @@ export function createDbUiController(c: AppContainer): Hono<DbUiEnv> {
     return ctx.json(c.dbUi.getKpi(scope.users ?? undefined), 200);
   });
 
+  app.post("/kpi", requireAuth, async (ctx) => {
+    if (!ctx.get("dbUiScope").admin) throw new ForbiddenException();
+    const body = await ctx.req.json<unknown>().catch(() => null);
+    return ctx.json(c.dbUi.createKpi(body), 201);
+  });
+
+  app.patch("/kpi/:id", requireAuth, async (ctx) => {
+    if (!ctx.get("dbUiScope").admin) throw new ForbiddenException();
+    const body = await ctx.req.json<unknown>().catch(() => null);
+    return ctx.json(c.dbUi.updateKpiResponsible(ctx.req.param("id"), body), 200);
+  });
+
+  app.delete("/kpi/:id", requireAuth, (ctx) => {
+    if (!ctx.get("dbUiScope").admin) throw new ForbiddenException();
+    return ctx.json(c.dbUi.deleteKpi(ctx.req.param("id")), 200);
+  });
+
   app.get("/cdek-delta", requireAuth, (ctx) => {
     if (!ctx.get("dbUiScope").admin) throw new ForbiddenException();
     const maxAddition = Number(c.config.get("CDEK_MAX_PRICE_ADDITION"));

@@ -29,9 +29,13 @@ import {
   DEFAULT_SETTINGS,
   detailCsv,
   filterRows,
+  formatMskDateTimeLocal,
   type KpiReportRow,
   managerId,
   managerName,
+  managerStorageValue,
+  normalizeLeadId,
+  parseMskDateTimeLocal,
   rateKopecks,
   type Settings,
   stageName,
@@ -91,6 +95,9 @@ let detailDupsOnly = false;
 let sortKey: SortKey | "" = "";
 let sortDir: 1 | -1 = -1;
 let resetTimer: number | undefined;
+let deleteConfirmBtn: HTMLButtonElement | null = null;
+let deleteConfirmTimer: number | undefined;
+let kpiAddSaving = false;
 
 const realtime = new RealtimeClient({
   onAuthError: (message) => logout(message),
@@ -315,6 +322,12 @@ function badge(text: string, cls: string) {
   span.className = `badge ${cls}`;
   span.textContent = text;
   return span;
+}
+function stageBadgeClass(stage: string) {
+  if (stage === "visit") return "badge-info";
+  if (stage === "payment") return "badge-accent";
+  if (stage === "delivery") return "badge-purple";
+  return "badge-neutral";
 }
 function mgrShort(value: string) {
   const m = settings.managers.find((x) => x.id === value || x.alias === value);
@@ -1070,7 +1083,7 @@ function renderSummary(groups: SummaryRow[]) {
       showDetails();
     });
     renderMgrCell(tr, g.manager);
-    tr.insertCell().append(badge(stageName(g.stage, settings), "badge-neutral"));
+    tr.insertCell().append(badge(stageName(g.stage, settings), stageBadgeClass(g.stage)));
     cell(tr, g.count, true);
     const amt = tr.insertCell();
     amt.className = "number";
@@ -1155,10 +1168,18 @@ function showDetails() {
 
   const pages = Math.max(1, Math.ceil(list.length / pageSize));
   page = Math.min(Math.max(page, 0), pages - 1);
+  clearDeleteConfirm();
   const body = el<HTMLTableSectionElement>("detail-body");
   body.replaceChildren();
+  const detailCols = guestMode ? 9 : 10;
   if (!list.length)
-    emptyRow(body, 9, periodRows.length ? "По фильтру записей не найдено." : "За выбранный период записей нет.");
+    emptyRow(
+      body,
+      detailCols,
+      periodRows.length ? "По фильтру записей не найдено." : "За выбранный период записей нет.",
+    );
+
+  const managers = guestMode ? [] : knownManagers();
 
   for (const r of list.slice(page * pageSize, (page + 1) * pageSize)) {
     const tr = body.insertRow();
@@ -1180,9 +1201,10 @@ function showDetails() {
       leadTd.append(link);
     } else leadTd.textContent = r.leadId || "—";
 
-    renderMgrCell(tr, r.responsibleUser);
+    if (guestMode) renderMgrCell(tr, r.responsibleUser);
+    else renderResponsibleSelectCell(tr, r, managers);
     renderMgrCell(tr, r.statusUser);
-    tr.insertCell().append(badge(stageName(r.kpiType, settings), "badge-neutral"));
+    tr.insertCell().append(badge(stageName(r.kpiType, settings), stageBadgeClass(r.kpiType)));
     cell(tr, r.price === null ? "—" : money(r.price), true);
 
     const rate = rateKopecks(r.kpiType, settings);
@@ -1202,6 +1224,8 @@ function showDetails() {
         td.append(t);
       }
     }
+
+    if (!guestMode) renderDeleteCell(tr, r);
   }
 
   const fromIdx = list.length ? page * pageSize + 1 : 0;
@@ -1210,6 +1234,292 @@ function showDetails() {
     `${fromIdx}–${toIdx} из ${list.length} · Стр. ${page + 1}/${pages}${counted.length === periodRows.length ? "" : ` · В расчёте: ${counted.length}`}`;
   btn("previous").disabled = page === 0;
   btn("next").disabled = page + 1 >= pages;
+}
+
+function clearDeleteConfirm() {
+  window.clearTimeout(deleteConfirmTimer);
+  if (deleteConfirmBtn) {
+    deleteConfirmBtn.classList.remove("btn-danger-confirm");
+    deleteConfirmBtn.textContent = "✕";
+    deleteConfirmBtn.title = "Удалить запись";
+    deleteConfirmBtn = null;
+  }
+}
+
+function renderResponsibleSelectCell(
+  tr: HTMLTableRowElement,
+  row: KpiReportRow,
+  managers: { id: string; alias: string; name: string }[],
+) {
+  const td = tr.insertCell();
+  td.className = "kpi-resp-td";
+  const wrap = document.createElement("div");
+  wrap.className = "kpi-resp-cell";
+  const select = document.createElement("select");
+  select.className = "kpi-resp-select";
+  const current = mgrShort(row.responsibleUser);
+  select.title = current.showId ? `${current.name} (${current.id})` : current.name;
+  select.setAttribute("aria-label", `Ответственный для сделки ${row.leadId || row.id}`);
+
+  const canonical = managerId(row.responsibleUser, settings);
+  let selectedValue = "";
+  if (!row.responsibleUser) {
+    const emptyOpt = new Option("Не указан", "");
+    emptyOpt.disabled = true;
+    select.append(emptyOpt);
+  }
+  for (const m of managers) {
+    const storageVal = managerStorageValue(m.id, settings);
+    select.append(new Option(m.name, storageVal));
+    if (m.id === canonical) selectedValue = storageVal;
+  }
+  if (row.responsibleUser && !selectedValue) {
+    select.append(new Option(row.responsibleUser, row.responsibleUser));
+    selectedValue = row.responsibleUser;
+  }
+  select.value = selectedValue;
+
+  let prevValue = select.value;
+  select.addEventListener("change", () => {
+    const nextValue = select.value;
+    if (!nextValue || nextValue === prevValue) return;
+    void updateKpiResponsible(row, nextValue, select, prevValue, (v) => {
+      prevValue = v;
+    });
+  });
+  wrap.append(select);
+  if (current.showId) {
+    const sub = document.createElement("span");
+    sub.className = "sub mono";
+    sub.textContent = current.id;
+    wrap.append(sub);
+  }
+  td.append(wrap);
+}
+
+function renderDeleteCell(tr: HTMLTableRowElement, row: KpiReportRow) {
+  const td = tr.insertCell();
+  td.className = "kpi-actions-cell";
+  const delBtn = document.createElement("button");
+  delBtn.type = "button";
+  delBtn.className = "kpi-del-btn";
+  delBtn.textContent = "✕";
+  delBtn.title = "Удалить запись";
+  delBtn.setAttribute("aria-label", `Удалить запись ${row.id}`);
+  delBtn.addEventListener("click", () => {
+    if (deleteConfirmBtn !== delBtn) {
+      clearDeleteConfirm();
+      delBtn.classList.add("btn-danger-confirm");
+      delBtn.textContent = "Удалить?";
+      delBtn.title = "Нажмите ещё раз для удаления";
+      deleteConfirmBtn = delBtn;
+      deleteConfirmTimer = window.setTimeout(clearDeleteConfirm, 4000);
+      return;
+    }
+    clearDeleteConfirm();
+    void deleteKpiRow(row, delBtn);
+  });
+  td.append(delBtn);
+}
+
+async function updateKpiResponsible(
+  row: KpiReportRow,
+  responsibleUser: string,
+  select: HTMLSelectElement,
+  prevValue: string,
+  onCommitted: (value: string) => void,
+) {
+  if (!token) return;
+  const currentSession = session;
+  select.disabled = true;
+  try {
+    const res = await fetch(`/web/db_ui/kpi/${row.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+      body: JSON.stringify({ responsibleUser }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(30000),
+    });
+    if (currentSession !== session) return;
+    if (res.status === 401) {
+      logout("Сессия недействительна. Войдите снова.");
+      return;
+    }
+    if (!res.ok) throw new Error(`Не удалось изменить ответственного (HTTP ${res.status}).`);
+    const data = (await res.json().catch(() => null)) as { updatedRows?: unknown } | null;
+    const updatedRows = typeof data?.updatedRows === "number" ? data.updatedRows : 1;
+    onCommitted(responsibleUser);
+    await load(false);
+    const label = row.leadId ? `Сделка #${row.leadId}` : `Запись #${row.id}`;
+    const suffix = updatedRows > 1 ? ` (записей: ${updatedRows})` : "";
+    toast(`${label}: ответственный → ${mgrShort(responsibleUser).name}${suffix}`);
+  } catch (err) {
+    if (currentSession !== session) return;
+    select.value = prevValue;
+    select.disabled = false;
+    toast(err instanceof Error ? err.message : "Не удалось изменить ответственного.", "err");
+  }
+}
+
+async function deleteKpiRow(row: KpiReportRow, button: HTMLButtonElement) {
+  if (!token) return;
+  const currentSession = session;
+  button.disabled = true;
+  try {
+    const res = await fetch(`/web/db_ui/kpi/${row.id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(30000),
+    });
+    if (currentSession !== session) return;
+    if (res.status === 401) {
+      logout("Сессия недействительна. Войдите снова.");
+      return;
+    }
+    if (!res.ok) throw new Error(`Не удалось удалить запись (HTTP ${res.status}).`);
+    await load(false);
+    toast(`Запись #${row.id} удалена`);
+  } catch (err) {
+    if (currentSession !== session) return;
+    button.disabled = false;
+    toast(err instanceof Error ? err.message : "Не удалось удалить запись.", "err");
+  }
+}
+
+function addKpiDialog() {
+  return el<HTMLDialogElement>("kpi-add-dialog");
+}
+
+function closeAddKpiDialog() {
+  const dialog = addKpiDialog();
+  if (dialog.open) dialog.close();
+}
+
+function openAddKpiDialog() {
+  if (guestMode) return;
+  setError("kpi-add-error");
+  inp("kpi-add-lead").value = "";
+  inp("kpi-add-price").value = "";
+  inp("kpi-add-created").value = "";
+
+  const managers = knownManagers();
+  const respSel = sel("kpi-add-responsible");
+  const statusSel = sel("kpi-add-status-user");
+  respSel.replaceChildren();
+  statusSel.replaceChildren(new Option("Не указан", ""));
+  for (const m of managers) {
+    const storageVal = managerStorageValue(m.id, settings);
+    const label = m.name === m.id ? m.id : `${m.name} (${m.id})`;
+    respSel.append(new Option(label, storageVal));
+    statusSel.append(new Option(label, storageVal));
+  }
+  const preferredMgr = detailManager || filters.manager;
+  if (preferredMgr) {
+    respSel.value = managerStorageValue(preferredMgr, settings);
+  } else {
+    const firstNonAdmin = managers.find((m) => m.alias !== "Admin");
+    if (firstNonAdmin) respSel.value = managerStorageValue(firstNonAdmin.id, settings);
+  }
+
+  const stages = knownStages();
+  const stageSel = sel("kpi-add-stage");
+  stageSel.replaceChildren();
+  for (const s of stages) {
+    const label = s.rate === null ? `${s.name} (без ставки)` : `${s.name} (${money(s.rate)} ₽)`;
+    stageSel.append(new Option(label, s.id));
+  }
+  if (detailStage && stages.some((s) => s.id === detailStage)) {
+    stageSel.value = detailStage;
+  }
+
+  const curDay = mskToday();
+  inp("kpi-add-reached").value =
+    curDay >= filters.from && curDay <= filters.to
+      ? formatMskDateTimeLocal(Math.floor(Date.now() / 1000))
+      : `${filters.to}T12:00`;
+
+  addKpiDialog().showModal();
+  inp("kpi-add-lead").focus();
+}
+
+async function submitAddKpi() {
+  if (!token || guestMode || kpiAddSaving) return;
+  const leadId = normalizeLeadId(inp("kpi-add-lead").value);
+  const responsibleUser = sel("kpi-add-responsible").value.trim();
+  const kpiType = sel("kpi-add-stage").value.trim();
+  const kpiReachedAt = parseMskDateTimeLocal(inp("kpi-add-reached").value);
+  const leadCreatedAt = parseMskDateTimeLocal(inp("kpi-add-created").value);
+  const priceRaw = inp("kpi-add-price").value.trim();
+  const statusUser = sel("kpi-add-status-user").value.trim();
+
+  if (!leadId || leadId.length > 64) {
+    setError("kpi-add-error", "Укажите ID сделки.");
+    return;
+  }
+  if (!responsibleUser) {
+    setError("kpi-add-error", "Выберите ответственного.");
+    return;
+  }
+  if (!kpiType) {
+    setError("kpi-add-error", "Выберите этап.");
+    return;
+  }
+  if (kpiReachedAt === null) {
+    setError("kpi-add-error", "Укажите корректное время KPI (МСК).");
+    return;
+  }
+  if (leadCreatedAt === null) {
+    setError("kpi-add-error", "Укажите корректную дату создания сделки (МСК).");
+    return;
+  }
+
+  let price: number | undefined;
+  if (priceRaw !== "") {
+    const parsed = Number(priceRaw);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      setError("kpi-add-error", "Сумма сделки должна быть неотрицательным числом.");
+      return;
+    }
+    price = parsed;
+  }
+
+  const currentSession = session;
+  kpiAddSaving = true;
+  btn("kpi-add-submit").disabled = true;
+  setError("kpi-add-error");
+  try {
+    const payload: Record<string, unknown> = { leadId, responsibleUser, kpiType, kpiReachedAt, leadCreatedAt };
+    if (price !== undefined) payload.price = price;
+    if (statusUser) payload.statusUser = statusUser;
+
+    const res = await fetch("/web/db_ui/kpi", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+      signal: AbortSignal.timeout(30000),
+    });
+    if (currentSession !== session) return;
+    if (res.status === 401) {
+      closeAddKpiDialog();
+      logout("Сессия недействительна. Войдите снова.");
+      return;
+    }
+    if (!res.ok) throw new Error(`Не удалось добавить запись (HTTP ${res.status}).`);
+    const created = (await res.json().catch(() => null)) as { id?: unknown } | null;
+    const createdId = typeof created?.id === "number" ? created.id : null;
+    closeAddKpiDialog();
+    await load(false);
+    const inView = createdId !== null && periodRows.some((r) => r.id === createdId);
+    toast(inView ? "Запись KPI добавлена" : "Запись добавлена (вне текущих фильтров)");
+  } catch (err) {
+    if (currentSession !== session) return;
+    setError("kpi-add-error", err instanceof Error ? err.message : "Не удалось добавить запись.");
+  } finally {
+    kpiAddSaving = false;
+    btn("kpi-add-submit").disabled = false;
+  }
 }
 
 // Settings & Drawer
@@ -1458,6 +1768,10 @@ function applyGuestUi(on: boolean) {
   btn("tab-demo-btn").hidden = on;
   el("tab-demo").hidden = on || activeTab !== "demo";
   btn("open-settings").hidden = on;
+  btn("kpi-add-open").hidden = on;
+  el("detail-actions-head").hidden = on;
+  el("detail-actions-col").hidden = on;
+  if (on) closeAddKpiDialog();
   el("manager-filter").hidden = on;
   el("guest-info").hidden = !on;
   el("guest-info").textContent = on ? `Гостевой доступ: ${guestLabel}` : "";
@@ -1485,6 +1799,8 @@ function logout(message = "", clearStorage = true) {
   cdekLoaded = false;
   hangsCheckResult = null;
   hangsSettingsLoaded = false;
+  clearDeleteConfirm();
+  closeAddKpiDialog();
   closeSettings();
   el("summary-body").replaceChildren();
   el("detail-body").replaceChildren();
@@ -1509,7 +1825,7 @@ function logout(message = "", clearStorage = true) {
   showSettings();
 }
 
-async function load() {
+async function load(resetPage = true) {
   if (!token) return;
   if (realtime.status === "idle") realtime.connect(token);
   const currentSession = session;
@@ -1551,7 +1867,7 @@ async function load() {
     if (currentSession !== session) return;
     rows = data;
     loaded = true;
-    page = 0;
+    if (resetPage) page = 0;
     showSettings();
     showReport();
     el("sync-status").textContent = `Записей: ${rows.length} · ${dateTime(Math.floor(Date.now() / 1000))} МСК`;
@@ -1679,6 +1995,16 @@ btn("next").addEventListener("click", () => {
 });
 btn("summary-csv").addEventListener("click", () => download(summaryCsv(counted, settings), "summary"));
 btn("detail-csv").addEventListener("click", () => download(detailCsv(counted, settings), "details"));
+btn("kpi-add-open").addEventListener("click", openAddKpiDialog);
+btn("kpi-add-close").addEventListener("click", closeAddKpiDialog);
+btn("kpi-add-cancel").addEventListener("click", closeAddKpiDialog);
+addKpiDialog().addEventListener("click", (e) => {
+  if (e.target === addKpiDialog()) closeAddKpiDialog();
+});
+el("kpi-add-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  void submitAddKpi();
+});
 
 btn("reload").addEventListener("click", () => void load());
 btn("tab-kpi-btn").addEventListener("click", () => showTab("kpi"));

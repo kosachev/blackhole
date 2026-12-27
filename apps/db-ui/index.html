@@ -125,10 +125,16 @@
                 <button id="summary-csv" class="btn-secondary btn-sm" type="button">Сводка CSV</button>
               </div>
               <div class="table-scroll">
-                <table>
+                <table class="kpi-summary-table">
                   <caption class="sr-only">
                     Сводка KPI по менеджерам и этапам
                   </caption>
+                  <colgroup>
+                    <col class="kpi-sum-col-mgr" />
+                    <col class="kpi-sum-col-stage" />
+                    <col class="kpi-sum-col-count" />
+                    <col class="kpi-sum-col-amount" />
+                  </colgroup>
                   <thead>
                     <tr>
                       <th>Менеджер</th>
@@ -148,7 +154,10 @@
                   <h2>Сделки и начисления</h2>
                   <p id="detail-note" class="muted small"></p>
                 </div>
-                <button id="detail-csv" class="btn-secondary btn-sm" type="button">Детализация CSV</button>
+                <div class="panel-actions">
+                  <button id="kpi-add-open" class="btn-primary btn-sm" type="button">+ Добавить запись</button>
+                  <button id="detail-csv" class="btn-secondary btn-sm" type="button">Детализация CSV</button>
+                </div>
               </div>
               <div class="table-tools">
                 <input
@@ -166,10 +175,22 @@
                 <button id="detail-reset" type="button" class="btn-ghost btn-sm" hidden>Сбросить фильтры</button>
               </div>
               <div class="table-scroll">
-                <table class="compact">
+                <table class="compact kpi-detail-table">
                   <caption class="sr-only">
                     Детализация начислений
                   </caption>
+                  <colgroup>
+                    <col class="kpi-col-id" />
+                    <col class="kpi-col-lead" />
+                    <col class="kpi-col-resp" />
+                    <col class="kpi-col-status" />
+                    <col class="kpi-col-stage" />
+                    <col class="kpi-col-price" />
+                    <col class="kpi-col-rate" />
+                    <col class="kpi-col-created" />
+                    <col class="kpi-col-reached" />
+                    <col id="detail-actions-col" class="kpi-col-actions" />
+                  </colgroup>
                   <thead id="detail-head">
                     <tr>
                       <th><button type="button" class="sort-btn" data-sort="id">ID</button></th>
@@ -196,6 +217,9 @@
                       </th>
                       <th>
                         <button type="button" class="sort-btn" data-sort="kpiReachedAt">Время KPI (МСК)</button>
+                      </th>
+                      <th id="detail-actions-head" class="kpi-actions-head">
+                        <span class="sr-only">Действия</span>
                       </th>
                     </tr>
                   </thead>
@@ -624,6 +648,59 @@
         </div>
       </form>
     </aside>
+
+    <dialog id="kpi-add-dialog" class="modal" aria-labelledby="kpi-add-title">
+      <div class="modal-head">
+        <div>
+          <h2 id="kpi-add-title">Добавить запись KPI</h2>
+          <p class="muted small">Сохраняется в локальную БД (SQLite).</p>
+        </div>
+        <button id="kpi-add-close" type="button" class="btn-ghost btn-sm" aria-label="Закрыть">✕</button>
+      </div>
+      <form id="kpi-add-form" class="modal-form">
+        <div class="modal-body">
+          <p id="kpi-add-error" class="alert alert-danger" role="alert" hidden></p>
+          <label class="field">
+            <span>ID сделки (или ссылка amoCRM)</span>
+            <input id="kpi-add-lead" type="text" placeholder="12345678" autocomplete="off" required />
+          </label>
+          <div class="modal-grid">
+            <label class="field">
+              <span>Ответственный</span>
+              <select id="kpi-add-responsible" required></select>
+            </label>
+            <label class="field">
+              <span>Этап</span>
+              <select id="kpi-add-stage" required></select>
+            </label>
+          </div>
+          <div class="modal-grid">
+            <label class="field">
+              <span>Время KPI (МСК)</span>
+              <input id="kpi-add-reached" type="datetime-local" required />
+            </label>
+            <label class="field">
+              <span>Дата создания сделки (МСК)</span>
+              <input id="kpi-add-created" type="datetime-local" required />
+            </label>
+          </div>
+          <div class="modal-grid">
+            <label class="field">
+              <span>Сумма сделки, ₽</span>
+              <input id="kpi-add-price" type="number" min="0" step="0.01" placeholder="Необязательно" />
+            </label>
+            <label class="field">
+              <span>Изменил статус</span>
+              <select id="kpi-add-status-user"></select>
+            </label>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button id="kpi-add-cancel" type="button" class="btn-secondary">Отмена</button>
+          <button id="kpi-add-submit" type="submit" class="btn-primary">Добавить</button>
+        </div>
+      </form>
+    </dialog>
 
     <div id="toast-root" class="toast-root" aria-live="polite"></div>
     <!-- APP_SCRIPT -->
