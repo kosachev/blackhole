@@ -13,6 +13,7 @@ import { PaymentCancel } from "./payment-cancel";
 import { Permit } from "./permit";
 import { Plugin } from "./plugin";
 import { PrintPdf } from "./print-pdf";
+import { Product } from "./product";
 import { PVZPicker } from "./pvz-picker";
 import { Receipt } from "./receipt";
 import { Sms } from "./sms";
@@ -38,6 +39,7 @@ export class Lead {
     this.registerPlugin(new ContactMerge(lead_id));
     this.registerPlugin(new FirstLeadInteraction(lead_id));
     this.registerPlugin(new PaymentCancel(lead_id));
+    this.registerPlugin(new Product(lead_id));
     this.registerPlugin(new Receipt(lead_id));
     this.registerPlugin(new Sms(lead_id));
 
