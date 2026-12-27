@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 
-import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import { LRUCache } from "lru-cache";
+
+import { Config } from "../core/config";
+import { Logger } from "../core/logger";
 
 const API_URL = "https://cp.redsms.ru/api";
 
@@ -48,7 +49,6 @@ export function normalizePhone(raw: unknown): string {
   return /^[1-9]\d{9,14}$/.test(digits) ? "+" + digits : "";
 }
 
-@Injectable()
 export class SmsService {
   protected readonly logger: Logger = new Logger(SmsService.name);
   private readonly login: string;
@@ -57,7 +57,7 @@ export class SmsService {
 
   private readonly uuidToLeadMap: LRUCache<string, SmsData>;
 
-  constructor(private readonly config: ConfigService) {
+  constructor(private readonly config: Config) {
     this.login = this.config.get<string>("REDSMS_LOGIN");
     this.apiKey = this.config.get<string>("REDSMS_API_KEY");
     this.from = this.config.get<string>("REDSMS_FROM");

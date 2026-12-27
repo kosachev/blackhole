@@ -1,5 +1,4 @@
-import { ConfigService } from "@nestjs/config";
-
+import { Config } from "../../src/core/config";
 import type { PDFRenderer } from "../../src/pdf/lib/pdf-builder.lib";
 import { PDFService } from "../../src/pdf/pdf.service";
 
@@ -10,5 +9,5 @@ export function createPDFService(config: Record<string, string>, renderer: PDFRe
     }
   }
 
-  return new TestPDFService(new ConfigService(config));
+  return new TestPDFService(new Config(config));
 }

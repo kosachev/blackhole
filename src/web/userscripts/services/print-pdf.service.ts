@@ -1,8 +1,6 @@
-import { Injectable, InternalServerErrorException } from "@nestjs/common";
-
+import { InternalServerErrorException } from "../../../core/http";
 import { YandexDiskService } from "../../../yandex-disk/yandex-disk.service";
 
-@Injectable()
 export class PrintPdfService {
   constructor(private readonly yadisk: YandexDiskService) {}
 

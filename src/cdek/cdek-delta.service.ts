@@ -1,6 +1,6 @@
-import { BadRequestException, Injectable, Logger, type OnApplicationBootstrap } from "@nestjs/common";
-import { Cron } from "@nestjs/schedule";
-
+import { BadRequestException } from "../core/http";
+import { Logger } from "../core/logger";
+import type { Scheduler } from "../core/scheduler";
 import { DbService } from "../db/db.service";
 import { setCdekDeltaToKv } from "./cdek-delta.types";
 
@@ -66,11 +66,13 @@ const MONTH_LABELS = [
 
 const CLOSED_EMPTY_VALUES = new Set(["", "false", "ложь", "нет", "no", "0"]);
 
-@Injectable()
-export class CdekDeltaService implements OnApplicationBootstrap {
+export class CdekDeltaService {
   private readonly logger = new Logger(CdekDeltaService.name);
 
-  constructor(private readonly db: DbService) {}
+  constructor(
+    private readonly db: DbService,
+    private readonly scheduler?: Scheduler,
+  ) {}
 
   getDelta(from: number, to: number = Math.floor(Date.now() / 1000)): CdekDeltaResult {
     const rows = this.db.sales.findByShippingDateRange(from, to);
@@ -103,10 +105,9 @@ export class CdekDeltaService implements OnApplicationBootstrap {
 
   async onApplicationBootstrap(): Promise<void> {
     await this.updateTwoClosedMonthsAverage();
+    this.scheduler?.add("cdek_delta_average", "0 5 * * 1", () => this.updateTwoClosedMonthsAverage());
   }
 
-  // every Monday at 5:00 AM
-  @Cron("0 0 5 * * 1")
   async updateTwoClosedMonthsAverage(): Promise<void> {
     try {
       const { from, to } = CdekDeltaService.twoClosedMonthsRange();

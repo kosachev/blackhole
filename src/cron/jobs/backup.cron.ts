@@ -1,21 +1,23 @@
-import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { Cron } from "@nestjs/schedule";
 import { $ } from "bun";
 
+import { Config } from "../../core/config";
+import type { Scheduler } from "../../core/scheduler";
 import { DbService } from "../../db/db.service";
 import { CronService } from "../cron.service";
 
-@Injectable()
 export class BackupJob extends CronService {
   constructor(
-    config: ConfigService,
+    config: Config,
     private readonly db: DbService,
+    scheduler?: Scheduler,
   ) {
-    super(config);
+    super(config, scheduler);
   }
 
-  @Cron("0 0 5 * * *")
+  onApplicationBootstrap(): void {
+    this.scheduler?.add("backup_db", "0 5 * * *", () => this.backupJob());
+  }
+
   async backupJob(): Promise<void> {
     try {
       const backupPath = await this.db.backup();

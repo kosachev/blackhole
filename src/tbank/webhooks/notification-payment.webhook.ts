@@ -1,9 +1,9 @@
-import { ForbiddenException, Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-
 import { AMO } from "../../amo/amo.constants";
 import { AmoService } from "../../amo/amo.service";
 import type { RequestUpdateLead } from "../../amo/amo.types";
+import { Config } from "../../core/config";
+import { ForbiddenException } from "../../core/http";
+import { Logger } from "../../core/logger";
 import { TelegramService } from "../../telegram/telegram.service";
 import { timestamp } from "../../utils/timestamp.function";
 import type { NotificationPayment } from "../lib/core/webhook";
@@ -30,12 +30,11 @@ type NotificationPaymentParams = {
   tag?: number;
 };
 
-@Injectable()
 export class NotificationPaymentWebhook {
   private readonly logger = new Logger(TBankService.name);
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Config,
     private readonly amo: AmoService,
     private readonly tbankService: TBankService,
     private readonly telegram: TelegramService,

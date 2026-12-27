@@ -1,5 +1,4 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
-
+import { BadRequestException } from "../../core/http";
 import { RealtimeService } from "../realtime/realtime.service";
 import type { RealtimeEndpointHandle } from "../realtime/realtime.types";
 import { DbUiAuthService, type DbUiScope } from "./auth/db-ui-auth.service";
@@ -14,7 +13,6 @@ export type DbUiDemoMessage = {
   author: string;
 };
 
-@Injectable()
 export class DbUiRealtimeService {
   private readonly endpoint: RealtimeEndpointHandle;
   private readonly messages: DbUiDemoMessage[] = [];

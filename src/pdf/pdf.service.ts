@@ -1,9 +1,8 @@
-import { Injectable, type OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import { convert } from "number-to-words-ru";
 
 import robotoBold from "../../assets/roboto-bold.ttf" with { type: "file" };
 import roboto from "../../assets/roboto.ttf" with { type: "file" };
+import { Config } from "../core/config";
 import { wordWrap } from "../utils/word-wrap.function";
 import { PDFBuilder, type PDFRenderer } from "./lib/pdf-builder.lib";
 import { postMoney } from "./lib/post-money";
@@ -60,11 +59,10 @@ type Invoice = {
   discount?: string;
 };
 
-@Injectable()
-export class PDFService implements OnModuleInit {
+export class PDFService {
   private builder: PDFRenderer;
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly config: Config) {}
 
   protected createBuilder(): Promise<PDFRenderer> {
     return PDFBuilder.create(roboto, robotoBold);

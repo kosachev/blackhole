@@ -1,7 +1,5 @@
-import { BadRequestException } from "@nestjs/common";
-import { CronTime } from "cron";
-
 import { AMO } from "../amo/amo.constants";
+import { BadRequestException } from "../core/http";
 
 export const CDEK_HANGS_TIMEZONE = "Europe/Moscow";
 export const CDEK_HANGS_CRON_KEY = "cdek_hangs_cron";
@@ -72,22 +70,23 @@ export function validateFiveFieldCron(expression: string): string {
   if (parts.length !== 5) {
     throw new BadRequestException("Cron expression must have 5 fields (minute hour day month weekday)");
   }
-  const validation = CronTime.validateCronExpression(trimmed);
-  if (!validation.valid) {
-    throw new BadRequestException(`Invalid cron expression: ${validation.error?.message ?? trimmed}`);
-  }
+  const normalized = parts.join(" ");
   try {
-    new CronTime(trimmed, CDEK_HANGS_TIMEZONE).sendAt();
+    const next = Bun.cron.parse(normalized, Date.now(), { tz: CDEK_HANGS_TIMEZONE });
+    if (!next) {
+      throw new BadRequestException(`Invalid cron expression: ${normalized}`);
+    }
   } catch (error) {
+    if (error instanceof BadRequestException) throw error;
     throw new BadRequestException(`Invalid cron expression: ${error instanceof Error ? error.message : String(error)}`);
   }
-  return parts.join(" ");
+  return normalized;
 }
 
 export function nextCronRunAt(expression: string, enabled: boolean): number | null {
   if (!enabled) return null;
   try {
-    return new CronTime(expression, CDEK_HANGS_TIMEZONE).sendAt().toMillis();
+    return Bun.cron.parse(expression, Date.now(), { tz: CDEK_HANGS_TIMEZONE })?.getTime() ?? null;
   } catch {
     return null;
   }

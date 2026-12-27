@@ -1,61 +1,45 @@
-import { Body, Controller, Get, Logger, Post, Query, UseInterceptors } from "@nestjs/common";
+import { Hono } from "hono";
 
-import { AutoOkResponse } from "../utils/auto-ok-response.interceptor";
-import { type CdekRegistryCheckResult, CdekRegistryCheckService } from "./cdek-registry-check.service";
-import { DownloadPhotoWebhook } from "./webhooks/download-photo.webhook";
-import { OrderStatusWebhook } from "./webhooks/order-status.webhook";
-import { PrealertCloseWebhook } from "./webhooks/prealert-close.webhook";
-import { PrintFormWebhook } from "./webhooks/print-form.webhook";
+import type { AppContainer } from "../container";
+import { background } from "../core/background";
+import { Logger } from "../core/logger";
 
-@Controller("cdek")
-export class CdekController {
-  private readonly logger = new Logger("CdekController");
-  private execution_time: number;
+const logger = new Logger("CdekController");
 
-  constructor(
-    private readonly order_status: OrderStatusWebhook,
-    private readonly print_form: PrintFormWebhook,
-    private readonly download_photo: DownloadPhotoWebhook,
-    private readonly prealert_close: PrealertCloseWebhook,
-    private readonly registry_check: CdekRegistryCheckService,
-  ) {
-    this.execution_time = Date.now();
-  }
+export function createCdekController(c: AppContainer): Hono {
+  const app = new Hono();
+  const executionTime = Date.now();
 
-  @Post("webhook")
-  async handle(@Body() data: any): Promise<string> {
-    this.processInBackground(data);
-    return "OK";
-  }
+  app.post("/webhook", async (ctx) => {
+    const data = await ctx.req.json<any>();
+    background(
+      async () => {
+        switch (data?.type) {
+          case "ORDER_STATUS":
+            await c.orderStatusWebhook.handle(data);
+            break;
+          case "PRINT_FORM":
+            await c.printFormWebhook.handle(data);
+            break;
+          case "DOWNLOAD_PHOTO":
+            await c.downloadPhotoWebhook.handle(data);
+            break;
+          case "PREALERT_CLOSED":
+            await c.prealertCloseWebhook.handle(data);
+            break;
+        }
+      },
+      (error) => logger.error(`Error processing webhook ${data?.type}:`, error),
+    );
+    return ctx.text("OK", 201);
+  });
 
-  private async processInBackground(data: any): Promise<void> {
-    try {
-      switch (data.type) {
-        case "ORDER_STATUS":
-          await this.order_status.handle(data);
-          break;
-        case "PRINT_FORM":
-          await this.print_form.handle(data);
-          break;
-        case "DOWNLOAD_PHOTO":
-          await this.download_photo.handle(data);
-          break;
-        case "PREALERT_CLOSED":
-          await this.prealert_close.handle(data);
-          break;
-      }
-    } catch (error) {
-      this.logger.error(`Error processing webhook ${data.type}:`, error);
-    }
-  }
+  app.get("/execution_time", (ctx) => ctx.json(executionTime, 200));
 
-  @Get("execution_time")
-  executionTime(): number {
-    return this.execution_time;
-  }
+  app.get("/registry_check", async (ctx) => {
+    const result = await c.cdekRegistryCheck.handler(ctx.req.query("date"));
+    return ctx.json(result, 200);
+  });
 
-  @Get("registry_check")
-  registryCheck(@Query("date") date: string | undefined): Promise<CdekRegistryCheckResult> {
-    return this.registry_check.handler(date);
-  }
+  return app;
 }

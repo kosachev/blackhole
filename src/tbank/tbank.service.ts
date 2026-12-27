@@ -1,17 +1,14 @@
-import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-
+import { Config } from "../core/config";
 import type { CancelPaymentResponse } from "./lib/api/cancel-payment";
 import type { InitPaymentResponse } from "./lib/api/make-payment";
 import type { GetStateResponse } from "./lib/api/payment-status";
 import { TBank } from "./lib/tbank";
 
-@Injectable()
 export class TBankService {
   private client: TBank;
   private terminalKey: string;
 
-  constructor(private readonly config: ConfigService) {
+  constructor(private readonly config: Config) {
     this.client = new TBank({
       baseUrl: "https://securepay.tinkoff.ru",
       terminalPassword: this.config.get<string>("TBANK_TERMINAL_PASSWORD"),

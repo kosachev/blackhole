@@ -1,7 +1,7 @@
-import { Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-
 import { AmoService } from "../../../amo/amo.service";
+import { Config } from "../../../core/config";
+import { InternalServerErrorException } from "../../../core/http";
+import { Logger } from "../../../core/logger";
 
 export type RequestPermitCustomer = {
   lead_id: number;
@@ -28,13 +28,12 @@ function today(): string {
     .padStart(2, "0")}/${date.getFullYear()}`;
 }
 
-@Injectable()
 export class PermitService {
   protected readonly logger: Logger = new Logger(PermitService.name);
   private readonly auth: string;
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Config,
     private readonly amo: AmoService,
   ) {
     this.auth = `Basic ${Buffer.from(`${config.get<string>("PERMIT_LOGIN")}:${config.get<string>("PERMIT_PASSWORD")}`).toString("base64")}`;

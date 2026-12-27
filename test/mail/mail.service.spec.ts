@@ -2,31 +2,69 @@ import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { ConfigService } from "@nestjs/config";
-import { ImapFlow } from "imapflow";
-import libmime from "libmime";
-import libqp from "libqp";
-
+import { Config } from "../../src/core/config";
+import { ImapClient } from "../../src/mail/imap.lib";
 import { MailService } from "../../src/mail/mail.service";
 import { templateCases } from "./template-cases";
 
+function decodeQuotedPrintable(input: string): Buffer {
+  const cleaned = input.replace(/=\r?\n/g, "");
+  const bytes: number[] = [];
+  for (let i = 0; i < cleaned.length; i++) {
+    if (cleaned[i] === "=" && /^[0-9A-Fa-f]{2}$/.test(cleaned.slice(i + 1, i + 3))) {
+      bytes.push(parseInt(cleaned.slice(i + 1, i + 3), 16));
+      i += 2;
+    } else {
+      bytes.push(cleaned.charCodeAt(i));
+    }
+  }
+  return Buffer.from(bytes);
+}
+
+function decodeMimeWords(input: string): string {
+  const unfolded = input.replace(/\?=\s+=\?/g, "?==?");
+  return unfolded.replace(
+    /=\?([^?]+)\?([BQ])\?([^?]*)\?=/gi,
+    (_match, _charset: string, encoding: string, text: string) => {
+      if (encoding.toUpperCase() === "B") {
+        return Buffer.from(text, "base64").toString("utf8");
+      }
+      return decodeQuotedPrintable(text.replaceAll("_", " ")).toString("utf8");
+    },
+  );
+}
+
+function parseMimeHeaders(headerBlock: string): Record<string, string[]> {
+  const headers: Record<string, string[]> = {};
+  const unfolded = headerBlock.replace(/\r?\n[ \t]+/g, " ");
+  for (const line of unfolded.split(/\r?\n/)) {
+    const colon = line.indexOf(":");
+    if (colon === -1) continue;
+    const key = line.slice(0, colon).trim().toLowerCase();
+    const value = line.slice(colon + 1).trim();
+    headers[key] ??= [];
+    headers[key].push(value);
+  }
+  return headers;
+}
+
 describe("sent mail copies", () => {
   let service: MailService;
-  let connect: ReturnType<typeof spyOn<ImapFlow, "connect">>;
-  let append: ReturnType<typeof spyOn<ImapFlow, "append">>;
-  let logout: ReturnType<typeof spyOn<ImapFlow, "logout">>;
+  let connect: ReturnType<typeof spyOn<ImapClient, "connect">>;
+  let append: ReturnType<typeof spyOn<ImapClient, "append">>;
+  let logout: ReturnType<typeof spyOn<ImapClient, "logout">>;
   let sendMail: ReturnType<typeof mock>;
 
   beforeEach(() => {
-    connect = spyOn(ImapFlow.prototype, "connect").mockImplementation(async function (this: ImapFlow) {
+    connect = spyOn(ImapClient.prototype, "connect").mockImplementation(async function (this: ImapClient) {
       this.usable = true;
     });
-    append = spyOn(ImapFlow.prototype, "append").mockResolvedValue(false);
-    logout = spyOn(ImapFlow.prototype, "logout").mockImplementation(async function (this: ImapFlow) {
+    append = spyOn(ImapClient.prototype, "append").mockResolvedValue(undefined);
+    logout = spyOn(ImapClient.prototype, "logout").mockImplementation(async function (this: ImapClient) {
       this.usable = false;
     });
     service = new MailService(
-      new ConfigService({
+      new Config({
         OWNER_SELLER_NAME: "Магазин GERDA",
         MAIL_FROM: "shop@example.test",
         MAIL_IMAP_HOST: "imap.example.test",
@@ -77,10 +115,10 @@ describe("sent mail copies", () => {
         const [headerBlock, ...body] = raw.split("\r\n\r\n");
         // Unicode must be MIME encoded so IMAP servers can index these headers.
         expect([...headerBlock].every((char) => char.charCodeAt(0) < 128)).toBe(true);
-        const headers = libmime.decodeHeaders(headerBlock);
-        expect(libmime.decodeWords(headers.subject[0])).toBe(mail.subject);
-        expect(libmime.decodeWords(headers.to[0])).toBe(mail.to.replaceAll('"', ""));
-        expect(libmime.decodeWords(headers.from[0])).toBe("Магазин GERDA <shop@example.test>");
+        const headers = parseMimeHeaders(headerBlock);
+        expect(decodeMimeWords(headers.subject[0])).toBe(mail.subject);
+        expect(decodeMimeWords(headers.to[0])).toBe(mail.to.replaceAll('"', ""));
+        expect(decodeMimeWords(headers.from[0])).toBe("Магазин GERDA <shop@example.test>");
         expect(headers.date).toHaveLength(1);
         expect(headers["message-id"]).toHaveLength(1);
         expect(headers["content-type"][0]).toContain("text/html");
@@ -89,15 +127,15 @@ describe("sent mail copies", () => {
         const html =
           encoding === "base64"
             ? Buffer.from(content, "base64").toString("utf8")
-            : libqp.decode(content).toString("utf8");
+            : decodeQuotedPrintable(content).toString("utf8");
         expect(html.replace(/\r\n/g, "\n").trimEnd()).toBe(mail.html.replace(/\r\n/g, "\n").trimEnd());
         expect(connect).toHaveBeenCalledTimes(1);
-        expect(logout).toHaveBeenCalledTimes(0);
+        expect(logout).toHaveBeenCalledTimes(1);
       });
     }
   }
 
-  test("reuses the shared connection and logs out on module destroy", async () => {
+  test("opens a fresh connection and logs out for each mail copy", async () => {
     const params = {
       from: "shop@example.test",
       to: "customer@example.test",
@@ -106,30 +144,26 @@ describe("sent mail copies", () => {
     };
     await service.imap(params);
     await service.imap(params);
-    expect(connect).toHaveBeenCalledTimes(1);
+    expect(connect).toHaveBeenCalledTimes(2);
     expect(append).toHaveBeenCalledTimes(2);
-    expect(logout).toHaveBeenCalledTimes(0);
-
-    await service.onModuleDestroy();
-    expect(logout).toHaveBeenCalledTimes(1);
+    expect(logout).toHaveBeenCalledTimes(2);
   });
 
-  test("reconnects after the IMAP connection is lost", async () => {
+  test("closes the connection when append fails and succeeds on the next call", async () => {
     const params = {
       from: "shop@example.test",
       to: "customer@example.test",
       subject: "Проверка",
       html: "<p>Письмо</p>",
     };
-    await service.imap(params);
-    append.mockImplementationOnce(async function (this: ImapFlow) {
-      this.usable = false;
+    append.mockImplementationOnce(async () => {
       throw new Error("Connection not available");
     });
     await expect(service.imap(params)).rejects.toThrow("Connection not available");
     await service.imap(params);
     expect(connect).toHaveBeenCalledTimes(2);
-    expect(append).toHaveBeenCalledTimes(3);
+    expect(append).toHaveBeenCalledTimes(2);
+    expect(logout).toHaveBeenCalledTimes(2);
   });
 
   const fixturesDir = join(import.meta.dir, "fixtures");

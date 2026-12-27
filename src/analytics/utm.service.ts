@@ -1,12 +1,13 @@
-import { BadRequestException, Injectable, Logger } from "@nestjs/common";
 import { LRUCache } from "lru-cache";
+
+import { BadRequestException } from "../core/http";
+import { Logger } from "../core/logger";
 
 export type UtmEntry = {
   ym_client_id: string;
   utm: string;
 };
 
-@Injectable()
 export class UtmService {
   private readonly logger = new Logger(UtmService.name);
   private cache: LRUCache<string, string>;

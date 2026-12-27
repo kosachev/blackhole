@@ -1,9 +1,8 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { Cron } from "@nestjs/schedule";
-
 import { AMO } from "../amo/amo.constants";
 import { AmoService } from "../amo/amo.service";
 import type { RequestUpdateLead } from "../amo/amo.types";
+import { Logger } from "../core/logger";
+import type { Scheduler } from "../core/scheduler";
 import { timestamp } from "../utils/timestamp.function";
 import type { GetStateResponse } from "./lib/api/payment-status";
 import { TBankService } from "./tbank.service";
@@ -20,17 +19,19 @@ const STATUS_DESCRIPTION = {
   DEADLINE_EXPIRED: "Платеж не был оплачен вовремя",
 };
 
-@Injectable()
 export class TBankReceiptStatusCheckService {
   private readonly logger = new Logger(TBankReceiptStatusCheckService.name);
 
   constructor(
     private readonly amo: AmoService,
     private readonly client: TBankService,
+    private readonly scheduler?: Scheduler,
   ) {}
 
-  // executes in 9:30 everyday
-  @Cron("0 30 9 * * *")
+  onApplicationBootstrap(): void {
+    this.scheduler?.add("tbank_receipt_status_check", "30 9 * * *", () => this.handler());
+  }
+
   async handler(): Promise<void> {
     try {
       const leads = await this.getLeadsInRequisiteNewStatus();

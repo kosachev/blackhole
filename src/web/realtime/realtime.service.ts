@@ -1,17 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { IncomingMessage } from "node:http";
-import type { Duplex } from "node:stream";
 
-import {
-  Injectable,
-  Logger,
-  type OnApplicationBootstrap,
-  type OnApplicationShutdown,
-  type OnModuleDestroy,
-} from "@nestjs/common";
-import { HttpAdapterHost } from "@nestjs/core";
-import { type RawData, WebSocket, WebSocketServer } from "ws";
+import type { Server, ServerWebSocket, WebSocketHandler } from "bun";
+import { HTTPException } from "hono/http-exception";
 
+import { Logger } from "../../core/logger";
 import type {
   RealtimeAuthenticator,
   RealtimeEndpointHandle,
@@ -27,11 +19,7 @@ const HEARTBEAT_INTERVAL_MS = 30000;
 const MAX_SUBSCRIPTIONS = 100;
 const RATE_WINDOW_MS = 1000;
 const RATE_LIMIT = 100;
-
-type UpgradeServer = {
-  on(event: "upgrade", listener: (request: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown;
-  off(event: "upgrade", listener: (request: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown;
-};
+const WS_OPEN = 1;
 
 type HandlerEntry = {
   handler: RealtimeRequestHandler;
@@ -45,9 +33,14 @@ type EndpointState = {
   topics: Map<string, RealtimeTopicOptions>;
 };
 
+export type RealtimeSocketData = {
+  endpoint: EndpointState;
+  client?: ClientState;
+};
+
 type ClientState = {
   id: string;
-  socket: WebSocket;
+  socket: ServerWebSocket<RealtimeSocketData>;
   endpoint: EndpointState;
   scope: unknown;
   authenticated: boolean;
@@ -58,17 +51,33 @@ type ClientState = {
   rateCount: number;
 };
 
-@Injectable()
-export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy, OnApplicationShutdown {
+export class RealtimeService {
   private readonly logger = new Logger(RealtimeService.name);
   private readonly endpoints = new Map<string, EndpointState>();
   private readonly clients = new Set<ClientState>();
-  private httpServer?: UpgradeServer;
-  private wss?: WebSocketServer;
   private heartbeat?: ReturnType<typeof setInterval>;
-  private onUpgrade?: (request: IncomingMessage, socket: Duplex, head: Buffer) => void;
 
-  constructor(private readonly adapterHost: HttpAdapterHost) {}
+  readonly websocket: WebSocketHandler<RealtimeSocketData> = {
+    maxPayloadLength: MAX_PAYLOAD,
+    idleTimeout: 0,
+    sendPings: false,
+    open: (ws) => this.accept(ws),
+    message: (ws, raw) => {
+      if (typeof raw !== "string") {
+        ws.close(1003, "Binary messages are not supported");
+        return;
+      }
+      const client = ws.data.client;
+      if (client) this.handleMessage(client, raw);
+    },
+    pong: (ws) => {
+      if (ws.data.client) ws.data.client.alive = true;
+    },
+    close: (ws) => {
+      const client = ws.data.client;
+      if (client) this.removeClient(client);
+    },
+  };
 
   registerEndpoint(path: string, authenticate: RealtimeAuthenticator): RealtimeEndpointHandle {
     if (!path.startsWith("/")) throw new Error("Realtime endpoint path must start with /");
@@ -103,6 +112,51 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy,
     this.publishEndpoint(endpoint, topic, data);
   }
 
+  upgrade(
+    req: Request,
+    server: Server<RealtimeSocketData>,
+    fallback: () => Response | Promise<Response>,
+  ): Response | Promise<Response> | undefined {
+    if (req.method !== "GET" || req.headers.get("upgrade")?.toLowerCase() !== "websocket") {
+      return fallback();
+    }
+    let pathname: string;
+    try {
+      pathname = new URL(req.url).pathname;
+    } catch {
+      return new Response("Bad Request", { status: 400 });
+    }
+    const endpoint = this.endpoints.get(pathname);
+    if (!endpoint) {
+      return new Response("Not Found", { status: 404 });
+    }
+    if (!this.isAllowedOrigin(req)) {
+      return new Response("Forbidden", { status: 403 });
+    }
+    if (server.upgrade(req, { data: { endpoint } })) {
+      return undefined;
+    }
+    return new Response("WebSocket upgrade failed", { status: 400 });
+  }
+
+  start(): void {
+    if (this.heartbeat) return;
+    this.heartbeat = setInterval(() => this.checkHeartbeat(), HEARTBEAT_INTERVAL_MS);
+    this.heartbeat.unref?.();
+  }
+
+  shutdown(): void {
+    if (this.heartbeat) {
+      clearInterval(this.heartbeat);
+      this.heartbeat = undefined;
+    }
+    for (const client of this.clients) {
+      if (client.authTimer) clearTimeout(client.authTimer);
+      client.socket.terminate();
+    }
+    this.clients.clear();
+  }
+
   private publishEndpoint(endpoint: EndpointState, topic: string, data: unknown): void {
     const options = endpoint.topics.get(topic);
     if (!options) throw new Error(`Realtime topic is not registered: ${topic}`);
@@ -125,81 +179,10 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy,
     }
   }
 
-  onApplicationBootstrap(): void {
-    const server = this.adapterHost.httpAdapter?.getHttpServer() as unknown as UpgradeServer | undefined;
-    if (!server) {
-      this.logger.warn("HTTP server is unavailable; realtime is disabled");
-      return;
-    }
-    this.httpServer = server;
-    this.wss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD });
-    this.onUpgrade = (request, socket, head) => this.handleUpgrade(request, socket, head);
-    server.on("upgrade", this.onUpgrade);
-    this.heartbeat = setInterval(() => this.checkHeartbeat(), HEARTBEAT_INTERVAL_MS);
-    this.heartbeat.unref?.();
-  }
-
-  onModuleDestroy(): void {
-    this.shutdown();
-  }
-
-  onApplicationShutdown(): void {
-    this.shutdown();
-  }
-
-  private shutdown(): void {
-    if (this.heartbeat) {
-      clearInterval(this.heartbeat);
-      this.heartbeat = undefined;
-    }
-    if (this.httpServer && this.onUpgrade) {
-      this.httpServer.off("upgrade", this.onUpgrade);
-      this.onUpgrade = undefined;
-    }
-    this.httpServer = undefined;
-    for (const client of this.clients) {
-      if (client.authTimer) clearTimeout(client.authTimer);
-      client.socket.terminate();
-    }
-    this.clients.clear();
-    this.wss?.close();
-    this.wss = undefined;
-  }
-
-  private handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void {
-    if (!this.wss) {
-      this.rejectUpgrade(socket, 503, "Service Unavailable");
-      return;
-    }
-    let pathname: string;
-    try {
-      pathname = new URL(request.url ?? "/", "http://localhost").pathname;
-    } catch {
-      this.rejectUpgrade(socket, 400, "Bad Request");
-      return;
-    }
-    const endpoint = this.endpoints.get(pathname);
-    if (!endpoint) {
-      this.rejectUpgrade(socket, 404, "Not Found");
-      return;
-    }
-    if (!this.isAllowedOrigin(request)) {
-      this.rejectUpgrade(socket, 403, "Forbidden");
-      return;
-    }
-    this.wss.handleUpgrade(request, socket, head, (ws) => this.accept(ws, endpoint));
-  }
-
-  private rejectUpgrade(socket: Duplex, status: number, text: string): void {
-    if (socket.destroyed) return;
-    socket.write(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\n\r\n`);
-    socket.destroy();
-  }
-
-  private isAllowedOrigin(request: IncomingMessage): boolean {
-    const origin = request.headers.origin;
+  private isAllowedOrigin(request: Request): boolean {
+    const origin = request.headers.get("origin");
     if (!origin) return true;
-    const host = request.headers.host;
+    const host = request.headers.get("host");
     if (!host) return false;
     try {
       return new URL(origin).host === host;
@@ -208,11 +191,11 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy,
     }
   }
 
-  private accept(socket: WebSocket, endpoint: EndpointState): void {
+  private accept(socket: ServerWebSocket<RealtimeSocketData>): void {
     const client: ClientState = {
       id: randomUUID(),
       socket,
-      endpoint,
+      endpoint: socket.data.endpoint,
       scope: null,
       authenticated: false,
       alive: true,
@@ -220,26 +203,13 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy,
       rateWindowStart: Date.now(),
       rateCount: 0,
     };
+    socket.data.client = client;
     this.clients.add(client);
     client.authTimer = setTimeout(() => {
-      if (!client.authenticated && socket.readyState === WebSocket.OPEN) {
+      if (!client.authenticated && socket.readyState === WS_OPEN) {
         socket.close(4408, "Authentication timeout");
       }
     }, AUTH_TIMEOUT_MS);
-    socket.on("message", (raw, isBinary) => {
-      if (isBinary) {
-        socket.close(1003, "Binary messages are not supported");
-        return;
-      }
-      this.handleMessage(client, rawToString(raw));
-    });
-    socket.on("pong", () => {
-      client.alive = true;
-    });
-    socket.on("close", () => this.removeClient(client));
-    socket.on("error", (error) => {
-      this.logger.debug(`Realtime connection error: ${error.message}`);
-    });
   }
 
   private removeClient(client: ClientState): void {
@@ -330,7 +300,7 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy,
     }
     try {
       const scope = await client.endpoint.authenticate(token);
-      if (!this.clients.has(client) || client.socket.readyState !== WebSocket.OPEN) return;
+      if (!this.clients.has(client) || client.socket.readyState !== WS_OPEN) return;
       client.scope = scope;
       client.authenticated = true;
       if (client.authTimer) clearTimeout(client.authTimer);
@@ -347,7 +317,7 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy,
   }
 
   private failAuth(client: ClientState, id: string, status: number): void {
-    if (client.socket.readyState !== WebSocket.OPEN) return;
+    if (client.socket.readyState !== WS_OPEN) return;
     this.sendError(client, id, "UNAUTHORIZED", "Authentication failed");
     client.socket.close(status === 503 ? 1013 : 4401, "Authentication failed");
   }
@@ -452,7 +422,7 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy,
   }
 
   private send(client: ClientState, message: unknown): void {
-    if (client.socket.readyState !== WebSocket.OPEN) return;
+    if (client.socket.readyState !== WS_OPEN) return;
     try {
       client.socket.send(JSON.stringify(message));
     } catch (error) {
@@ -465,17 +435,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function rawToString(raw: RawData): string {
-  if (Buffer.isBuffer(raw)) return raw.toString("utf8");
-  if (Array.isArray(raw)) return Buffer.concat(raw).toString("utf8");
-  return Buffer.from(raw).toString("utf8");
-}
-
 function getHttpStatus(error: unknown): number {
-  const candidate = error as { getStatus?: () => unknown } | null;
-  if (candidate && typeof candidate.getStatus === "function") {
-    const status = candidate.getStatus();
-    if (typeof status === "number") return status;
-  }
+  if (error instanceof HTTPException) return error.status;
   return 500;
 }

@@ -1,17 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-
+import { Config } from "../core/config";
+import { Logger } from "../core/logger";
 import { YandexDiskClient } from "./yandex-disk.lib";
 
-@Injectable()
 export class YandexDiskService {
   private readonly logger = new Logger(YandexDiskService.name);
   private client: YandexDiskClient;
 
-  constructor(private readonly config: ConfigService) {
+  constructor(private readonly config: Config) {
     this.client = new YandexDiskClient(this.config.get("YANDEX_DISK_TOKEN"));
   }
 

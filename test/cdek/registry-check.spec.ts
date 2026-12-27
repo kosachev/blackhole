@@ -1,8 +1,6 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 
-import { type INestApplication } from "@nestjs/common";
-
 import { CDEK_PROCESSED_REGISTRIES_KEY, CdekRegistryCheckService } from "../../src/cdek/cdek-registry-check.service";
 import { applyMigrations, DbService } from "../../src/db/db.service";
 import { KpiTable } from "../../src/db/kpi.table";
@@ -12,7 +10,7 @@ import { SalesTable } from "../../src/db/sales.table";
 import { SpendingsTable } from "../../src/db/spendings.table";
 import { GoogleSheetsService } from "../../src/google-sheets/google-sheets.service";
 import { SalesSheet } from "../../src/google-sheets/sales.sheet";
-import { createTestApp } from "../helpers/create-test-app";
+import { createTestApp, type TestApp } from "../helpers/create-test-app";
 import { createGoogleSheetsServiceMock } from "../mocks/google-sheets.mock";
 
 type MockedFunction = { mock: { calls: unknown[][] } };
@@ -94,7 +92,7 @@ function orderFixture(options: OrderFixtureOptions): OrdersMap {
 }
 
 describe("CDEK CdekRegistryCheckService", () => {
-  let app: INestApplication;
+  let app: TestApp;
   let service: CdekRegistryCheckService;
   let database: Database;
   let db: DbService;
@@ -111,13 +109,12 @@ describe("CDEK CdekRegistryCheckService", () => {
     } as unknown as DbService;
     googleSheets = createGoogleSheetsServiceMock();
 
-    const { app: testApp, moduleRef } = await createTestApp({
+    app = await createTestApp({
       db,
       googleSheets: googleSheets as unknown as GoogleSheetsService,
     });
 
-    app = testApp;
-    service = moduleRef.get<CdekRegistryCheckService>(CdekRegistryCheckService);
+    service = app.container.cdekRegistryCheck;
   });
 
   beforeEach(() => {

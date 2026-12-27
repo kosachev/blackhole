@@ -1,11 +1,10 @@
 import { describe, expect, mock, test } from "bun:test";
 
-import { BadRequestException } from "@nestjs/common";
-
 import { AMO } from "../../src/amo/amo.constants";
 import type { AmoService } from "../../src/amo/amo.service";
 import { CallRequestService } from "../../src/amo/call-request.service";
 import type { LeadCreateService } from "../../src/amo/lead-create.service";
+import { BadRequestException } from "../../src/core/http";
 import { TildaService, type TildaWebhookData } from "../../src/tilda/tilda.service";
 
 function setup() {

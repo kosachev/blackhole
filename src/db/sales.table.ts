@@ -223,8 +223,8 @@ export class SalesTable {
   }
 
   findByShippingDateRange(from: number, to: number): SalesRangeRow[] {
-    return this.database
-      .query<SalesRangeRow, [number, number]>(
+    const rows = this.database
+      .query<Record<string, unknown>, [number, number]>(
         `SELECT
           lead_id AS leadId,
           shipping_date AS shippingDate,
@@ -238,6 +238,16 @@ export class SalesTable {
         ORDER BY shipping_date, lead_id`,
       )
       .all(from, to);
+
+    return rows.map((row) => ({
+      leadId: String(row.leadId ?? ""),
+      shippingDate: Number(row.shippingDate),
+      deliveryType: String(row.deliveryType ?? ""),
+      closedByRegister: String(row.closedByRegister ?? ""),
+      customerDeliveryPrice: row.customerDeliveryPrice == null ? null : Number(row.customerDeliveryPrice),
+      ownerDeliveryPrice: row.ownerDeliveryPrice == null ? null : Number(row.ownerDeliveryPrice),
+      ownerReturnDeliveryPrice: row.ownerReturnDeliveryPrice == null ? null : Number(row.ownerReturnDeliveryPrice),
+    }));
   }
 
   private buildSearch(search: SalesSearch): { clause: string; bindings: string[] } | undefined {

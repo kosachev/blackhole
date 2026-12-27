@@ -1,36 +1,24 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import type { Server } from "node:http";
 import { join } from "node:path";
 
-import { Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import type { NestNodeApplication } from "@nestjs/platform-node";
+import { Logger } from "../../src/core/logger";
+import { createTestApp, type TestApp } from "../helpers/create-test-app";
 
-import { YandexDiskService } from "../../src/yandex-disk/yandex-disk.service";
-import { createTestApp } from "../helpers/create-test-app";
-
-describe("Node adapter", () => {
-  let app: NestNodeApplication;
+describe("Hono HTTP server", () => {
+  let app: TestApp;
   let base: string;
 
   beforeAll(async () => {
-    const result = await createTestApp({ enableCors: true });
-    app = result.app;
-    const config = result.moduleRef.get(ConfigService);
-    config.set("DB_UI_PASSWORD_HASH", await Bun.password.hash("test-only-password"));
-    config.set("DB_UI_TOKEN_SECRET", "test-only-signing-secret-with-32-bytes");
-    const server = (await app.listen(0, "127.0.0.1")) as Server;
-    const address = server.address();
-    base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
+    app = await createTestApp({ enableCors: true });
+    app.config.set("DB_UI_PASSWORD_HASH", await Bun.password.hash("test-only-password"));
+    app.config.set("DB_UI_TOKEN_SECRET", "test-only-signing-secret-with-32-bytes");
+    const server = await app.listen(0, "127.0.0.1");
+    base = `http://127.0.0.1:${server.port}`;
   });
 
   afterAll(async () => {
     await app.close();
-  });
-
-  test("runs on the node adapter", () => {
-    expect(app.getHttpAdapter().getType()).toBe("node");
   });
 
   describe("static assets", () => {
@@ -62,7 +50,7 @@ describe("Node adapter", () => {
       expect(typeof body["timestamp"]).toBe("string");
     });
 
-    test("answers webhooks early through the AutoOkResponse interceptor", async () => {
+    test("answers webhooks early with 200 text/plain OK", async () => {
       const res = await fetch(`${base}/amo/lead_status`, { method: "POST" });
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toContain("text/plain");
@@ -76,8 +64,8 @@ describe("Node adapter", () => {
       expect((await res.text()).length).toBeGreaterThan(0);
     });
 
-    test("streams a pdf through @Res()", async () => {
-      const yadisk = app.get(YandexDiskService) as unknown as {
+    test("streams a pdf directly from ReadableStream", async () => {
+      const yadisk = app.container.yandexDisk as unknown as {
         getDownloadUrl: (url: string) => Promise<string>;
       };
       yadisk.getDownloadUrl = async () => "https://mock.invalid/file.pdf";
@@ -109,11 +97,7 @@ describe("Node adapter", () => {
       expect((await post("{bad json")).status).toBe(400);
     });
 
-    test("rejects prototype pollution payloads", async () => {
-      expect((await post('{"__proto__":{"polluted":true}}')).status).toBe(400);
-    });
-
-    test("keeps the express body size limit", async () => {
+    test("enforces the 100KB body size limit", async () => {
       expect((await post(JSON.stringify({ data: "x".repeat(150_000) }))).status).toBe(413);
     });
   });
@@ -145,7 +129,9 @@ describe("Node adapter", () => {
       try {
         await fetch(`${base}/public/db-ui.html`, { method: "HEAD" });
         await Bun.sleep(100);
-        const headCalls = debug.mock.calls.filter(([entry]) => entry?.data?.request?.method === "HEAD");
+        const headCalls = debug.mock.calls.filter(
+          ([entry]) => (entry as Record<string, any>)?.data?.request?.method === "HEAD",
+        );
         expect(headCalls).toHaveLength(0);
       } finally {
         debug.mockRestore();

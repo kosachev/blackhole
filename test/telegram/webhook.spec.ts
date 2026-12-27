@@ -1,34 +1,28 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
-import type { Server } from "node:http";
 
-import { type NestNodeApplication, NodeAdapter } from "@nestjs/platform-node";
-import { Test } from "@nestjs/testing";
+import type { Server } from "bun";
+import { Hono } from "hono";
 import type { Bot } from "node-telegram-bot-api";
 
-import { TelegramController } from "../../src/telegram/telegram.controller";
-import { TelegramService } from "../../src/telegram/telegram.service";
+import type { AppContainer } from "../../src/container";
+import { createTelegramController } from "../../src/telegram/telegram.controller";
+import type { TelegramService } from "../../src/telegram/telegram.service";
 
 describe("Telegram webhook", () => {
   const handleUpdate = mock(async (_update: unknown) => {});
-  let app: NestNodeApplication;
+  let server: Server<unknown>;
   let base: string;
 
-  beforeAll(async () => {
-    const bot = {
-      handleUpdate,
-    } as unknown as Bot;
-    const moduleRef = await Test.createTestingModule({
-      controllers: [TelegramController],
-      providers: [{ provide: TelegramService, useValue: { bot } }],
-    }).compile();
-    app = moduleRef.createNestApplication<NestNodeApplication>(new NodeAdapter());
-    const server = (await app.listen(0, "127.0.0.1")) as Server;
-    const address = server.address();
-    base = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
+  beforeAll(() => {
+    const bot = { handleUpdate } as unknown as Bot;
+    const app = new Hono();
+    app.route("/telegram", createTelegramController({ telegram: { bot } as TelegramService } as AppContainer));
+    server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: app.fetch });
+    base = `http://127.0.0.1:${server.port}`;
   });
 
-  afterAll(async () => {
-    await app.close();
+  afterAll(() => {
+    server.stop(true);
   });
 
   test("answers the webhook with an empty 200 after handling the update", async () => {

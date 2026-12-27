@@ -186,7 +186,8 @@ export function fillInvoice(page: PDFPage, data: Invoice, font: EmbeddedFont, fo
   const name_width = 340;
   const name_text_width = (text: string) => font.getTextWidth(text, invoice.table.font_size);
 
-  for (const [index, item] of data.goods.entries()) {
+  for (let index = 0; index < data.goods.length; index++) {
+    const item = data.goods[index];
     const name_lines = item.name
       .split(/\r\n|\r|\n/)
       .flatMap((line) =>

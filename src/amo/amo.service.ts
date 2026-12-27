@@ -2,11 +2,11 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import { Amo, ApiError, AuthError, HttpError, NoContentError } from "@shevernitskiy/amo";
 
-@Injectable()
+import { Config } from "../core/config";
+import { Logger } from "../core/logger";
+
 export class AmoService {
   private readonly logger = new Logger(AmoService.name);
   private instance: Amo;
@@ -17,7 +17,7 @@ export class AmoService {
     return this.strict.run(true, action);
   }
 
-  constructor(private readonly config: ConfigService) {
+  constructor(private readonly config: Config) {
     const token = JSON.parse(readFileSync(resolve(process.cwd(), this.config.get<string>("AMO_TOKEN_PATH")), "utf-8"));
 
     this.instance = new Amo(

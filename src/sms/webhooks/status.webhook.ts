@@ -1,6 +1,5 @@
-import { Injectable, Logger } from "@nestjs/common";
-
 import { AmoService } from "../../amo/amo.service";
+import { Logger } from "../../core/logger";
 import { DbService } from "../../db/db.service";
 import { GoogleSheetsService } from "../../google-sheets/google-sheets.service";
 import { humanizeDuration, stringDate } from "../../utils/timestamp.function";
@@ -19,7 +18,6 @@ export type RedSmsWebhookData = {
   price?: string | number;
 };
 
-@Injectable()
 export class StatusWebhook {
   protected readonly logger: Logger = new Logger(StatusWebhook.name);
 

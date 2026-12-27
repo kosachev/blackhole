@@ -1,5 +1,5 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
+import { Config } from "../../../core/config";
+import { Logger } from "../../../core/logger";
 
 export type RequestAddressSanitizer = {
   lead_id: number;
@@ -14,11 +14,10 @@ export type SanitizedAddress = {
   flat: string;
 };
 
-@Injectable()
 export class AddressSanitizerService {
   private readonly logger = new Logger(AddressSanitizerService.name);
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(private readonly config: Config) {}
 
   async handler(data: RequestAddressSanitizer): Promise<SanitizedAddress> {
     this.logger.log(`leadid: ${data.lead_id}, query: ${data.query}`);

@@ -1,14 +1,14 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import { Api, Bot, NetworkError, TelegramApiError, TimeoutError } from "node-telegram-bot-api";
 import type { Message } from "node-telegram-bot-api";
 
-@Injectable()
+import { Config } from "../core/config";
+import { Logger } from "../core/logger";
+
 export class TelegramService {
   private readonly logger = new Logger(TelegramService.name);
   private static instance: Bot;
 
-  constructor(private readonly config: ConfigService) {
+  constructor(private readonly config: Config) {
     if (!TelegramService.instance) {
       TelegramService.instance = new Bot(this.config.get<string>("TELEGRAM_TOKEN"));
 

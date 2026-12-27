@@ -1,14 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
-import { ConfigService } from "@nestjs/config";
-
+import type { Config } from "../../src/core/config";
 import { DeliveryPriceService } from "../../src/web/shared/delivery-price.service";
 
 function service(max: string | undefined, dbDelta: number | undefined, sheetDelta: number | undefined) {
   return new DeliveryPriceService(
     {
       get: (key: string) => (key === "CDEK_MAX_PRICE_ADDITION" ? max : undefined),
-    } as unknown as ConfigService,
+    } as unknown as Config,
     undefined as never,
     undefined as never,
     { kv: { get: () => (dbDelta === undefined ? null : String(dbDelta)) } } as never,

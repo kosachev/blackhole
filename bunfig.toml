@@ -4,6 +4,7 @@ depth = 10
 [test]
 root = "./test"
 timeout = 30000
+preload = ["./test/setup.ts"]
 
 [fmt]
 printWidth = 120

@@ -1,8 +1,8 @@
-import { BadRequestException, Injectable, Logger } from "@nestjs/common";
-
 import { AMO } from "../../../amo/amo.constants";
 import { AmoService } from "../../../amo/amo.service";
 import { UtmService } from "../../../analytics/utm.service";
+import { BadRequestException } from "../../../core/http";
+import { Logger } from "../../../core/logger";
 import { humanizeDuration, timestampToDateTimeString } from "../../../utils/timestamp.function";
 
 export type RequestFirstTimeInteraction = {
@@ -34,7 +34,6 @@ const FIELD_MAP = {
   user_agent: AMO.CUSTOM_FIELD.AD_USER_AGENT,
 } as const;
 
-@Injectable()
 export class FirstLeadInteractionService {
   protected readonly logger: Logger = new Logger(FirstLeadInteractionService.name);
 

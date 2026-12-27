@@ -1,8 +1,6 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
-import { type INestApplication } from "@nestjs/common";
-
 import { AMO } from "../../src/amo/amo.constants";
 import { LeadHelper } from "../../src/amo/helpers/lead.helper";
 import { LeadStatusWebhook } from "../../src/amo/webhooks/lead-status.webhook";
@@ -17,7 +15,7 @@ import { MailService } from "../../src/mail/mail.service";
 import { PDFService } from "../../src/pdf/pdf.service";
 import { stringDate, stringDateTime } from "../../src/utils/timestamp.function";
 import { YandexDiskService } from "../../src/yandex-disk/yandex-disk.service";
-import { createTestApp } from "../helpers/create-test-app";
+import { createTestApp, type TestApp } from "../helpers/create-test-app";
 import { createGoogleSheetsServiceMock } from "../mocks/google-sheets.mock";
 
 type MockedFunction = { mock: { calls: unknown[][] } };
@@ -115,7 +113,7 @@ function webhookData() {
 }
 
 describe("AMO LeadStatusWebhook", () => {
-  let app: INestApplication;
+  let app: TestApp;
   let service: LeadStatusWebhook;
   let database: Database;
   let db: DbService;
@@ -132,13 +130,12 @@ describe("AMO LeadStatusWebhook", () => {
     } as unknown as DbService;
     googleSheets = createGoogleSheetsServiceMock();
 
-    const { app: testApp, moduleRef } = await createTestApp({
+    app = await createTestApp({
       db,
       googleSheets: googleSheets as unknown as GoogleSheetsService,
     });
 
-    app = testApp;
-    service = moduleRef.get<LeadStatusWebhook>(LeadStatusWebhook);
+    service = app.container.leadStatusWebhook;
   });
 
   beforeEach(() => {

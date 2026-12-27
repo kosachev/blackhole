@@ -1,5 +1,4 @@
-import { Controller, Get, Header, UseFilters } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
+import { Hono } from "hono";
 
 import db_ui from "../../../public/db-ui.html" with { type: "text" };
 import gerda_userscript from "../../../public/gerda_userscript.js" with { type: "text" };
@@ -7,49 +6,32 @@ import gerdacollection_userscript from "../../../public/gerdacollection_userscri
 import pvz from "../../../public/pvz.html" with { type: "text" };
 import shop_userscript from "../../../public/shop_userscript.js" with { type: "text" };
 import yandex_logo_ru from "../../../public/yandex_logo_ru.svg" with { type: "text" };
-import { GlobalExceptionFilter } from "../../utils/global-exception.filter";
+import type { AppContainer } from "../../container";
 
-@Controller("public")
-@UseFilters(GlobalExceptionFilter)
-export class StaticController {
-  constructor(private readonly config: ConfigService) {}
+function staticText(body: unknown, contentType: string): Response {
+  return new Response(body as string, { status: 200, headers: { "Content-Type": contentType } });
+}
 
-  @Get("db-ui.html")
-  @Header("Content-Type", "text/html; charset=utf-8")
-  dbUiHtml(): string {
-    return db_ui;
-  }
+export function createStaticController(c: AppContainer): Hono {
+  const app = new Hono();
 
-  @Get("pvz.html")
-  @Header("Content-Type", "text/html")
-  pvzHtml(): string {
-    const yandexTilesApiKey = encodeURIComponent(this.config.getOrThrow<string>("YANDEX_TILES_API_KEY"));
-    const dadataApiKey = encodeURIComponent(this.config.getOrThrow<string>("DADATA_API_KEY"));
-    const html = pvz as unknown as string;
-    return html.replace("__YANDEX_TILES_API_KEY__", yandexTilesApiKey).replace("__DADATA_API_KEY__", dadataApiKey);
-  }
+  app.get("/db-ui.html", () => staticText(db_ui, "text/html; charset=utf-8"));
 
-  @Get("yandex_logo_ru.svg")
-  @Header("Content-Type", "image/svg+xml")
-  yandexLogoRu(): string {
-    return yandex_logo_ru;
-  }
+  app.get("/pvz.html", () => {
+    const yandexTilesApiKey = encodeURIComponent(c.config.getOrThrow<string>("YANDEX_TILES_API_KEY"));
+    const dadataApiKey = encodeURIComponent(c.config.getOrThrow<string>("DADATA_API_KEY"));
+    const html = (pvz as unknown as string)
+      .replace("__YANDEX_TILES_API_KEY__", yandexTilesApiKey)
+      .replace("__DADATA_API_KEY__", dadataApiKey);
+    return staticText(html, "text/html; charset=utf-8");
+  });
 
-  @Get("gerda_userscript.js")
-  @Header("Content-Type", "text/javascript")
-  gerdaUserscript(): string {
-    return gerda_userscript;
-  }
+  app.get("/yandex_logo_ru.svg", () => staticText(yandex_logo_ru, "image/svg+xml; charset=utf-8"));
+  app.get("/gerda_userscript.js", () => staticText(gerda_userscript, "text/javascript; charset=utf-8"));
+  app.get("/gerdacollection_userscript.js", () =>
+    staticText(gerdacollection_userscript, "text/javascript; charset=utf-8"),
+  );
+  app.get("/shop_userscript.js", () => staticText(shop_userscript, "text/javascript; charset=utf-8"));
 
-  @Get("gerdacollection_userscript.js")
-  @Header("Content-Type", "text/javascript")
-  gerdacollectionUserscript(): string {
-    return gerdacollection_userscript;
-  }
-
-  @Get("shop_userscript.js")
-  @Header("Content-Type", "text/javascript")
-  shopUserscript(): string {
-    return shop_userscript;
-  }
+  return app;
 }

@@ -1,9 +1,9 @@
-import { Injectable, InternalServerErrorException } from "@nestjs/common";
 import type { EntityLink, Task } from "@shevernitskiy/amo";
 import type { ApiWebhook } from "cdek";
 
 import { AMO } from "../../amo/amo.constants";
 import { LeadHelper } from "../../amo/helpers/lead.helper";
+import { InternalServerErrorException } from "../../core/http";
 import type { SalesUpdateResult } from "../../google-sheets/sales.sheet";
 import { stringDate, timestamp } from "../../utils/timestamp.function";
 import { AbstractWebhook } from "./abstract.webhook";
@@ -51,7 +51,6 @@ type ParsedWebhook = {
   salesbot?: number;
 };
 
-@Injectable()
 export class OrderStatusWebhook extends AbstractWebhook {
   async handle(data: ApiWebhook.UpdateOrderStatus) {
     if (!data?.attributes?.status_code || !data?.attributes?.cdek_number) return;

@@ -1,12 +1,12 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { Cron } from "@nestjs/schedule";
 import type { Task } from "@shevernitskiy/amo";
 import { PostTracking, type TrackingHistory } from "@shevernitskiy/post-tracking";
 
 import { AMO } from "../amo/amo.constants";
 import { AmoService } from "../amo/amo.service";
 import type { RequestAddNote } from "../amo/amo.types";
+import { Config } from "../core/config";
+import { Logger } from "../core/logger";
+import type { Scheduler } from "../core/scheduler";
 import { timestamp } from "../utils/timestamp.function";
 
 type ParsedHistories = {
@@ -17,14 +17,14 @@ type ParsedHistories = {
   return_delivered: number[];
 };
 
-@Injectable()
 export class PostTrackingService {
   private readonly logger = new Logger(PostTrackingService.name);
   private client: PostTracking;
 
   constructor(
-    private readonly config: ConfigService,
+    private readonly config: Config,
     private readonly amo: AmoService,
+    private readonly scheduler?: Scheduler,
   ) {
     this.client = new PostTracking(
       this.config.get<string>("POST_TRACKING_LOGIN"),
@@ -34,8 +34,10 @@ export class PostTrackingService {
     );
   }
 
-  // executes in 19:05 everyday
-  @Cron("0 5 19 * * *")
+  onApplicationBootstrap(): void {
+    this.scheduler?.add("post_tracking", "5 19 * * *", () => this.handler());
+  }
+
   async handler(): Promise<void> {
     const leads = await this.getLeadsInPostDelivery();
     const histories = await Promise.all(leads.map((lead) => this.client.tracking(lead.trackcode)));

@@ -1,11 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
-import { type INestApplication } from "@nestjs/common";
-
 import { AmoService } from "../../src/amo/amo.service";
 import { DbService } from "../../src/db/db.service";
 import { GoogleSheetsService } from "../../src/google-sheets/google-sheets.service";
-import { createTestApp } from "../helpers/create-test-app";
+import { createTestApp, type TestApp } from "../helpers/create-test-app";
 
 type MockedFunction = { mock: { calls: unknown[][] } };
 
@@ -15,7 +13,7 @@ const API_URL = "https://cp.redsms.ru/api/message?fields=uuid,status,to";
 const TO = "+79152174503";
 const PRICE = 9.15;
 
-let app: INestApplication;
+let app: TestApp;
 let amo: AmoService;
 let db: DbService;
 let googleSheets: GoogleSheetsService;
@@ -85,10 +83,10 @@ function expectSpendings(operator: string, statusTime: number) {
 
 describe("SMS e2e", () => {
   beforeAll(async () => {
-    ({ app } = await createTestApp());
-    amo = app.get<AmoService>(AmoService);
-    db = app.get<DbService>(DbService);
-    googleSheets = app.get<GoogleSheetsService>(GoogleSheetsService);
+    app = await createTestApp();
+    amo = app.container.amo;
+    db = app.container.db;
+    googleSheets = app.container.googleSheets;
     await app.listen(process.env.PORT ?? 6969);
   });
 

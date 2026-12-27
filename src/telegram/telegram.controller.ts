@@ -1,22 +1,16 @@
-import { Controller, Post, Req, Res } from "@nestjs/common";
-import type { NodeRequest, NodeResponse } from "@nestjs/platform-node";
-import { type Bot, nodeFrameworkWebhook } from "node-telegram-bot-api";
+import { Hono } from "hono";
 
-import { TelegramService } from "./telegram.service";
+import type { AppContainer } from "../container";
+import type { TelegramService } from "./telegram.service";
 
-const createWebhookHandler = (bot: Bot) => nodeFrameworkWebhook(bot, { allowUnauthenticated: true });
-type WebhookHandler = ReturnType<typeof createWebhookHandler>;
+export function createTelegramController(c: AppContainer): Hono {
+  const app = new Hono();
 
-@Controller("telegram")
-export class TelegramController {
-  private handler: WebhookHandler;
+  app.post("/webhook", async (ctx) => {
+    const update = await ctx.req.json<Parameters<TelegramService["bot"]["handleUpdate"]>[0]>();
+    await c.telegram.bot.handleUpdate(update);
+    return ctx.text("", 200);
+  });
 
-  constructor(private telegram: TelegramService) {
-    this.handler = createWebhookHandler(this.telegram.bot);
-  }
-
-  @Post("webhook")
-  async handle(@Req() request: NodeRequest, @Res() response: NodeResponse): Promise<void> {
-    await this.handler(request, response);
-  }
+  return app;
 }

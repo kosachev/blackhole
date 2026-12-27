@@ -170,14 +170,9 @@ export class LeadHelper {
 
     const contact = options?.load_contact && lead.id ? await LeadHelper.loadContact(lead.id, client) : undefined;
 
-    const old_status_id = lead.old_status_id;
-    const account_id = lead.account_id;
-    delete lead.old_status_id;
-    delete lead.account_id;
-    delete lead.custom_fields;
-    delete lead.tags;
+    const { old_status_id, account_id, custom_fields: _customFields, tags: _tags, ...leadData } = lead;
 
-    return new LeadHelper(client, lead, {
+    return new LeadHelper(client, leadData, {
       custom_fields,
       tags,
       goods,

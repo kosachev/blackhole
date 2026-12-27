@@ -1,9 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { type INestApplication } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-
-import { createTestApp } from "./helpers/create-test-app";
+import { createTestApp, type TestApp } from "./helpers/create-test-app";
 
 function request(path: string, options: { method?: string; token?: string; body?: unknown } = {}): Promise<Response> {
   const headers: Record<string, string> = {};
@@ -17,14 +14,12 @@ function request(path: string, options: { method?: string; token?: string; body?
 }
 
 describe("App e2e", () => {
-  let app: INestApplication;
+  let app: TestApp;
 
   beforeAll(async () => {
-    const result = await createTestApp();
-    app = result.app;
-    const config = result.moduleRef.get(ConfigService);
-    config.set("DB_UI_PASSWORD_HASH", await Bun.password.hash("test-only-password"));
-    config.set("DB_UI_TOKEN_SECRET", "test-only-signing-secret-with-32-bytes");
+    app = await createTestApp();
+    app.config.set("DB_UI_PASSWORD_HASH", await Bun.password.hash("test-only-password"));
+    app.config.set("DB_UI_TOKEN_SECRET", "test-only-signing-secret-with-32-bytes");
 
     await app.listen(process.env.PORT ?? 6969);
   });

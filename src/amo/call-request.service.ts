@@ -1,5 +1,5 @@
-import { BadRequestException, Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
-
+import { BadRequestException, InternalServerErrorException } from "../core/http";
+import { Logger } from "../core/logger";
 import { AMO } from "./amo.constants";
 import { AmoService } from "./amo.service";
 
@@ -10,7 +10,6 @@ export type CallRequest = {
   source?: "TILDA";
 };
 
-@Injectable()
 export class CallRequestService {
   protected readonly logger: Logger = new Logger(CallRequestService.name);
 

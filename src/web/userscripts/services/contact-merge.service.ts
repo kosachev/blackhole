@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 
-import { ConflictException, Injectable, Logger } from "@nestjs/common";
-
 import { AmoService } from "../../../amo/amo.service";
 import type { ResponseGetContactById as Contact, ResponseGetLeadById as Lead } from "../../../amo/amo.types";
+import { ConflictException } from "../../../core/http";
+import { Logger } from "../../../core/logger";
 
 export type MergeRequest = {
   source: number;
@@ -107,7 +107,6 @@ function verifyContact(actual: Contact, expected: ReturnType<typeof mergeContact
   }
 }
 
-@Injectable()
 export class ContactMergeService {
   private readonly logger = new Logger(ContactMergeService.name);
   private busy = false;

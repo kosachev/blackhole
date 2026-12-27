@@ -3,11 +3,9 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { Logger } from "@nestjs/common";
-import type { ConfigService } from "@nestjs/config";
-
+import type { Config } from "../src/core/config";
+import { AppLogger, getAppLogger, Logger, setAppLogger } from "../src/core/logger";
 import { ArchiveLogsJob } from "../src/cron/jobs/archive-logs.cron";
-import { AppLogger } from "../src/utils/app-logger.service";
 
 function localDateKey(date = new Date()): string {
   const year = date.getFullYear();
@@ -25,7 +23,7 @@ function readJsonLines(filePath: string): Record<string, any>[] {
 }
 
 describe("AppLogger", () => {
-  const originalStaticInstance = (Logger as unknown as { staticInstanceRef: unknown }).staticInstanceRef;
+  const originalLogger = getAppLogger();
   const tempDirs: string[] = [];
   const activeLoggers: AppLogger[] = [];
 
@@ -56,7 +54,7 @@ describe("AppLogger", () => {
 
   afterEach(async () => {
     setSystemTime();
-    Logger.overrideLogger(originalStaticInstance as any);
+    setAppLogger(originalLogger);
     while (activeLoggers.length > 0) {
       await activeLoggers.pop()!.close();
     }
@@ -70,7 +68,7 @@ describe("AppLogger", () => {
 
   test("routes multiple service Logger instances into a single daily JSON file", async () => {
     const { logger, dirname } = createLogger({ level: "debug" });
-    Logger.overrideLogger(logger);
+    setAppLogger(logger);
 
     const amoLogger = new Logger("AmoService");
     const cdekLogger = new Logger("CdekService");
@@ -124,7 +122,7 @@ describe("AppLogger", () => {
 
   test("preserves explicit context overrides on log and error", async () => {
     const { logger, dirname } = createLogger();
-    Logger.overrideLogger(logger);
+    setAppLogger(logger);
 
     const amoLogger = new Logger("AmoService");
     amoLogger.log("ADD_LEAD, leadId: 123", "GoogleSheets");
@@ -162,7 +160,7 @@ describe("AppLogger", () => {
 
   test("filters console by configured level while always writing debug to file", async () => {
     const { logger, stdout, dirname } = createLogger({ level: "info" });
-    Logger.overrideLogger(logger);
+    setAppLogger(logger);
 
     const log = new Logger("FilterTest");
     log.debug("hidden-from-console");
@@ -185,7 +183,7 @@ describe("AppLogger", () => {
 
   test("writes ANSI level colors to console and routes errors to stderr", async () => {
     const { logger, stdout, stderr } = createLogger({ level: "debug" });
-    Logger.overrideLogger(logger);
+    setAppLogger(logger);
 
     const log = new Logger("ColorsTest");
     log.log("info-msg");
@@ -208,7 +206,7 @@ describe("AppLogger", () => {
 
   test("rotates daily log file when local date changes", async () => {
     const { logger, dirname } = createLogger({ level: "debug" });
-    Logger.overrideLogger(logger);
+    setAppLogger(logger);
     const log = new Logger("RotationTest");
 
     setSystemTime(new Date(2026, 11, 3, 23, 59, 50));
@@ -227,7 +225,7 @@ describe("AppLogger", () => {
 
   test("omits stack: [null] on plain errors and serializes Error objects cleanly", async () => {
     const { logger, stderr, dirname } = createLogger({ colors: false });
-    Logger.overrideLogger(logger);
+    setAppLogger(logger);
     const log = new Logger("AddressSanitizerService");
 
     const customError = new Error("bad address") as Error & { code?: string };
@@ -266,7 +264,7 @@ describe("AppLogger", () => {
 
   test("formats second-arg objects with util.inspect in console and omits duplicate debug label", async () => {
     const { logger, stdout, dirname } = createLogger({ level: "debug", colors: true });
-    Logger.overrideLogger(logger);
+    setAppLogger(logger);
 
     const serviceLog = new Logger("OrdersService");
     const httpLog = new Logger("HTTP");
@@ -299,7 +297,7 @@ describe("AppLogger", () => {
 
   test("safely serializes BigInt, shared references, and circular objects", async () => {
     const { logger, dirname } = createLogger();
-    Logger.overrideLogger(logger);
+    setAppLogger(logger);
     const log = new Logger("SafeJson");
 
     const shared = { tag: "ok" };
@@ -322,7 +320,7 @@ describe("AppLogger", () => {
     const logsDir = makeTempDir();
     const archiveDir = makeTempDir();
     const { logger } = createLogger({ dirname: logsDir });
-    Logger.overrideLogger(logger);
+    setAppLogger(logger);
 
     setSystemTime(new Date(2026, 0, 15, 12, 0, 0));
     new Logger("BillingService").log("January entry");
@@ -335,7 +333,7 @@ describe("AppLogger", () => {
         if (key === "LOG_ARCHIVE_PATH") return archiveDir;
         return null;
       },
-    } as unknown as ConfigService;
+    } as unknown as Config;
 
     await new ArchiveLogsJob(config).archiveJob();
 

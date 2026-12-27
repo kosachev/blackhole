@@ -1,8 +1,9 @@
-import { Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
 import type { EntityLink } from "@shevernitskiy/amo";
 
 import { AMO } from "../../../amo/amo.constants";
 import { AmoService } from "../../../amo/amo.service";
+import { InternalServerErrorException } from "../../../core/http";
+import { Logger } from "../../../core/logger";
 
 type CustomField = {
   field_id: number;
@@ -24,7 +25,6 @@ export type RequestPartialReturn = {
   return: CatalogElement[];
 };
 
-@Injectable()
 export class PartialReturnService {
   protected readonly logger: Logger = new Logger(PartialReturnService.name);
 

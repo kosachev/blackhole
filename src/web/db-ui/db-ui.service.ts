@@ -1,6 +1,3 @@
-import { Injectable, Optional } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-
 import { type CdekDeltaResult, CdekDeltaService } from "../../cdek/cdek-delta.service";
 import { getCdekDeltaFromKv } from "../../cdek/cdek-delta.types";
 import {
@@ -12,6 +9,7 @@ import {
   normalizeStoredSettings,
   validateCdekHangsSettings,
 } from "../../cdek/cdek-stuck-check.types";
+import type { Config } from "../../core/config";
 import { DbService } from "../../db/db.service";
 import type { KpiRow } from "../../db/kpi.table";
 
@@ -23,11 +21,10 @@ function newerKpi(row: KpiRow, other: KpiRow): boolean {
   return left > right || (left === right && row.id > other.id);
 }
 
-@Injectable()
 export class DbUiService {
   constructor(
     private readonly db: DbService,
-    @Optional() private readonly config?: ConfigService,
+    private readonly config?: Config,
   ) {}
 
   getKpi(users?: string[]): KpiReportRow[] {
