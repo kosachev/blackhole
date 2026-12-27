@@ -1,43 +1,31 @@
-import { createHash } from "node:crypto";
-
-import { LRUCache } from "lru-cache";
-
 import { Config } from "../core/config";
 import { Logger } from "../core/logger";
+import type { Scheduler } from "../core/scheduler";
+import { DbService } from "../db/db.service";
+import type { SmsProviderName } from "../db/sms.table";
+import { GoogleSheetsService } from "../google-sheets/google-sheets.service";
+import { TelegramService } from "../telegram/telegram.service";
+import { stringDate } from "../utils/timestamp.function";
+import { SmsGatewayProvider } from "./providers/gateway.provider";
+import { RedSmsProvider } from "./providers/redsms.provider";
 
-const API_URL = "https://cp.redsms.ru/api";
+export { describeRedSmsStatus, isRedSmsPendingStatus, SMS_STATUS_DESCRIPTION } from "./providers/redsms.provider";
 
-export const SMS_STATUS_DESCRIPTION = {
-  created: "сообщение создано и ожидает отправки",
-  moderation: "сообщение проверяется модераторами",
-  reject: "сообщение отклонено модератором",
-  delivered: "сообщение доставлено",
-  undelivered: "сообщение не доставлено",
-  timeout: "истекло время ожидания статуса сообщения",
-  progress: "сообщение в процессе отправки",
-  no_money: "недостаточно средств для отправки сообщения",
-  doubled: "дублирование сообщения",
-  limit_exceeded: "исчерпан один из лимитов на отправку сообщений",
-  bad_number: "некорректный номер телефона получателя",
-  stop_list: "номер телефона получателя находится в стоп-листе",
-  route_closed: "направление закрыто для отправки",
-  error: "неизвестная ошибка отправки",
-} as const;
+const FALLBACK_ALERT_COOLDOWN_MS = 10 * 60 * 1000;
+const SMS_RETENTION_LIMIT = 1000;
 
-const PENDING_STATUS = ["created", "moderation", "progress"];
-
-const HTTP_ERROR = {
-  400: "REDSMS отклонил запрос, проверьте номер, отправителя и ограничения",
-  401: "REDSMS: проверьте логин, API-ключ и белый список IP",
-  404: "REDSMS: некорректный URL запроса",
-  420: "REDSMS: недостаточно средств",
-  500: "REDSMS: непредвиденная ошибка сервера",
-} as const;
-
-export type SmsData = {
+export type SendSmsParams = {
   leadId: number;
+  to: string;
+  text: string;
+  contactId?: number;
+  contactName?: string;
+  provider?: SmsProviderName;
+};
+
+export type SendSmsResult = {
   uuid: string;
-  ts: number;
+  provider: SmsProviderName;
 };
 
 export function normalizePhone(raw: unknown): string {
@@ -51,90 +39,95 @@ export function normalizePhone(raw: unknown): string {
 
 export class SmsService {
   protected readonly logger: Logger = new Logger(SmsService.name);
-  private readonly login: string;
-  private readonly apiKey: string;
-  private readonly from: string;
+  readonly gateway: SmsGatewayProvider;
+  readonly redsms: RedSmsProvider;
+  private lastFallbackAlertAt = 0;
 
-  private readonly uuidToLeadMap: LRUCache<string, SmsData>;
+  constructor(
+    private readonly config: Config,
+    private readonly db: DbService,
+    private readonly googleSheets: GoogleSheetsService,
+    private readonly telegram: TelegramService,
+    private readonly scheduler?: Scheduler,
+  ) {
+    this.gateway = new SmsGatewayProvider(this.config);
+    this.redsms = new RedSmsProvider(this.config);
+  }
 
-  constructor(private readonly config: Config) {
-    this.login = this.config.get<string>("REDSMS_LOGIN");
-    this.apiKey = this.config.get<string>("REDSMS_API_KEY");
-    this.from = this.config.get<string>("REDSMS_FROM");
+  onApplicationBootstrap(): void {
+    this.scheduler?.add("sms_cleanup", "0 4 * * *", () => this.pruneOldSms());
+  }
 
-    this.uuidToLeadMap = new LRUCache<string, SmsData>({
-      max: 100,
+  pruneOldSms(limit = SMS_RETENTION_LIMIT): number {
+    const deleted = this.db.sms.prune(limit);
+    if (deleted > 0) {
+      this.logger.log(`SMS_CLEANUP, deleted: ${deleted}`);
+    }
+    return deleted;
+  }
+
+  async send(params: SendSmsParams): Promise<SendSmsResult> {
+    const requested = params.provider ?? "gateway";
+
+    if (requested === "gateway" && this.gateway.isConfigured()) {
+      try {
+        const result = await this.gateway.send(params.to, params.text);
+        this.saveOutgoing(params, "gateway", result.uuid);
+        this.logger.log(
+          `USERSCRIPT_SMS, provider: gateway, lead_id: ${params.leadId}, uuid: ${result.uuid}, to: ${params.to}, state: ${result.state}`,
+        );
+        return { uuid: result.uuid, provider: "gateway" };
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        this.logger.warn(`SMS_GATEWAY_FALLBACK, lead_id: ${params.leadId}, to: ${params.to}, reason: ${reason}`);
+        this.notifyGatewayFallback(reason);
+      }
+    }
+
+    const result = await this.redsms.send(params.to, params.text);
+    this.saveOutgoing(params, "redsms", result.uuid);
+    this.logger.log(
+      `USERSCRIPT_SMS, provider: redsms, lead_id: ${params.leadId}, uuid: ${result.uuid}, to: ${params.to}, status: ${result.status}`,
+    );
+    return { uuid: result.uuid, provider: "redsms" };
+  }
+
+  async recordSpending(description: string, amount: number, date: Date): Promise<void> {
+    try {
+      this.db.spendings.addSpendings([{ date: Math.floor(date.getTime() / 1000), description, amount }]);
+    } catch (error) {
+      this.logger.error(`SMS_SPENDINGS_DB_ERROR, description: ${description}, error: ${error.message}`, error.stack);
+    }
+
+    await this.googleSheets.spendings
+      .addSpendings([{ date: stringDate(date), description, amount }])
+      .catch((error) =>
+        this.logger.error(`SMS_SPENDINGS_GS_ERROR, description: ${description}, error: ${error.message}`, error.stack),
+      );
+  }
+
+  private saveOutgoing(params: SendSmsParams, provider: SmsProviderName, messageId: string): void {
+    this.db.sms.add({
+      message_id: messageId,
+      provider,
+      phone: params.to,
+      text: params.text,
+      lead_id: params.leadId,
+      contact_id: params.contactId ?? null,
+      contact_name: params.contactName ?? "",
+      status: "pending",
+      created_at: Date.now(),
     });
   }
 
-  getSmsToLead(uuid: string): SmsData | undefined {
-    return this.uuidToLeadMap.get(uuid);
-  }
+  private notifyGatewayFallback(reason: string): void {
+    const now = Date.now();
+    if (now - this.lastFallbackAlertAt < FALLBACK_ALERT_COOLDOWN_MS) return;
+    this.lastFallbackAlertAt = now;
 
-  setSmsToLead(sms: SmsData) {
-    this.uuidToLeadMap.set(sms.uuid, sms);
-  }
-
-  deleteSmsToLead(uuid: string) {
-    this.uuidToLeadMap.delete(uuid);
-  }
-
-  isPendingStatus(status: string): boolean {
-    return PENDING_STATUS.includes(status);
-  }
-
-  describeStatus(status: string): string {
-    return SMS_STATUS_DESCRIPTION[status as keyof typeof SMS_STATUS_DESCRIPTION] ?? "неизвестный статус";
-  }
-
-  async send(leadId: number, to: string, text: string): Promise<string> {
-    if (!this.login || !this.apiKey || !this.from) {
-      throw new Error("REDSMS: не заданы REDSMS_LOGIN, REDSMS_API_KEY или REDSMS_FROM");
-    }
-
-    const ts = `ts-value-${Date.now()}`;
-
-    let res: Response;
-    try {
-      res = await fetch(`${API_URL}/message?fields=uuid,status,to`, {
-        method: "POST",
-        signal: AbortSignal.timeout(15000),
-        headers: {
-          "login": this.login,
-          ts,
-          "secret": createHash("md5")
-            .update(ts + this.apiKey)
-            .digest("hex"),
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ route: "sms", from: this.from, to, text }),
-      });
-    } catch (error) {
-      throw new Error(`REDSMS: нет ответа от сервиса, ${error.message}`, { cause: error });
-    }
-
-    const body = await res.json().catch(() => null);
-
-    if (!res.ok) {
-      throw new Error(
-        HTTP_ERROR[res.status as keyof typeof HTTP_ERROR] ?? `REDSMS отклонил запрос (HTTP ${res.status})`,
-      );
-    }
-
-    if (!body || body.success !== true) {
-      const message = body?.errors?.[0]?.message ?? body?.error_message;
-      throw new Error(message ? `REDSMS: ${message}` : "REDSMS: неоднозначный ответ сервиса");
-    }
-
-    const item = Array.isArray(body.items) ? body.items[0] : null;
-    if (!item?.uuid) {
-      throw new Error("REDSMS: сервис не вернул uuid сообщения");
-    }
-
-    this.setSmsToLead({ leadId, uuid: item.uuid, ts: Date.now() });
-
-    this.logger.log(`USERSCRIPT_SMS, lead_id: ${leadId}, uuid: ${item.uuid}, to: ${to}, status: ${item.status}`);
-
-    return item.uuid;
+    const text = `⚠️ SMS шлюз недоступен (${reason}). Отправка переключена на REDSMS.`;
+    void this.telegram
+      .textToAdmin(text)
+      .catch((error) => this.logger.error(`SMS_GATEWAY_ALERT_ERROR, error: ${error.message}`, error.stack));
   }
 }

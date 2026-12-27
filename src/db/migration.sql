@@ -55,3 +55,19 @@ CREATE TABLE IF NOT EXISTS kv (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS sms (
+  id INTEGER PRIMARY KEY,
+  message_id TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  text TEXT NOT NULL DEFAULT '',
+  lead_id INTEGER NOT NULL,
+  contact_id INTEGER,
+  contact_name TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at INTEGER NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sms_provider_message_id ON sms(provider, message_id);
+CREATE INDEX IF NOT EXISTS idx_sms_phone_id ON sms(phone, id DESC);

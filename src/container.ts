@@ -27,6 +27,7 @@ import { MailService } from "./mail/mail.service";
 import { PDFService } from "./pdf/pdf.service";
 import { PostTrackingService } from "./post/post-tracking.service";
 import { SmsService } from "./sms/sms.service";
+import { GatewayWebhook } from "./sms/webhooks/gateway.webhook";
 import { StatusWebhook } from "./sms/webhooks/status.webhook";
 import { TBankReceiptStatusCheckService } from "./tbank/tbank-receipt-status-check.service";
 import { TBankService } from "./tbank/tbank.service";
@@ -72,12 +73,12 @@ export function createContainer(config: Config, overrides: ContainerOverrides = 
   const telegram = overrides.telegram ?? new TelegramService(config);
   const amo = overrides.amo ?? new AmoService(config);
   const cdek = overrides.cdek ?? new CdekService(config);
-  const sms = new SmsService(config);
+  const googleSheets = overrides.googleSheets ?? new GoogleSheetsService(config);
+  const sms = new SmsService(config, db, googleSheets, telegram, scheduler);
   const tbank = new TBankService(config);
   const yandexDisk = overrides.yandexDisk ?? new YandexDiskService(config);
   const yandexMetrika = new YandexMetrikaService(config);
   const pdf = new PDFService(config);
-  const googleSheets = overrides.googleSheets ?? new GoogleSheetsService(config);
   const utm = new UtmService();
   const logViewer = new LogViewerService();
 
@@ -153,7 +154,8 @@ export function createContainer(config: Config, overrides: ContainerOverrides = 
   const smsUserScript = new SmsUserScriptService(sms);
 
   const tilda = new TildaService(leadCreate, callRequest);
-  const smsStatusWebhook = new StatusWebhook(amo, sms, db, googleSheets);
+  const smsStatusWebhook = new StatusWebhook(amo, sms, db);
+  const smsGatewayWebhook = new GatewayWebhook(config, amo, sms, db, telegram, mail);
   const notificationPaymentWebhook = new NotificationPaymentWebhook(config, amo, tbank, telegram);
   const tbankReceiptStatusCheck = new TBankReceiptStatusCheckService(amo, tbank, scheduler);
   const postTracking = new PostTrackingService(config, amo, scheduler);
@@ -210,6 +212,7 @@ export function createContainer(config: Config, overrides: ContainerOverrides = 
     smsUserScript,
     tilda,
     smsStatusWebhook,
+    smsGatewayWebhook,
     notificationPaymentWebhook,
     tbankReceiptStatusCheck,
     postTracking,
@@ -234,6 +237,7 @@ export function createContainer(config: Config, overrides: ContainerOverrides = 
       visitReminder.onApplicationBootstrap?.();
       tbankReceiptStatusCheck.onApplicationBootstrap?.();
       postTracking.onApplicationBootstrap?.();
+      sms.onApplicationBootstrap?.();
       archiveLogsJob.onApplicationBootstrap?.();
       backupJob.onApplicationBootstrap?.();
       realtime.start();

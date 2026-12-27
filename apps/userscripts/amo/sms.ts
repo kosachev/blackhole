@@ -1,5 +1,5 @@
 import { AMO } from "../../../src/amo/amo.constants";
-import { BACKEND_BASE_URL, fieldValue } from "../common";
+import { BACKEND_BASE_URL, contactId, fieldValue } from "../common";
 import { Modal } from "./modal";
 import { Plugin } from "./plugin";
 
@@ -10,8 +10,8 @@ type Template = {
 };
 
 const TEMPLATES: Template[] = [
-  { name: "Telegram", text: "Меховой салон GERDA. Наш телеграм https://t.me/gerda_msk" },
-  { name: "MAX", text: "Меховой салон GERDA. Наш MAX https://gerdacollection.ru/max" },
+  { name: "Telegram", text: "Наш телеграм https://t.me/gerda_msk" },
+  { name: "MAX", text: "Наш MAX https://gerdacollection.ru/max" },
   { name: "Реквизиты", payment: true },
 ];
 
@@ -41,6 +41,7 @@ export class Sms extends Plugin {
   private scheduleTimer: number;
   private mounted = new Map<Element, { item: HTMLElement; input: HTMLInputElement }>();
   private templates = new Set(TEMPLATES.filter((item) => item.text).map((item) => item.text));
+  private target: { contact_id?: number; contact_name?: string } = {};
 
   constructor(lead_id: number) {
     super(lead_id);
@@ -82,6 +83,8 @@ export class Sms extends Plugin {
       .modal .sms_count { margin-top: 8px; text-align: right; font-size: 12px; color: #7c8981; }
       .modal .sms_templates { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
       .modal .sms_template { padding: 6px 12px; font-size: 13px; }
+      .modal .sms_provider { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; font-weight: 400; color: #54605a; cursor: pointer; }
+      .modal .sms_provider input { width: auto; margin: 0; }
       .modal .sms_status:not(:empty) { margin-top: 16px; font-size: 13px; color: #ac4039; white-space: pre-wrap; }
     `;
   }
@@ -105,7 +108,19 @@ export class Sms extends Plugin {
         event.stopImmediatePropagation();
         const current = field.querySelector(PHONE_SELECTOR) as HTMLInputElement | null;
         const phone = smsPhone(current?.value);
-        if (phone) this.render(phone);
+        if (!phone) return;
+        const cardEl = field.closest(".linked-form-holder, form");
+        const rawContactId =
+          (cardEl?.querySelector('input[name="ID"]') as HTMLInputElement | null)?.value ||
+          contactId().val()?.toString();
+        const parsedContactId = Number(rawContactId);
+        const contact_id = Number.isSafeInteger(parsedContactId) && parsedContactId > 0 ? parsedContactId : undefined;
+        const contact_name = (
+          (cardEl?.querySelector("input.js-linked-name-view") as HTMLInputElement | null)?.value ??
+          $("input.js-linked-name-view").val()?.toString() ??
+          ""
+        ).trim();
+        this.render(phone, { contact_id, contact_name });
       };
 
       item.addEventListener("click", activate);
@@ -128,8 +143,9 @@ export class Sms extends Plugin {
     }
   }
 
-  private render(phone: string) {
+  private render(phone: string, target: { contact_id?: number; contact_name?: string } = {}) {
     if (this.modal.el.length) this.modal.close();
+    this.target = target;
 
     const content = /*html*/ `<div class="sms_form">
         <label for="smsTo">Получатель</label>
@@ -138,6 +154,7 @@ export class Sms extends Plugin {
         <textarea id="smsText" class="form-control" spellcheck="true"></textarea>
         <div class="sms_count" id="smsCount" aria-live="polite"></div>
         <div class="sms_templates" id="smsTemplates" role="group" aria-label="Шаблоны сообщений"></div>
+        <label class="sms_provider"><input id="smsUseRedSms" type="checkbox" /> Отправить через REDSMS (резерв)</label>
         <div class="sms_status" id="smsStatus" role="status" aria-live="polite"></div>
       </div>`;
 
@@ -197,7 +214,7 @@ export class Sms extends Plugin {
       );
     }
 
-    return "Меховой салон GERDA. Ссылка на оплату - " + value;
+    return "Ссылка на оплату - " + value;
   }
 
   private applyTemplate(template: Template) {
@@ -243,8 +260,11 @@ export class Sms extends Plugin {
 
     const data = {
       lead_id: this.lead_id,
+      ...(this.target.contact_id ? { contact_id: this.target.contact_id } : {}),
+      ...(this.target.contact_name ? { contact_name: this.target.contact_name } : {}),
       phone: $("input#smsTo").val(),
       text: $("textarea#smsText").val(),
+      provider: $("#smsUseRedSms").is(":checked") ? "redsms" : "gateway",
     };
 
     console.debug("SEND SMS DATA", data);
@@ -259,7 +279,9 @@ export class Sms extends Plugin {
       this.modal.loading = false;
 
       if (res.ok) {
-        this.modal.operationResult("✔ УСПЕШНО");
+        const body = (await res.json().catch(() => null)) as { provider?: string } | null;
+        const via = body?.provider === "redsms" ? " (REDSMS)" : body?.provider === "gateway" ? " (шлюз)" : "";
+        this.modal.operationResult(`✔ УСПЕШНО${via}`);
         setTimeout(() => this.modal.close(), 1000);
       } else {
         this.modal.error(`Ошибка отправки SMS (HTTP ${res.status})`);
