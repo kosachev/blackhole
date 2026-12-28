@@ -1,5 +1,6 @@
 import type { CustomFieldsValue, Tag } from "@shevernitskiy/amo";
 
+import { background } from "../core/background";
 import { Config } from "../core/config";
 import { BadRequestException, InternalServerErrorException } from "../core/http";
 import { Logger } from "../core/logger";
@@ -7,7 +8,6 @@ import { TelegramService } from "../telegram/telegram.service";
 import { AMO } from "./amo.constants";
 import { AmoService } from "./amo.service";
 import type { RequestAddCatalogElement, RequestUpdateCatalogElement } from "./amo.types";
-import { GoodsLink } from "./goods-link";
 
 export type Good = {
   name: string;
@@ -125,19 +125,22 @@ const FIELD_MAP = {
   weight: AMO.CATALOG.CUSTOM_FIELD.WEIGHT,
 } as const;
 
+type CatalogGood = Good & { id: number };
+
+function linkErrorReason(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  return message.match(/\b(?:E[A-Z_]{4,}|[45]\d\d)\b/)?.[0] ?? "нет подтверждения";
+}
+
 export class LeadCreateService {
   protected readonly logger: Logger = new Logger(LeadCreateService.name);
 
-  private readonly links: GoodsLink;
-
   constructor(
-    config: Config,
-    telegram: TelegramService,
+    private readonly config: Config,
+    private readonly telegram: TelegramService,
     private readonly amo: AmoService,
-    wait?: (ms: number) => Promise<void>,
-  ) {
-    this.links = new GoodsLink(amo, telegram, this.logger, config.get<string>("AMO_DOMAIN"), wait);
-  }
+    private readonly wait: (ms: number) => Promise<void> = async (ms) => Bun.sleep(ms),
+  ) {}
 
   async goodEmplaceHandler(data: Good) {
     if (!data.sku || isNaN(data.price) || isNaN(data.quantity)) {
@@ -230,20 +233,127 @@ export class LeadCreateService {
 
     const leadId = lead[0].id;
     try {
-      await this.links.attach(leadId, goods_with_id);
+      await this.attachGoods(leadId, goods_with_id);
     } catch (error) {
       // The deal already exists. Never wait for retries in the webhook.
-      void this.links.recover(leadId, data.number, goods_with_id, error).catch(() => {
-        this.logger.error(`LEAD_LINK_BACKGROUND_FAILED lead_id=${leadId}`);
-      });
-      void this.addOrderNote(leadId, note).catch(() => {
-        this.logger.error(`LEAD_NOTE_FAILED lead_id=${leadId}`);
-      });
+      background(
+        () => this.recoverGoodsLinks(leadId, data.number, goods_with_id, error),
+        () => this.logger.error(`LEAD_LINK_BACKGROUND_FAILED lead_id=${leadId}`),
+      );
+      if (note.length) {
+        background(
+          () => this.addOrderNote(leadId, note),
+          () => this.logger.error(`LEAD_NOTE_FAILED lead_id=${leadId}`),
+        );
+      }
       return;
     }
 
     await this.addOrderNote(leadId, note);
     this.logger.log(`LEAD_CREATE, success, lead_id: ${leadId}, price: ${price}`);
+  }
+
+  private async attachGoods(leadId: number, goods: CatalogGood[]): Promise<void> {
+    const result = await this.amo.withErrors(() =>
+      this.amo.client.link.addLinksByEntityId(
+        leadId,
+        "leads",
+        goods.map((good) => ({
+          to_entity_id: good.id,
+          to_entity_type: "catalog_elements",
+          metadata: { catalog_id: AMO.CATALOG.GOODS, quantity: good.quantity },
+        })),
+      ),
+    );
+    if (!result) throw new Error("Missing link response");
+  }
+
+  private async missingGoods(leadId: number, goods: CatalogGood[]): Promise<CatalogGood[]> {
+    // In strict mode only a no-content response is mapped to null by AmoService.
+    const result = await this.amo.withErrors(() =>
+      this.amo.client.link.getLinksByEntityId(leadId, "leads", {
+        filter: (filter) => filter.single("to_catalog_id", AMO.CATALOG.GOODS),
+      }),
+    );
+    const links = result === null ? [] : result._embedded.links;
+    const ids = new Set(links.map((link) => link.to_entity_id));
+    return goods.filter((good) => !ids.has(good.id));
+  }
+
+  private async recoverGoodsLinks(
+    leadId: number,
+    order: number | undefined,
+    goods: CatalogGood[],
+    error: unknown,
+  ): Promise<void> {
+    const history: string[] = [];
+    const record = (event: string, failed = false) => {
+      history.push(event);
+      const line = `LEAD_LINK lead_id=${leadId} order=${order ?? "-"} ${event}`;
+      if (failed) this.logger.error(line);
+      else this.logger.log(line);
+    };
+    record(`Сделка создана. Привязка не подтверждена (${linkErrorReason(error)})`, true);
+    let pending = goods;
+    const delays = [5, 15, 30];
+    let confirmed = false;
+    // The last read verifies a possibly lost POST response without another write.
+    for (let index = 0; index <= delays.length; index++) {
+      const finalCheck = index === delays.length;
+      const attempt = finalCheck ? "Итоговая проверка" : `№${index + 1} (+${delays[index]} с)`;
+      if (!finalCheck) await this.wait(delays[index] * 1000);
+      try {
+        pending = await this.missingGoods(leadId, pending);
+      } catch (err) {
+        record(`${attempt}: проверка не удалась (${linkErrorReason(err)}), повторы остановлены`, true);
+        break;
+      }
+      if (!pending.length) {
+        record(`${attempt}: все товары уже привязаны`);
+        return;
+      }
+      const status = `${attempt}: привязано ${goods.length - pending.length}/${goods.length}`;
+      if (finalCheck) {
+        record(status);
+        confirmed = true;
+        break;
+      }
+      try {
+        await this.attachGoods(leadId, pending);
+        record(`${status}, остальные привязаны успешно`);
+        return;
+      } catch (err) {
+        record(`${status}, повторная привязка не подтверждена (${linkErrorReason(err)})`, true);
+      }
+    }
+    await this.notifyMissingGoods(leadId, order, pending, history, confirmed);
+  }
+
+  private async notifyMissingGoods(
+    leadId: number,
+    order: number | undefined,
+    pending: CatalogGood[],
+    history: string[],
+    confirmed: boolean,
+  ) {
+    const title = confirmed ? "Не привязаны" : "Связь не подтверждена, проверьте вручную";
+    const event = confirmed ? "LEAD_LINK_EXHAUSTED" : "LEAD_LINK_CHECK_FAILED";
+    this.logger.error(`${event} lead_id=${leadId} goods=${pending.map((g) => g.id).join(",")}`);
+    const header =
+      `⚠️ <a href="https://${this.config.get<string>("AMO_DOMAIN")}/leads/detail/${leadId}">Сделка №${leadId}</a>` +
+      (order ? `, заказ №${Bun.escapeHTML(String(order))}` : "");
+    let message = [header, ...history, title].join("\n");
+    for (const good of pending) {
+      const row = Bun.escapeHTML(
+        `• ${good.name.slice(0, 250)} · ${good.sku?.slice(0, 100) || "без артикула"} · ID ${good.id} × ${good.quantity}`,
+      );
+      if (message.length + row.length > 4000) {
+        await this.telegram.textToAdmin(message);
+        message = header + "\n" + title;
+      }
+      message += "\n" + row;
+    }
+    await this.telegram.textToAdmin(message);
   }
 
   private async addOrderNote(leadId: number, note: string[]) {
@@ -269,7 +379,7 @@ export class LeadCreateService {
     }
   }
 
-  private async addOrUpdateGoods(goods: Good[]): Promise<(Good & { id: number })[]> {
+  private async addOrUpdateGoods(goods: Good[]): Promise<CatalogGood[]> {
     const amo_goods = await Promise.all(
       goods.map((good) =>
         this.amo.client.catalog.getCatalogElementsByCatalogId(AMO.CATALOG.GOODS, {
@@ -326,7 +436,7 @@ export class LeadCreateService {
       res = res.filter((r) => r !== null);
     }
 
-    const out: (Good & { id: number })[] = [];
+    const out: CatalogGood[] = [];
     for (const method of res) {
       for (const el of method._embedded?.elements) {
         const matched = goods.find((good) => good.name === el.name);

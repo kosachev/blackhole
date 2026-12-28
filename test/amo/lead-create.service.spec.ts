@@ -228,13 +228,17 @@ describe("goods link recovery", () => {
     expect(message).not.toContain("BOOT-38");
   });
 
-  test("no blind writes when reads fail", async () => {
+  test("failed lookup immediately alerts admin without another timer, read or write", async () => {
     const m = setup();
     m.addLinksByEntityId.mockResolvedValue(null);
     m.getLinksByEntityId.mockRejectedValue(new Error("ETIMEDOUT"));
     await m.service.leadCreateHandler(order());
     await flush();
-    expect(m.getLinksByEntityId).toHaveBeenCalledTimes(4);
+    expect(m.wait.mock.calls).toEqual([[5000]]);
+    expect(m.getLinksByEntityId).toHaveBeenCalledTimes(1);
+    expect(m.textToAdmin).toHaveBeenCalledTimes(1);
+    expect(m.textToAdmin.mock.calls[0][0]).toContain("ETIMEDOUT");
+    expect(m.textToAdmin.mock.calls[0][0]).toContain("повторы остановлены");
     expect(m.addLinksByEntityId).toHaveBeenCalledTimes(1);
     expect(m.textToAdmin.mock.calls[0][0]).toContain("проверьте вручную");
   });
