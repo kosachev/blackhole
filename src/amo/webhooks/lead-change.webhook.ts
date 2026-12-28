@@ -1,26 +1,20 @@
-import { AMO } from "../amo.constants";
 import { LeadHelper } from "../helpers/lead.helper";
+import type { LeadCreateService } from "../lead-create.service";
 import { AbstractWebhook } from "./abstract.webhook";
 
-export class LeadChangeWebhook extends AbstractWebhook {
-  async handle(data: unknown) {
-    const lead = await LeadHelper.createFromWebhook(this.amo, data, { load_goods: true });
+export class LeadChangeWebhook extends AbstractWebhook<[LeadCreateService]> {
+  async handle(data: unknown, orders: LeadCreateService) {
+    const id = LeadHelper.webhookLeadId(data);
+    if (orders.isLinking(id)) return;
+    const lead = await LeadHelper.createFromWebhook(this.amo, data, { load_goods: true, allow_empty_links: true });
 
+    if (!lead.goods.size || !orders.canReprice(id, lead)) return;
     lead.step(this.discount);
-    lead.saveToAmo();
+    await lead.saveToAmo();
   }
 
   private discount(lead: LeadHelper): void {
-    let abs_discount = 0;
-    if (lead.custom_fields.has(AMO.CUSTOM_FIELD.DISCOUNT)) {
-      const discount = lead.custom_fields.get(AMO.CUSTOM_FIELD.DISCOUNT).toString();
-      if (discount.includes("%")) {
-        abs_discount = lead.totalPrice() * (+discount.replace("%", "") / 100);
-      } else {
-        abs_discount = +discount;
-      }
-    }
-
+    const abs_discount = lead.discountAmount();
     const total_price = lead.totalPrice() - abs_discount;
     if (lead.data.price !== total_price) {
       lead.data.price = total_price;

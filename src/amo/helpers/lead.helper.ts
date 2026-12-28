@@ -5,6 +5,7 @@ import type { RequestUpdateLead } from "../amo.types";
 
 type Options = {
   load_goods?: boolean;
+  allow_empty_links?: boolean;
   load_contact?: boolean;
 };
 
@@ -144,6 +145,11 @@ export class LeadHelper {
     return data;
   }
 
+  static webhookLeadId(data: unknown): number {
+    const { leads } = data as { leads: Record<string, { id: string | number }[]> };
+    return Number(Object.values(leads)[0][0].id);
+  }
+
   static async createFromWebhook(client: Amo, data: any, options?: Options) {
     // get the lead data itself from the webhook metadata
     const lead = Object.values(data.leads)[0][0];
@@ -166,7 +172,9 @@ export class LeadHelper {
     const tags = new Set<number>(lead.tags?.map((item: Tag) => +item.id));
 
     const goods =
-      options?.load_goods && lead.id ? await LeadHelper.loadGoods(lead.id, client) : new Map<number, Good>();
+      options?.load_goods && lead.id
+        ? await LeadHelper.loadGoods(lead.id, client, options.allow_empty_links)
+        : new Map<number, Good>();
 
     const contact = options?.load_contact && lead.id ? await LeadHelper.loadContact(lead.id, client) : undefined;
 
@@ -257,12 +265,13 @@ export class LeadHelper {
     };
   }
 
-  private static async loadGoods(id: number, client: Amo): Promise<Map<number, Good>> {
+  private static async loadGoods(id: number, client: Amo, allowEmpty = false): Promise<Map<number, Good>> {
     const res = await client.link.getLinksByEntityId(id, "leads", {
       // TODO: remove hardcoded catalog id
       filter: (filter) => filter.single("to_catalog_id", AMO.CATALOG.GOODS),
     });
     const goods = new Map<number, Good>();
+    if (!res && allowEmpty) return goods;
     for (const link of res._embedded.links) {
       goods.set(link.to_entity_id, {
         id: link.to_entity_id,
@@ -388,6 +397,20 @@ export class LeadHelper {
       })),
     );
     this.data.price = this.totalPrice();
+  }
+
+  discountAmount(): number {
+    let discountAmount = 0;
+    if (this.custom_fields.has(AMO.CUSTOM_FIELD.DISCOUNT)) {
+      const discount = this.custom_fields.get(AMO.CUSTOM_FIELD.DISCOUNT).toString();
+      if (discount.includes("%")) {
+        discountAmount = this.totalPrice() * (+discount.replace("%", "") / 100);
+      } else {
+        discountAmount = +discount;
+      }
+    }
+
+    return discountAmount;
   }
 
   totalPrice(): number {

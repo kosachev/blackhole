@@ -14,7 +14,7 @@ import { YandexDiskService } from "../../yandex-disk/yandex-disk.service";
 import { YandexMetrikaService } from "../../yandex-metrika/yandex-metrika.service";
 import { AmoService } from "../amo.service";
 
-export abstract class AbstractWebhook {
+export abstract class AbstractWebhook<Args extends unknown[] = []> {
   protected readonly logger: Logger = new Logger(AmoService.name);
   protected readonly amo: Amo;
   protected readonly cdek: Cdek;
@@ -36,5 +36,5 @@ export abstract class AbstractWebhook {
     this.cdek = this.cdek_service.client;
   }
 
-  abstract handle(data: unknown): void | Promise<void>;
+  abstract handle(data: unknown, ...args: Args): void | Promise<void>;
 }
