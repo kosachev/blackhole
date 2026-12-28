@@ -8,6 +8,7 @@ import { TelegramService } from "../telegram/telegram.service";
 import { AMO } from "./amo.constants";
 import { AmoService } from "./amo.service";
 import type { RequestAddCatalogElement, RequestUpdateCatalogElement } from "./amo.types";
+import { LeadHelper } from "./helpers/lead.helper";
 
 export type Good = {
   name: string;
@@ -135,6 +136,34 @@ function linkErrorReason(error: unknown): string {
 export class LeadCreateService {
   protected readonly logger: Logger = new Logger(LeadCreateService.name);
 
+  // undefined = normal flow, null = failed, LeadHelper = verified retry.
+  private readonly linking = new Map<number, Promise<LeadHelper | null | undefined>>();
+  private readonly completed = new Map<
+    number,
+    { result: LeadHelper | null; expected: Pick<CatalogGood, "id" | "quantity">[] }
+  >();
+
+  linkResult(id: number) {
+    return this.linking.get(id) ?? this.completed.get(id)?.result;
+  }
+
+  isLinking(id: number) {
+    return this.linking.has(id);
+  }
+
+  canReprice(id: number, lead: LeadHelper) {
+    if (this.isLinking(id) || lead.totalPrice() <= 0) return false;
+    const entry = this.completed.get(id);
+    if (!entry || entry.result) return true;
+    if (
+      !entry.expected.length ||
+      !entry.expected.every((g) => Number(lead.goods.get(g.id)?.quantity) === Number(g.quantity))
+    )
+      return false;
+    this.completed.delete(id);
+    return true;
+  }
+
   constructor(
     private readonly config: Config,
     private readonly telegram: TelegramService,
@@ -231,13 +260,34 @@ export class LeadCreateService {
       throw new InternalServerErrorException("Failed to create lead");
     }
 
-    const leadId = lead[0].id;
+    const leadId = Number(lead[0].id);
+    // Register before the first POST: even its response can arrive after LEAD_ADD.
+    const done = Promise.withResolvers<LeadHelper | null | undefined>();
+    this.linking.set(leadId, done.promise);
     try {
       await this.attachGoods(leadId, goods_with_id);
+      this.linking.delete(leadId);
+      done.resolve(undefined);
     } catch (error) {
       // The deal already exists. Never wait for retries in the webhook.
       background(
-        () => this.recoverGoodsLinks(leadId, data.number, goods_with_id, error),
+        async () => {
+          let result: LeadHelper | null = null;
+          try {
+            if (await this.recoverGoodsLinks(leadId, data.number, goods_with_id, error)) {
+              result = await this.verifyBudget(leadId, goods_with_id, price);
+            }
+          } finally {
+            // Cover late webhook deliveries without retaining orders indefinitely.
+            this.completed.set(leadId, {
+              result,
+              expected: goods_with_id.map(({ id, quantity }) => ({ id, quantity })),
+            });
+            setTimeout(() => this.completed.delete(leadId), 300_000).unref();
+            this.linking.delete(leadId);
+            done.resolve(result);
+          }
+        },
         () => this.logger.error(`LEAD_LINK_BACKGROUND_FAILED lead_id=${leadId}`),
       );
       if (note.length) {
@@ -285,7 +335,7 @@ export class LeadCreateService {
     order: number | undefined,
     goods: CatalogGood[],
     error: unknown,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const history: string[] = [];
     const record = (event: string, failed = false) => {
       history.push(event);
@@ -310,7 +360,7 @@ export class LeadCreateService {
       }
       if (!pending.length) {
         record(`${attempt}: все товары уже привязаны`);
-        return;
+        return true;
       }
       const status = `${attempt}: привязано ${goods.length - pending.length}/${goods.length}`;
       if (finalCheck) {
@@ -321,12 +371,44 @@ export class LeadCreateService {
       try {
         await this.attachGoods(leadId, pending);
         record(`${status}, остальные привязаны успешно`);
-        return;
+        return true;
       } catch (err) {
         record(`${status}, повторная привязка не подтверждена (${linkErrorReason(err)})`, true);
       }
     }
     await this.notifyMissingGoods(leadId, order, pending, history, confirmed);
+    return false;
+  }
+
+  private async verifyBudget(id: number, expected: CatalogGood[], original: number): Promise<LeadHelper | null> {
+    try {
+      return await this.amo.withErrors(async () => {
+        const lead = await LeadHelper.createFromId(this.amo.client, id, { load_goods: true });
+        if (
+          lead.data.id !== id ||
+          !expected.length ||
+          !expected.every((g) => Number(lead.goods.get(g.id)?.quantity) === Number(g.quantity)) ||
+          [...lead.goods.values()].some((g) => !(g.price > 0))
+        ) {
+          throw new Error("Unconfirmed goods");
+        }
+        const total = lead.totalPrice() - lead.discountAmount();
+        if (!Number.isFinite(total) || total < 0) throw new Error("Invalid price");
+        if (lead.data.price !== total) {
+          const updated = await this.amo.client.lead.updateLeadById(id, { price: total });
+          if (!updated) throw new Error("Missing price response");
+          lead.data.price = total;
+        }
+        this.logger.log(`LEAD_LINK_BUDGET lead_id=${id} original=${original} total=${total}`);
+        return lead;
+      });
+    } catch (error) {
+      this.logger.error(`LEAD_LINK_BUDGET_FAILED lead_id=${id} reason=${linkErrorReason(error)}`);
+      await this.telegram.textToAdmin(
+        `⚠️ <a href="https://${this.config.get<string>("AMO_DOMAIN")}/leads/detail/${id}">Сделка №${id}</a>: после повтора не удалось подтвердить состав и бюджет. Исходная сумма ${original} ₽. Проверьте вручную.`,
+      );
+      return null;
+    }
   }
 
   private async notifyMissingGoods(

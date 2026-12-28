@@ -1,15 +1,20 @@
 import { AMO } from "../amo.constants";
 import { LeadHelper } from "../helpers/lead.helper";
+import type { LeadCreateService } from "../lead-create.service";
 import { AbstractWebhook } from "./abstract.webhook";
 
-export class LeadAddWebhook extends AbstractWebhook {
-  async handle(data: unknown) {
+export class LeadAddWebhook extends AbstractWebhook<[LeadCreateService]> {
+  async handle(data: unknown, orders: LeadCreateService) {
     // TODO: bad solution, delay 4s
     await new Promise((resolve) => setTimeout(resolve, 4000));
 
-    const lead = await LeadHelper.createFromWebhook(this.amo, data, { load_goods: true });
+    const recovered = await orders.linkResult(LeadHelper.webhookLeadId(data));
+    // Failed recovery already generated an admin alert. Never announce a partial order.
+    if (recovered === null) return;
+    const lead =
+      recovered ?? (await LeadHelper.createFromWebhook(this.amo, data, { load_goods: true, allow_empty_links: true }));
     const goods_total_price = lead.totalPrice();
-    if (lead.data.price !== goods_total_price) {
+    if (!recovered && lead.goods.size && goods_total_price > 0 && lead.data.price !== goods_total_price) {
       lead.data.price = goods_total_price;
       await lead.saveToAmo(); // if there will be more mutations later, place it in the end
     }

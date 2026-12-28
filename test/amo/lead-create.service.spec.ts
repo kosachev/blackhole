@@ -3,6 +3,8 @@ import { describe, expect, mock, test } from "bun:test";
 import { AMO } from "../../src/amo/amo.constants";
 import type { AmoService } from "../../src/amo/amo.service";
 import { LeadCreateService, type Order } from "../../src/amo/lead-create.service";
+import { LeadAddWebhook } from "../../src/amo/webhooks/lead-add.webhook";
+import { LeadChangeWebhook } from "../../src/amo/webhooks/lead-change.webhook";
 import type { AppContainer } from "../../src/container";
 import { Config } from "../../src/core/config";
 import type { TelegramService } from "../../src/telegram/telegram.service";
@@ -12,7 +14,12 @@ import { TildaService } from "../../src/tilda/tilda.service";
 function setup() {
   const wait = mock(async (_ms: number) => {});
   const textToAdmin = mock(async (_message: string) => {});
-  const getLinksByEntityId = mock(async (): Promise<any> => null);
+  const textToManager = mock(async (_message: string) => {});
+  const getLeadById = mock(async (): Promise<any> => ({ id: 5001, price: 10000, name: "Тильда 123" }));
+  const updateLeadById = mock(async (_id: number, _patch: unknown) => ({ id: 5001 }));
+  const getLinksByEntityId = mock(async (): Promise<any> => ({
+    _embedded: { links: [{ to_entity_id: 901, metadata: { quantity: 2 } }] },
+  }));
   const addComplex = mock(async (_leads: any[]) => [{ id: 5001 }]);
   const addLinksByEntityId = mock(async (_id: number, _type: string, _links: any[]): Promise<any> => ({
     _embedded: { links: [] },
@@ -21,7 +28,13 @@ function setup() {
   const getContacts = mock(async () => null);
   const getCatalogElementsByCatalogId = mock(async () => ({
     _embedded: {
-      elements: [{ id: 901, name: "Ботинки: 38", custom_fields_values: [] }],
+      elements: [
+        {
+          id: 901,
+          name: "Ботинки: 38",
+          custom_fields_values: [{ field_id: AMO.CATALOG.CUSTOM_FIELD.PRICE, values: [{ value: "5000" }] }],
+        },
+      ],
     },
   }));
   const updateCatalogElements = mock(async () => ({
@@ -34,7 +47,7 @@ function setup() {
   const amo = {
     withErrors: (fn: () => Promise<unknown>) => fn(),
     client: {
-      lead: { addComplex },
+      lead: { addComplex, getLeadById, updateLeadById },
       link: { addLinksByEntityId, getLinksByEntityId },
       note: { addNotes },
       contact: { getContacts },
@@ -46,15 +59,17 @@ function setup() {
     },
   } as unknown as AmoService;
 
-  const service = new LeadCreateService(
-    new Config({ AMO_DOMAIN: "gerda.amocrm.ru" }),
-    { textToAdmin } as unknown as TelegramService,
-    amo,
-    wait,
-  );
-
+  const config = new Config({ AMO_DOMAIN: "gerda.amocrm.ru" });
+  const telegram = { textToAdmin, textToManager } as unknown as TelegramService;
+  const service = new LeadCreateService(config, telegram, amo, wait);
+  const args = [config, amo, {}, telegram] as unknown as ConstructorParameters<typeof LeadAddWebhook>;
   return {
     service,
+    getLeadById,
+    updateLeadById,
+    textToManager,
+    add: new LeadAddWebhook(...args),
+    change: new LeadChangeWebhook(...args),
     wait,
     textToAdmin,
     getLinksByEntityId,
@@ -155,6 +170,7 @@ describe("goods link recovery", () => {
   test("success requires no link lookup or timers", async () => {
     const m = setup();
     await m.service.leadCreateHandler(order());
+    expect(m.getLeadById).not.toHaveBeenCalled();
     expect(m.wait).not.toHaveBeenCalled();
     expect(m.getLinksByEntityId).not.toHaveBeenCalled();
     expect(m.textToAdmin).not.toHaveBeenCalled();
@@ -186,7 +202,7 @@ describe("goods link recovery", () => {
     expect(m.getLinksByEntityId).not.toHaveBeenCalled();
     timer.resolve();
     await flush();
-    expect(m.getLinksByEntityId).toHaveBeenCalledTimes(1);
+    expect(m.getLinksByEntityId).toHaveBeenCalledTimes(2);
     expect(m.addLinksByEntityId).toHaveBeenCalledTimes(1);
     expect(m.addComplex).toHaveBeenCalledTimes(1);
     expect(m.textToAdmin).not.toHaveBeenCalled();
@@ -226,6 +242,10 @@ describe("goods link recovery", () => {
     for (const part of ["leads/detail/5001", "123", "&lt;Шарф&gt;", "SC-1", "902", "× 2", "ECONNRESET", "№3", "1/2"])
       expect(message).toContain(part);
     expect(message).not.toContain("BOOT-38");
+    // A delayed change webhook sees just the first product. Preserve both items' budget.
+    await m.change.handle({ leads: { update: [{ id: "5001", price: "20000" }] } }, m.service);
+    expect(m.updateLeadById).not.toHaveBeenCalled();
+    expect(m.addNotes).not.toHaveBeenCalled();
   });
 
   test("failed lookup immediately alerts admin without another timer, read or write", async () => {
@@ -246,6 +266,7 @@ describe("goods link recovery", () => {
   test("empty links permit a retry, success stops timers", async () => {
     const m = setup();
     m.addLinksByEntityId.mockResolvedValueOnce(null);
+    m.getLinksByEntityId.mockResolvedValueOnce(null);
     await m.service.leadCreateHandler(order());
     await flush();
     expect(m.addLinksByEntityId).toHaveBeenCalledTimes(2);
@@ -263,7 +284,77 @@ describe("goods link recovery", () => {
       .mockResolvedValueOnce(linked);
     await m.service.leadCreateHandler(order());
     await flush();
-    expect(m.getLinksByEntityId).toHaveBeenCalledTimes(4);
+    expect(m.getLinksByEntityId).toHaveBeenCalledTimes(5);
     expect(m.textToAdmin).not.toHaveBeenCalled();
+  });
+
+  const event = () => ({ leads: { add: [{ id: "5001", price: "10000", name: "Тильда 123" }] } });
+
+  test("delayed links block partial repricing and notify both recipients only after budget repair", async () => {
+    const m = setup();
+    const timer = Promise.withResolvers<void>();
+    m.wait.mockReturnValueOnce(timer.promise);
+    m.addLinksByEntityId.mockResolvedValueOnce(null);
+    m.getLinksByEntityId.mockResolvedValueOnce(null);
+    m.getLeadById.mockResolvedValue({ id: 5001, price: 0, name: "Тильда 123" });
+    await m.service.leadCreateHandler(order());
+    const notification = m.add.handle(event(), m.service);
+    await m.change.handle(event(), m.service);
+    await Bun.sleep(4100);
+    expect(m.getLinksByEntityId).not.toHaveBeenCalled();
+    expect(m.textToManager).not.toHaveBeenCalled();
+    expect(m.textToAdmin).not.toHaveBeenCalled();
+    timer.resolve();
+    await notification;
+    expect(m.updateLeadById.mock.calls).toEqual([[5001, { price: 10000 }]]);
+    for (const send of [m.textToAdmin, m.textToManager]) {
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0][0]).toContain("10000");
+      expect(send.mock.calls[0][0]).toContain("Ботинки: 38");
+    }
+  });
+
+  test("empty links preserve the original budget and exhausted retries suppress normal notifications", async () => {
+    const empty = setup(),
+      failed = setup();
+    empty.getLinksByEntityId.mockResolvedValue(null);
+    failed.addLinksByEntityId.mockResolvedValue(null);
+    failed.getLinksByEntityId.mockResolvedValue({ _embedded: { links: [] } });
+    await failed.service.leadCreateHandler(order());
+    await flush();
+    await Promise.all([
+      empty.add.handle(event(), empty.service),
+      failed.add.handle(event(), failed.service),
+      empty.change.handle(event(), empty.service),
+      failed.change.handle(event(), failed.service),
+    ]);
+    expect(empty.updateLeadById).not.toHaveBeenCalled();
+    expect(empty.textToAdmin.mock.calls[0][0]).toContain("10000");
+    expect(failed.updateLeadById).not.toHaveBeenCalled();
+    expect(failed.textToAdmin).toHaveBeenCalledTimes(1);
+    expect(failed.textToManager).not.toHaveBeenCalled();
+  });
+
+  test("recovered totals respect the current discount and skip unnecessary PATCH", async () => {
+    const m = setup();
+    m.addLinksByEntityId.mockResolvedValueOnce(null);
+    m.getLeadById.mockResolvedValue({
+      id: 5001,
+      price: 9000,
+      custom_fields_values: [{ field_id: AMO.CUSTOM_FIELD.DISCOUNT, values: [{ value: "10%" }] }],
+    });
+    await m.service.leadCreateHandler(order());
+    expect((await m.service.linkResult(5001))?.data.price).toBe(9000);
+    expect(m.updateLeadById).not.toHaveBeenCalled();
+  });
+
+  test("incomplete verification alerts admin without writing a partial budget", async () => {
+    const m = setup();
+    m.addLinksByEntityId.mockResolvedValueOnce(null);
+    m.getLinksByEntityId.mockResolvedValueOnce(linked).mockResolvedValueOnce({ _embedded: { links: [] } });
+    await m.service.leadCreateHandler(order());
+    expect(await m.service.linkResult(5001)).toBeNull();
+    expect(m.updateLeadById).not.toHaveBeenCalled();
+    expect(m.textToAdmin.mock.calls[0][0]).toContain("бюджет");
   });
 });

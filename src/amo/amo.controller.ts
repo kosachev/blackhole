@@ -28,13 +28,13 @@ export function createAmoController(c: AppContainer): Hono {
 
   app.post("/lead_add", async (ctx) => {
     const data = await readAmoWebhookBody(ctx);
-    background(() => c.leadAddWebhook.handle(data));
+    background(() => c.leadAddWebhook.handle(data, c.leadCreate));
     return ctx.text("OK", 200);
   });
 
   app.post("/lead_change", async (ctx) => {
     const data = await readAmoWebhookBody(ctx);
-    background(() => c.leadChangeWebhook.handle(data));
+    background(() => c.leadChangeWebhook.handle(data, c.leadCreate));
     return ctx.text("OK", 200);
   });
 
