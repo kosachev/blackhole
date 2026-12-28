@@ -7,6 +7,7 @@ import { TelegramService } from "../telegram/telegram.service";
 import { AMO } from "./amo.constants";
 import { AmoService } from "./amo.service";
 import type { RequestAddCatalogElement, RequestUpdateCatalogElement } from "./amo.types";
+import { GoodsLink } from "./goods-link";
 
 export type Good = {
   name: string;
@@ -127,11 +128,16 @@ const FIELD_MAP = {
 export class LeadCreateService {
   protected readonly logger: Logger = new Logger(LeadCreateService.name);
 
+  private readonly links: GoodsLink;
+
   constructor(
-    private readonly config: Config,
-    private readonly telegram: TelegramService,
+    config: Config,
+    telegram: TelegramService,
     private readonly amo: AmoService,
-  ) {}
+    wait?: (ms: number) => Promise<void>,
+  ) {
+    this.links = new GoodsLink(amo, telegram, this.logger, config.get<string>("AMO_DOMAIN"), wait);
+  }
 
   async goodEmplaceHandler(data: Good) {
     if (!data.sku || isNaN(data.price) || isNaN(data.quantity)) {
@@ -222,28 +228,29 @@ export class LeadCreateService {
       throw new InternalServerErrorException("Failed to create lead");
     }
 
-    const link = await this.amo.client.link.addLinksByEntityId(
-      lead[0].id,
-      "leads",
-      goods_with_id.map((good) => ({
-        to_entity_id: good.id,
-        to_entity_type: "catalog_elements",
-        metadata: {
-          catalog_id: AMO.CATALOG.GOODS,
-          quantity: good.quantity,
-        },
-      })),
-    );
-
-    if (!link) {
-      this.logger.error("LEAD_CREATE, failed to link goods to lead");
-      throw new InternalServerErrorException("Failed to link goods to lead");
+    const leadId = lead[0].id;
+    try {
+      await this.links.attach(leadId, goods_with_id);
+    } catch (error) {
+      // The deal already exists. Never wait for retries in the webhook.
+      void this.links.recover(leadId, data.number, goods_with_id, error).catch(() => {
+        this.logger.error(`LEAD_LINK_BACKGROUND_FAILED lead_id=${leadId}`);
+      });
+      void this.addOrderNote(leadId, note).catch(() => {
+        this.logger.error(`LEAD_NOTE_FAILED lead_id=${leadId}`);
+      });
+      return;
     }
 
+    await this.addOrderNote(leadId, note);
+    this.logger.log(`LEAD_CREATE, success, lead_id: ${leadId}, price: ${price}`);
+  }
+
+  private async addOrderNote(leadId: number, note: string[]) {
     if (note.length > 0) {
       await this.amo.client.note.addNotes("leads", [
         {
-          entity_id: lead[0].id,
+          entity_id: leadId,
           note_type: "common",
           params: {
             text: note.join("\n"),
@@ -251,11 +258,6 @@ export class LeadCreateService {
         },
       ]);
     }
-
-    this.logger.log(`LEAD_CREATE, success, lead_id: ${lead[0].id}, price: ${price}`);
-    // TODO: bring it back when lead_add notify will be erased
-    // const message = `💰 Новый заказ: <a href="https://${this.config.get<string>("AMO_DOMAIN")}/leads/detail/${lead[0].id}">${data.name}</a> (<b>${price}</b> руб.)\n\n${data.goods.map((item) => `${item.name} - ${item.quantity}шт`).join("\n")}`;
-    // Promise.all([this.telegram.textToAdmin(message), this.telegram.textToManager(message)]);
   }
 
   private async findContactByPhone(phone: string): Promise<number | undefined> {
