@@ -28,6 +28,7 @@ export class RealtimeClient {
   private reconnectAttempt = 0;
   private intentional = false;
   private connectedBefore = false;
+  private disconnectReason = "";
 
   constructor(private readonly options: RealtimeClientOptions = {}) {
     window.addEventListener("online", () => {
@@ -43,6 +44,19 @@ export class RealtimeClient {
     return this.statusValue;
   }
 
+  get lastError(): string {
+    return this.disconnectReason;
+  }
+
+  reconnect(): void {
+    if (!this.token) return;
+    this.intentional = false;
+    this.disconnectReason = "";
+    this.reconnectAttempt = 0;
+    this.closeSocket();
+    this.reconnectNow();
+  }
+
   connect(token: string): void {
     if (!token) return;
     this.rejectPending(new Error("Соединение перезапущено"));
@@ -50,6 +64,7 @@ export class RealtimeClient {
     this.clearReconnect();
     this.token = token;
     this.intentional = false;
+    this.disconnectReason = "";
     this.reconnectAttempt = 0;
     this.connectedBefore = false;
     this.setStatus("connecting");
@@ -142,10 +157,16 @@ export class RealtimeClient {
       }
       if (event.code === 4401) {
         this.token = "";
+        this.disconnectReason = "Сессия WebSocket недействительна.";
         this.setStatus("idle");
         this.options.onAuthError?.("Сессия WebSocket недействительна.");
         return;
       }
+      this.disconnectReason = event.reason
+        ? `Разрыв (${event.code}): ${event.reason}`
+        : event.code === 1006
+          ? "Сервер WebSocket недоступен (код 1006)."
+          : `Соединение закрыто (код ${event.code}).`;
       this.scheduleReconnect();
     };
   }
@@ -205,6 +226,7 @@ export class RealtimeClient {
     const reconnected = this.connectedBefore;
     this.connectedBefore = true;
     this.reconnectAttempt = 0;
+    this.disconnectReason = "";
     this.setStatus("ready");
     for (const topic of this.subscriptions.keys()) this.sendSubscribe(topic);
     for (const handler of this.readyHandlers) {

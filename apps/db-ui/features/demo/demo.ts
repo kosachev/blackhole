@@ -35,6 +35,8 @@ export function initDemoTab(realtime: RealtimeClient, deps: DemoDeps): void {
   const form = document.getElementById("demo-form") as HTMLFormElement;
   const input = document.getElementById("demo-message") as HTMLInputElement;
   const button = document.getElementById("demo-send") as HTMLButtonElement;
+  const reconnectBtn = document.getElementById("demo-reconnect") as HTMLButtonElement;
+  const reasonEl = document.getElementById("demo-reason") as HTMLElement;
   const list = document.getElementById("demo-messages") as HTMLElement;
   const status = document.getElementById("demo-status") as HTMLElement;
   const seen = new Set<string>();
@@ -76,6 +78,14 @@ export function initDemoTab(realtime: RealtimeClient, deps: DemoDeps): void {
     status.textContent = STATUS_TEXT[current];
     status.dataset.state = current;
     button.disabled = current !== "ready";
+    reconnectBtn.hidden = current === "ready" || current === "connecting" || current === "authenticating";
+    const reason = realtime.lastError;
+    reasonEl.textContent = reason && current !== "ready" ? reason : "";
+    reasonEl.hidden = !reasonEl.textContent;
+  });
+
+  reconnectBtn.addEventListener("click", () => {
+    realtime.reconnect();
   });
 
   realtime.subscribe("db_ui.demo", (data) => {
@@ -100,7 +110,9 @@ export function initDemoTab(realtime: RealtimeClient, deps: DemoDeps): void {
       deps.toast("Введите сообщение", "err");
       return;
     }
+    const idleLabel = button.textContent ?? "Отправить";
     button.disabled = true;
+    button.textContent = "Отправка…";
     try {
       const message = await realtime.request<unknown>("demo.send", { text });
       if (isDemoMessage(message)) renderMessage(message);
@@ -109,6 +121,7 @@ export function initDemoTab(realtime: RealtimeClient, deps: DemoDeps): void {
     } catch (error) {
       deps.toast(error instanceof Error ? error.message : "Не удалось отправить сообщение.", "err");
     } finally {
+      button.textContent = idleLabel;
       button.disabled = realtime.status !== "ready";
     }
   });

@@ -1,3 +1,5 @@
+import { csv, dateTime } from "../kpi/kpi";
+
 export type CdekStuckLead = {
   leadId: number;
   name: string;
@@ -82,6 +84,11 @@ const DAY_MS = 86_400_000;
 export function amoStatusLabel(statusId: number): string {
   const found = AMO_STATUS_PRESETS.find((item) => item.id === statusId);
   return found ? `${found.label} (${statusId})` : String(statusId);
+}
+
+export function amoStatusShortLabel(statusId: number): string {
+  const found = AMO_STATUS_PRESETS.find((item) => item.id === statusId);
+  return found ? found.label : String(statusId);
 }
 
 export function cdekStatusLabel(code: string): string {
@@ -275,4 +282,109 @@ export function validHangsSettingsResponse(value: unknown): value is CdekHangsSe
     }
   }
   return true;
+}
+
+export type HangsWatchMeta = {
+  checkedAt: number;
+  resolved: boolean;
+};
+
+export function reconcileHangsWatchlist(
+  watchlist: readonly HangsWatchLead[],
+  result: CdekHangsCheckResponse,
+  queriedAmoStatuses: readonly number[],
+): { watchlist: HangsWatchLead[]; meta: Record<number, HangsWatchMeta> } {
+  const byId = new Map<number, HangsWatchLead>();
+  for (const lead of result.leads) {
+    byId.set(lead.leadId, { ...lead });
+  }
+  for (const lead of result.skippedLeads) {
+    if (!byId.has(lead.leadId)) byId.set(lead.leadId, { ...lead, statusDate: null });
+  }
+  const queriedSet = new Set(queriedAmoStatuses);
+  const meta: Record<number, HangsWatchMeta> = {};
+  const next = watchlist.map((item) => {
+    const fresh = byId.get(item.leadId);
+    if (fresh) {
+      meta[item.leadId] = { checkedAt: result.checkedAt, resolved: false };
+      return fresh;
+    }
+    if (queriedSet.size === 0 || queriedSet.has(item.statusId)) {
+      meta[item.leadId] = { checkedAt: result.checkedAt, resolved: true };
+    }
+    return item;
+  });
+  return { watchlist: next, meta };
+}
+
+export function hangsCsv(leads: readonly HangsWatchLead[], nowMs: number): string {
+  return csv([
+    ["ID сделки", "Название", "Статус amoCRM", "Трек СДЭК", "Статус СДЭК", "Дата статуса (МСК)", "Дней в статусе"],
+    ...leads.map((lead) => {
+      const hours = lead.statusDate === null ? null : Math.max(0, Math.floor((nowMs - lead.statusDate) / 3_600_000));
+      const daysText = hours === null ? "" : `${Math.floor(hours / 24)} д ${hours % 24} ч`;
+      return [
+        lead.leadId,
+        lead.name,
+        amoStatusLabel(lead.statusId),
+        lead.trackcode,
+        lead.cdekStatus,
+        lead.statusDate === null ? "" : dateTime(Math.floor(lead.statusDate / 1000)),
+        daysText,
+      ];
+    }),
+  ]);
+}
+
+const WEEKDAY_NAMES: Record<string, string> = {
+  "0": "вс",
+  "1": "пн",
+  "2": "вт",
+  "3": "ср",
+  "4": "чт",
+  "5": "пт",
+  "6": "сб",
+  "7": "вс",
+};
+
+function formatTime(hour: string, minute: string): string {
+  return `${hour.padStart(2, "0")}:${minute.padStart(2, "0")}`;
+}
+
+export function describeCronExpression(raw: string): string {
+  const parts = raw.trim().split(/\s+/);
+  if (parts.length !== 5) return "Ожидается 5 полей: минуты, часы, день месяца, месяц, день недели (МСК).";
+  const [min, hour, dom, mon, dow] = parts;
+  if (dom !== "*" || mon !== "*") {
+    return `По расписанию «${parts.join(" ")}» (МСК).`;
+  }
+  const stepHour = hour.match(/^\*\/(\d+)$/);
+  if (/^\d+$/.test(min) && stepHour && dow === "*") {
+    const step = Number(stepHour[1]);
+    const minNum = Number(min);
+    const minPart = minNum === 0 ? "" : ` в :${min.padStart(2, "0")}`;
+    return `Каждые ${step} ч.${minPart} (МСК).`;
+  }
+  const stepMin = min.match(/^\*\/(\d+)$/);
+  if (stepMin && hour === "*" && dow === "*") {
+    return `Каждые ${Number(stepMin[1])} мин. (МСК).`;
+  }
+  if (/^\d+$/.test(min) && /^\d+(?:,\d+)*$/.test(hour)) {
+    const times = hour
+      .split(",")
+      .map((h) => formatTime(h, min))
+      .join(" и ");
+    if (dow === "*") return `Каждый день в ${times} МСК.`;
+    if (dow === "1-5") return `По будням (пн–пт) в ${times} МСК.`;
+    if (dow === "6,0" || dow === "0,6" || dow === "6-7") return `По выходным (сб–вс) в ${times} МСК.`;
+    const rangeMatch = dow.match(/^([0-7])-([0-7])$/);
+    if (rangeMatch && WEEKDAY_NAMES[rangeMatch[1]] && WEEKDAY_NAMES[rangeMatch[2]]) {
+      return `С ${WEEKDAY_NAMES[rangeMatch[1]]} по ${WEEKDAY_NAMES[rangeMatch[2]]} в ${times} МСК.`;
+    }
+    const listDays = dow.split(",").map((d) => WEEKDAY_NAMES[d]);
+    if (listDays.every(Boolean)) {
+      return `По ${listDays.join(", ")} в ${times} МСК.`;
+    }
+  }
+  return `По выражению «${parts.join(" ")}» (МСК).`;
 }
