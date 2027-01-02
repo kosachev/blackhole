@@ -2,11 +2,15 @@ import { describe, expect, test } from "bun:test";
 
 import {
   AMO_STATUS_PRESETS,
+  amoStatusShortLabel,
   DEFAULT_HANGS_UI_SETTINGS,
+  describeCronExpression,
   filterHangsLeads,
+  hangsCsv,
   parseAmoStatusIds,
   parseCdekCodeList,
   parseTelegramChatIds,
+  reconcileHangsWatchlist,
   toggleHangsWatchlist,
   validHangsCheckResponse,
   validHangsSettingsResponse,
@@ -158,5 +162,85 @@ describe("DB UI CDEK hangs helpers", () => {
     expect(validHangsWatchlist(withBoth)).toBe(true);
     expect(validHangsWatchlist([{ leadId: 3 }])).toBe(false);
     expect(validHangsWatchlist("bad")).toBe(false);
+  });
+
+  test("reconciles watchlist against fresh check results and marks resolved leads", () => {
+    const now = 1_800_000_000_000;
+    const watched = [
+      {
+        leadId: 1,
+        name: "A",
+        trackcode: "111",
+        statusId: 12601911,
+        pipelineId: 311787,
+        cdekStatus: "Старый статус",
+        cdekStatusCode: "3",
+        statusDate: now - 5 * 86_400_000,
+      },
+      {
+        leadId: 2,
+        name: "B",
+        trackcode: "222",
+        statusId: 12601911,
+        pipelineId: 311787,
+        cdekStatus: "В пути",
+        cdekStatusCode: "6",
+        statusDate: now - 4 * 86_400_000,
+      },
+    ];
+    const { watchlist, meta } = reconcileHangsWatchlist(
+      watched,
+      {
+        checkedAt: now,
+        amoDomain: "gerda.amocrm.ru",
+        skippedWithoutDate: 0,
+        skippedLeads: [],
+        leads: [
+          {
+            leadId: 1,
+            name: "A",
+            trackcode: "111",
+            statusId: 12601911,
+            pipelineId: 311787,
+            cdekStatus: "Прибыл на ПВЗ",
+            cdekStatusCode: "12",
+            statusDate: now - 6 * 86_400_000,
+          },
+        ],
+      },
+      [12601911],
+    );
+    expect(watchlist[0].cdekStatus).toBe("Прибыл на ПВЗ");
+    expect(meta[1]).toEqual({ checkedAt: now, resolved: false });
+    expect(meta[2]).toEqual({ checkedAt: now, resolved: true });
+  });
+
+  test("describes cron expressions, formats short amoCRM labels, and exports hangs CSV", () => {
+    expect(amoStatusShortLabel(12601911)).toBe("Отправлено");
+    expect(amoStatusShortLabel(999999)).toBe("999999");
+    expect(describeCronExpression("45 9 * * *")).toBe("Каждый день в 09:45 МСК.");
+    expect(describeCronExpression("45 9 * * 1-5")).toBe("По будням (пн–пт) в 09:45 МСК.");
+    expect(describeCronExpression("0 */4 * * *")).toBe("Каждые 4 ч. (МСК).");
+    expect(describeCronExpression("bad")).toContain("5 полей");
+
+    const now = 1_800_000_000_000;
+    const output = hangsCsv(
+      [
+        {
+          leadId: 77,
+          name: "Заказ #77",
+          trackcode: "100500",
+          statusId: 12601911,
+          pipelineId: 311787,
+          cdekStatus: "Прибыл на ПВЗ",
+          cdekStatusCode: "12",
+          statusDate: now - 26 * 3_600_000,
+        },
+      ],
+      now,
+    );
+    expect(output.startsWith("\uFEFF")).toBe(true);
+    expect(output).toContain("Заказ #77");
+    expect(output).toContain("1 д 2 ч");
   });
 });

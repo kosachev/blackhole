@@ -7,6 +7,14 @@ const TARGETS = [
   },
 ];
 
+const HTML_APPS = [
+  {
+    entry: "./apps/db-ui/main.tsx",
+    template: "./apps/db-ui/index.html",
+    outfile: "db-ui.html",
+  },
+];
+
 const OUT_DIR = "./public";
 
 const backendArg = Bun.argv.find((arg) => arg.startsWith("--backend="));
@@ -42,31 +50,39 @@ const buildTasks = TARGETS.map(async (target) => {
   return target.outfile;
 });
 
-async function buildDbUi(): Promise<string> {
+async function buildHtmlApp(app: (typeof HTML_APPS)[number]): Promise<string> {
   const result = await Bun.build({
-    entrypoints: ["./apps/db-ui/main.ts"],
+    entrypoints: [app.entry],
     target: "browser",
-    minify: false,
+    minify: true,
   });
-  if (!result.success || result.outputs.length !== 1) {
-    throw new Error(`DB UI build failed: ${result.logs.join("\n")}`);
+  if (!result.success) {
+    throw new Error(`Build failed for ${app.entry}:\n${result.logs.join("\n")}`);
   }
-  const [template, css, script] = await Promise.all([
-    Bun.file("./apps/db-ui/index.html").text(),
-    Bun.file("./apps/db-ui/style.css").text(),
-    result.outputs[0].text(),
+  const scriptOutput = result.outputs.find((output) => output.kind === "entry-point" || output.path.endsWith(".js"));
+  if (!scriptOutput) {
+    throw new Error(`Build for ${app.entry} produced no JS output`);
+  }
+  const cssOutputs = result.outputs.filter((output) => output.path.endsWith(".css"));
+  const [template, script, ...cssParts] = await Promise.all([
+    Bun.file(app.template).text(),
+    scriptOutput.text(),
+    ...cssOutputs.map((output) => output.text()),
   ]);
+  const css = cssParts.join("\n");
   const html = template
-    .replace("<!-- APP_STYLE -->", () => `<style>${css}</style>`)
+    .replace("<!-- APP_STYLE -->", () => `<style>${css.replaceAll("</style", "<\\/style")}</style>`)
     .replace(
       "<!-- APP_SCRIPT -->",
       () => `<script type="module">${script.replaceAll("</script", "<\\/script")}</script>`,
     );
-  await Bun.write(`${OUT_DIR}/db-ui.html`, html);
-  return "db-ui.html";
+  await Bun.write(`${OUT_DIR}/${app.outfile}`, html);
+  return app.outfile;
 }
 
-buildTasks.push(buildDbUi());
+for (const app of HTML_APPS) {
+  buildTasks.push(buildHtmlApp(app));
+}
 
 try {
   const builtFiles = await Promise.all(buildTasks);

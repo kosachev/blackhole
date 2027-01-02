@@ -1,3 +1,5 @@
+import { csv } from "../kpi/kpi";
+
 export type CdekDeltaMetrics = {
   dealsCount: number;
   clientDelivery: number;
@@ -116,4 +118,31 @@ function lastDay(year: number, month: number): number {
 function formatDay(year: number, month: number, day: number): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${year}-${pad(month)}-${pad(day)}`;
+}
+
+export function cdekDeltaCsv(data: CdekDeltaResponse): string {
+  const t = data.calculation.total;
+  return csv([
+    ["Период", "Сделок", "Клиент, ₽", "Нам, ₽", "Нам возврат, ₽", "Расходы СДЭК, ₽", "Дельта, ₽", "Средняя, ₽"],
+    ...data.calculation.months.map((m) => [
+      m.label,
+      m.dealsCount,
+      m.clientDelivery,
+      m.companyDelivery,
+      m.companyReturn,
+      m.companyTotal,
+      m.delta,
+      m.averageDelta,
+    ]),
+    [
+      "Итого",
+      t.dealsCount,
+      t.clientDelivery,
+      t.companyDelivery,
+      t.companyReturn,
+      t.companyTotal,
+      t.delta,
+      t.averageDelta,
+    ],
+  ]);
 }

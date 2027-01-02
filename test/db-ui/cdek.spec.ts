@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { type CdekDeltaResponse, defaultCdekRange, validCdekDeltaResponse } from "../../apps/db-ui/features/cdek/cdek";
+import {
+  cdekDeltaCsv,
+  type CdekDeltaResponse,
+  defaultCdekRange,
+  validCdekDeltaResponse,
+} from "../../apps/db-ui/features/cdek/cdek";
 
 const metrics = {
   dealsCount: 1,
@@ -66,5 +71,13 @@ describe("CDEK default range", () => {
       from: "2025-11-01",
       to: "2025-12-31",
     });
+  });
+
+  test("exports CDEK delta months and total to CSV", () => {
+    const output = cdekDeltaCsv(response());
+    expect(output.startsWith("\uFEFF")).toBe(true);
+    expect(output).toContain("Август 2026");
+    expect(output).toContain("Сентябрь 2026");
+    expect(output).toContain("Итого");
   });
 });
