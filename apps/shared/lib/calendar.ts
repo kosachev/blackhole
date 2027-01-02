@@ -11,6 +11,7 @@ export type CalendarPickerOptions = {
 
 export type CalendarPicker = {
   sync: () => void;
+  destroy: () => void;
 };
 
 const MONTHS_FULL = [
@@ -562,17 +563,27 @@ export function createCalendarPicker(options: CalendarPickerOptions): CalendarPi
     }
   });
 
-  document.addEventListener("click", (e) => {
+  const handleDocClick = (e: MouseEvent) => {
     if (!popover.hidden && !host.contains(e.target as Node)) close(false);
-  });
+  };
 
-  document.addEventListener("keydown", (e) => {
+  const handleDocKeydown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && !popover.hidden) {
       e.stopPropagation();
       close(true);
     }
-  });
+  };
+
+  document.addEventListener("click", handleDocClick);
+  document.addEventListener("keydown", handleDocKeydown);
 
   sync();
-  return { sync };
+  return {
+    sync,
+    destroy: () => {
+      document.removeEventListener("click", handleDocClick);
+      document.removeEventListener("keydown", handleDocKeydown);
+      host.replaceChildren();
+    },
+  };
 }

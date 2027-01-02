@@ -20,8 +20,9 @@ A missing database is initialized with the normal schema and has no report rows.
 
 ## Build and routes
 
-Run `bun run build:client`, then start the backend normally. The existing build
-script bundles `main.ts` with Bun and embeds the JavaScript and `style.css` in
+Run `bun run build:client`, then start the backend normally. The build script
+bundles `main.tsx` (Preact + imported styles from `apps/shared/styles/` and
+`db-ui.css`) with Bun, minifies both JS and CSS, and embeds them into
 `index.html`, producing `public/db-ui.html`. Generated HTML is ignored by Git.
 Build the client before starting or compiling the backend, as with userscripts.
 
@@ -168,12 +169,13 @@ missed events. Existing report modules do not use realtime yet.
 
 ## Extension and validation
 
-Keep future report-specific calculations in `features/<name>/`. Shared browser
-helpers live in `lib/`. Add typed getters to the corresponding table facade and
-explicit read routes to a report controller; do not expose arbitrary SQL or
-table names from the browser. New realtime modules register an endpoint,
-handlers and topics through `RealtimeService` and keep authorization checks in
-their own endpoint module.
+Keep future report-specific calculations and views in `features/<name>/`.
+Shared styles, UI primitives, and browser helpers (calendar, realtime client,
+formatting, CSV download) live in `apps/shared/`. Add typed getters to the
+corresponding table facade and explicit read routes to a report controller; do
+not expose arbitrary SQL or table names from the browser. New realtime modules
+register an endpoint, handlers and topics through `RealtimeService` and keep
+authorization checks in their own endpoint module.
 
 Run `bun run build:client` followed by
 `bun test --no-env-file ./test/db ./test/db-ui ./test/web` for focused checks.

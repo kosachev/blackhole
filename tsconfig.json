@@ -10,6 +10,8 @@
     "module": "ESNext",
     "moduleDetection": "force",
     "allowJs": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
 
     // Type checking
     "types": ["node", "bun", "jquery"],
